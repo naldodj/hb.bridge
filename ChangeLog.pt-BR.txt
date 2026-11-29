@@ -6,6 +6,12 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-11-29 00:48 UTC naldodj (Comparar descritores de segurança NTFS por componente)
+  ! Comparar proprietário, grupo, entradas das ACLs e flags de controle.
+  ! Reaplicar a SACL protegida no temporário antes de conferir e renomear.
+  + Testar representações equivalentes e diferenças nos componentes.
+  ; Registrar as 44 verificações aprovadas em NTFS com a conta temporária.
+
 2026-11-28 09:39 UTC naldodj (Exercitar a preservação da SACL durante a substituição em NTFS)
   ! Reservar o terminador UTF-16 no buffer de renomeação da prova de NTFS.
   + Exercitar a substituição sintética com privilégio de auditoria restrito e

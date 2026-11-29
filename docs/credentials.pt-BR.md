@@ -550,8 +550,30 @@ perfil e do diretório de arquivos sintéticos.
 
 A fixture opcional `--require-audit-replace` exercita a substituição em
 NTFS. A prova usa conteúdo sintético fixo e arquivos novos com nomes
-reservados. Ela confere o descritor de segurança do substituto antes da
-renomeação e reabre o destino para conferir o resultado. A fixture usa
+reservados. A primeira rodada com privilégio recusou a substituição na
+comparação do descritor do temporário. Foram removidos a conta, o direito,
+o perfil e os arquivos de teste. Em uma prova separada em NTFS e sem
+privilégio, criar um arquivo com o descritor copiado fez a DACL perder a
+flag de herança automática mesmo com as mesmas ACEs. A aplicação
+explícita da DACL restaurou a flag.
+
+A prova revisada aplica explicitamente a SACL protegida ao temporário e
+compara proprietário, grupo, ACLs, ordem das ACEs e flags de controle
+pelas APIs do Windows. A posição dos componentes no bloco do descritor
+pode variar. Uma divergência nos metadados interrompe a troca e
+identifica o componente. A mesma comparação é feita no destino reaberto
+após a renomeação.
+[Representação dos descritores](https://learn.microsoft.com/en-us/windows/win32/secauthz/absolute-and-self-relative-security-descriptors),
+[flags de controle](https://learn.microsoft.com/en-us/windows/win32/secauthz/security-descriptor-control).
+
+Em 2026-11-28, as 44 verificações passaram em NTFS com uma conta local
+temporária de auditoria. A substituição preservou o descritor de
+segurança observado e a ACE de auditoria protegida após a reabertura
+do destino. A prova também conferiu os novos bytes e verificou que o
+leitor já aberto continuou lendo os bytes originais. A limpeza removeu
+o direito, a conta, o perfil e os arquivos sintéticos.
+
+A fixture usa
 `FileRenameInfoEx` e mantém o privilégio de auditoria restrito à thread de
 teste. O status 10 indica que a renomeação ocorreu e uma verificação
 posterior falhou. A prova não tenta reverter ou repetir. A publicação em

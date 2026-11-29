@@ -153,8 +153,15 @@ its own acceptance. See [credential review](docs/credentials.md).
   including both renames and fixture cleanup. The optional replacement
   fixture compares the staged and final owner, group, DACL and nonempty
   SACL, checks the reopened file and verifies the existing reader. The
-  21-case unprivileged suite passed, including refusal before creating
-  files. The replacement case with an authorized audit token awaits a run.
+  first authorized replacement run refused the staged descriptor before
+  renaming and the temporary account, profile and fixture were removed.
+  The revised probe compares descriptor components and reapplies the
+  protected SACL to the stage. All 41 checks with a standard token passed,
+  including equivalent layouts, meaningful ACL differences and refusal
+  without the audit privilege. On 2026-11-28 the revised run with a
+  temporary audit account passed all 44 checks. After replacement, NTFS
+  preserved the observed security descriptor and protected audit ACE.
+  The test right, account, profile and synthetic files were removed.
   Production-safe atomic publication, metadata preservation, Linux integration,
   interactive command, deployment and full acceptance remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
