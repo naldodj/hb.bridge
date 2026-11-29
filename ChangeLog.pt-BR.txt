@@ -6,6 +6,12 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-11-29 17:04 UTC naldodj (Exercitar a atualização autenticada de credenciais em NTFS)
+  + Passar o INI sintético preparado pela fixture NTFS e verificar
+    reabertura, decifragem e recusa de preparação obsoleta.
+  + Verificar a recusa sem privilégio de auditoria e permitir exigir
+    o sucesso da prova com privilégio na suíte focada de credenciais SQL.
+
 2026-11-29 00:48 UTC naldodj (Comparar descritores de segurança NTFS por componente)
   ! Comparar proprietário, grupo, entradas das ACLs e flags de controle.
   ! Reaplicar a SACL protegida no temporário antes de conferir e renomear.

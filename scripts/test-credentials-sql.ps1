@@ -3,10 +3,14 @@
 param(
     [string] $HbCompileRoot,
     [string] $ZigPath,
-    [switch] $TerminalUpdate
+    [switch] $TerminalUpdate,
+    [switch] $RequireNtfsPreparedFixture
 )
 
 $ErrorActionPreference = 'Stop'
+if ($RequireNtfsPreparedFixture -and -not $IsWindows) {
+    throw 'The authenticated NTFS publication fixture requires Windows.'
+}
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $toolchain = Resolve-HBBridgeToolchain -ProjectRoot $projectRoot -HbCompileRoot $HbCompileRoot -ZigPath $ZigPath
@@ -35,6 +39,22 @@ try {
     $executable = $target + $toolchain.ExecutableExtension
     & $executable
     if ($LASTEXITCODE -ne 0) { throw 'Protected SQL credential checks failed.' }
+    if ($IsWindows) {
+        $ntfsFixtureRoot = Join-Path $runRoot 'ntfs-prepared'
+        [IO.Directory]::CreateDirectory($ntfsFixtureRoot) | Out-Null
+        Set-Location -LiteralPath $ntfsFixtureRoot
+        $ntfsOutput = & $executable '--ntfs-prepared-fixture' 2>&1
+        $ntfsExit = $LASTEXITCODE
+        $ntfsOutput | Write-Host
+        $ntfsStatus = @($ntfsOutput | Where-Object { $_ -cmatch '^NTFS_PREPARED_STATUS=[09]$' })
+        if ($ntfsExit -ne 0 -or $ntfsStatus.Count -ne 1 -or
+            @(Get-ChildItem -LiteralPath $ntfsFixtureRoot -Force).Count -ne 0) {
+            throw 'The authenticated NTFS publication fixture failed.'
+        }
+        if ($RequireNtfsPreparedFixture -and $ntfsStatus[0] -ceq 'NTFS_PREPARED_STATUS=9') {
+            throw 'Run the fixture with an identity already assigned SeSecurityPrivilege.'
+        }
+    }
     if ($TerminalUpdate) {
         if ($IsLinux) {
             & python3 (Join-Path $projectRoot 'tests/probes/hbbridge.credential.edit.pty.py') $executable
@@ -58,3 +78,4 @@ try {
     Exit-HBBridgeToolchain -PreviousEnvironment $previous
     if ($fixtureRoot -ne $runRoot) { Remove-Item -LiteralPath $fixtureRoot -Recurse -Force }
 }
+exit 0

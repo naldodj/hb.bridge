@@ -162,6 +162,17 @@ its own acceptance. See [credential review](docs/credentials.md).
   temporary audit account passed all 44 checks. After replacement, NTFS
   preserved the observed security descriptor and protected audit ACE.
   The test right, account, profile and synthetic files were removed.
+  The focused Windows test now passes the authenticated INI update to the
+  NTFS fixture and reloads the published profile with the original key.
+  It exercises refusal before NTFS file creation if the audit privilege
+  is missing. This path is confined to the synthetic test executable.
+  On 2026-11-29 the standard Windows suite passed 51 checks and the
+  integrated NTFS refusal passed five, leaving neither target nor stage.
+  The integrated run with an audit token passed all eight checks. It
+  reloaded the new credential using the original key, refused stale
+  preparation and removed the synthetic INI. Ubuntu WSL passed 53 focused
+  checks as root. All four terminal cases passed as root and as `nobody`.
+  The standalone publisher passed 41 checks as root and 40 as `nobody`.
   Production-safe atomic publication, metadata preservation, Linux integration,
   interactive command, deployment and full acceptance remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,

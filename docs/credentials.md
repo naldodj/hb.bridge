@@ -581,11 +581,23 @@ the destination unchanged. This does not eliminate the remaining race after the
 last comparison, nor prove crash durability.
 
 A synthetic integration fixture prepares an authenticated replacement using a
-private test key and passes it to the isolated publisher. The Windows probe
-confirms the unsupported publisher leaves the original INI intact. On WSL the
-candidate publishes the prepared INI, the reloaded profile decrypts the new
-password, and a retry using the previous snapshot is rejected. The test neither
-connects to a real SQL server nor makes this candidate a product command.
+private test key. On WSL it passes the prepared INI to the isolated publisher,
+reloads the profile to decrypt the new password and rejects a retry with the
+previous snapshot. On Windows the same entry continues to verify that the
+generic publisher returns unsupported and preserves the original INI.
+
+The Windows-only test entry `--ntfs-prepared-fixture` passes the authenticated
+INI and its replacement to the NTFS audit fixture. The fixture creates its own
+target and stage, compares the expected bytes before renaming, and checks the
+published bytes and security descriptor after reopening. The test reloads the
+profile, decrypts the replacement with the original key and rejects preparation
+against a stale snapshot. With no audit privilege, it checks that the NTFS
+target and stage are absent. Both test entries use synthetic credentials and
+the local test executable. [Validation scripts](../scripts/README.md#credential-feasibility-probes).
+
+On 2026-11-29 all eight checks passed in the authorized Windows run
+(`NTFS_PREPARED_STATUS=0`). The ordinary-token run passed its five checks,
+including refusal before creating the NTFS target (`NTFS_PREPARED_STATUS=9`).
 
 A standalone experimental terminal reader accepts an interactive terminal only,
 disables echo while reading and restores the prior mode. The reader is linked
