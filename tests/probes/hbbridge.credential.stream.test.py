@@ -45,6 +45,46 @@ def main():
             print("PASS " + description)
             return observed
 
+        base = "O:SYG:BAD:P(A;;FA;;;SY)(A;;FR;;;WD)S:P(AU;SA;FR;;;WD)(AU;FA;FW;;;BA)"
+        cases = [
+            ("different self-relative offsets", base, 0, "equal"),
+            ("owner SID", base.replace("O:SY", "O:BA"), 0, "compare.owner"),
+            ("group SID", base.replace("G:BA", "G:SY"), 0, "compare.group"),
+            ("DACL ACE order", base.replace("(A;;FA;;;SY)(A;;FR;;;WD)", "(A;;FR;;;WD)(A;;FA;;;SY)"), 0, "compare.dacl.ace0"),
+            ("SACL ACE order", base.replace("(AU;SA;FR;;;WD)(AU;FA;FW;;;BA)", "(AU;FA;FW;;;BA)(AU;SA;FR;;;WD)"),
+             0, "compare.sacl.ace0"),
+            ("SACL ACE flags", base.replace("AU;SA;FR", "AU;FA;FR"), 0, "compare.sacl.ace0"),
+            ("DACL ACE mask", base.replace("A;;FR;;;WD", "A;;FW;;;WD"), 0, "compare.dacl.ace1"),
+            ("SACL ACE count", base.replace("(AU;FA;FW;;;BA)", ""), 0, "compare.sacl.count"),
+        ]
+
+        def compare(description, first, second, flag, expected):
+            nonlocal checks
+            result = subprocess.run([executable, first, "descriptor-fixture", second, str(flag)],
+                                    capture_output=True, text=True, check=True, timeout=20)
+            actual = result.stdout.strip()
+            if isinstance(expected, int):
+                match = re.fullmatch(r"compare\.control\.expected([A-Fa-f0-9]{4})\.actual([A-Fa-f0-9]{4})", actual)
+                matched = match and (int(match[1], 16) ^ int(match[2], 16)) == expected
+            else:
+                matched = actual == expected
+            if not matched:
+                raise AssertionError("Descriptor comparison " + description + ": " + actual)
+            checks += 1
+            print("PASS descriptor comparison " + description)
+
+        for name, second, flag, expected_part in cases:
+            compare(name, base, second, flag, expected_part)
+        for flag, name in ((1, "owner defaulted"), (2, "group defaulted"), (8, "DACL defaulted"),
+                           (32, "SACL defaulted"), (1024, "DACL auto-inherited"), (2048, "SACL auto-inherited")):
+            compare(name, base, base, flag, flag)
+        compare("DACL presence", "O:SYG:BA", "O:SYG:BAD:", 0, 0x0004)
+        compare("SACL presence", "O:SYG:BA", "O:SYG:BAS:", 0, 0x0010)
+        compare("DACL protection", base, base.replace("D:P", "D:"), 0, 0x1000)
+        compare("SACL protection", base, base.replace("S:P", "S:"), 0, 0x2000)
+        compare("null vs empty DACL", "O:SYG:BAD:NO_ACCESS_CONTROL", "O:SYG:BAD:", 0, "compare.dacl.null")
+        compare("null vs empty SACL", "O:SYG:BAS:NO_ACCESS_CONTROL", "O:SYG:BAS:", 0, "compare.sacl.null")
+
         check(target, 0, "single unnamed stream and Unicode path")
         stream = Path(str(target) + ":hbbridge-test")
         stream.write_bytes(b"synthetic alternate stream")

@@ -375,7 +375,7 @@ static WCHAR * HBBridgePublishWindowsPath( const char * path, size_t size )
     return wide;
 }
 
-typedef struct { const char * stage; DWORD code; } HB_AUDIT_DIAGNOSTIC;
+typedef struct { const char * stage; DWORD code; char comparison[ 128 ]; } HB_AUDIT_DIAGNOSTIC;
 
 static void HBBridgeAuditDiagnostic( HB_AUDIT_DIAGNOSTIC * detail, const char * stage, DWORD code )
 {
@@ -570,7 +570,7 @@ HB_FUNC( HBBRIDGECREDENTIALMETADATAPROBE )
 
 /* The fixture owns the parent directory. NTFS renames a directory entry,
  * so a preflight identity check cannot exclude a non-cooperating rename. */
-static PSECURITY_DESCRIPTOR HBBridgeAuditDescriptor( HANDLE file, DWORD * size )
+static PSECURITY_DESCRIPTOR HBBridgeAuditDescriptor( HANDLE file )
 {
     const SECURITY_INFORMATION parts = OWNER_SECURITY_INFORMATION | GROUP_SECURITY_INFORMATION |
         DACL_SECURITY_INFORMATION | SACL_SECURITY_INFORMATION;
@@ -585,8 +585,120 @@ static PSECURITY_DESCRIPTOR HBBridgeAuditDescriptor( HANDLE file, DWORD * size )
         hb_xfree( descriptor );
         return NULL;
     }
-    *size = used;
     return descriptor;
+}
+
+/* Compare security contents, not self-relative offsets, ACL free space or
+ * alignment padding between components. ACE order and ACE bytes are significant. */
+static const char * HBBridgeAuditCompareACL( PACL a, PACL b, DWORD * differingACE )
+{
+    DWORD i;
+    if( ! a || ! b ) return a == b ? NULL : "null";
+    if( ! IsValidAcl( a ) || ! IsValidAcl( b ) ) return "invalid";
+    if( a->AclRevision != b->AclRevision ) return "revision";
+    if( a->AceCount != b->AceCount ) return "count";
+    for( i = 0; i < a->AceCount; ++i )
+    {
+        ACE_HEADER * x, * y;
+        if( ! GetAce( a, i, ( void ** ) &x ) || ! GetAce( b, i, ( void ** ) &y ) ||
+            x->AceSize != y->AceSize || memcmp( x, y, x->AceSize ) != 0 )
+        {
+            *differingACE = i;
+            return "ace";
+        }
+    }
+    return NULL;
+}
+
+static HB_BOOL HBBridgeAuditSameDescriptor( PSECURITY_DESCRIPTOR a, PSECURITY_DESCRIPTOR b,
+    const char * phase, HB_AUDIT_DIAGNOSTIC * detail )
+{
+    SECURITY_DESCRIPTOR_CONTROL ca = 0, cb = 0;
+    DWORD ra, rb, which, index = 0;
+    UCHAR rma, rmb;
+    PSID sa, sb;
+    PACL aa, ab;
+    BOOL pa, pb, da, db;
+    const char * component = "descriptor", * difference = NULL;
+
+    if( ! IsValidSecurityDescriptor( a ) || ! IsValidSecurityDescriptor( b ) ||
+        ! GetSecurityDescriptorControl( a, &ca, &ra ) || ! GetSecurityDescriptorControl( b, &cb, &rb ) ) goto mismatch;
+    component = "revision";
+    if( ra != rb ) goto mismatch;
+    /* Control includes owner/group defaulting, ACL presence/defaulting,
+     * protected and inheritance flags. Only absolute vs relative is layout. */
+    if( ( ca ^ cb ) & ~SE_SELF_RELATIVE )
+    {
+        hb_snprintf( detail->comparison, sizeof( detail->comparison ), "%s.control.expected%04X.actual%04X",
+            phase, ( unsigned ) ca, ( unsigned ) cb );
+        goto report;
+    }
+    component = "rmControl";
+    if( ( ca & SE_RM_CONTROL_VALID ) && ( GetSecurityDescriptorRMControl( a, &rma ) != ERROR_SUCCESS ||
+        GetSecurityDescriptorRMControl( b, &rmb ) != ERROR_SUCCESS || rma != rmb ) ) goto mismatch;
+    for( which = 0; which < 2; ++which )
+    {
+        component = which ? "group" : "owner";
+        if( which ? ! GetSecurityDescriptorGroup( a, &sa, &da ) || ! GetSecurityDescriptorGroup( b, &sb, &db ) :
+            ! GetSecurityDescriptorOwner( a, &sa, &da ) || ! GetSecurityDescriptorOwner( b, &sb, &db ) ) goto mismatch;
+        if( da != db || ( ! sa || ! sb ? sa != sb : ! EqualSid( sa, sb ) ) ) goto mismatch;
+    }
+    for( which = 0; which < 2; ++which )
+    {
+        component = which ? "sacl" : "dacl";
+        if( which ? ! GetSecurityDescriptorSacl( a, &pa, &aa, &da ) || ! GetSecurityDescriptorSacl( b, &pb, &ab, &db ) :
+            ! GetSecurityDescriptorDacl( a, &pa, &aa, &da ) || ! GetSecurityDescriptorDacl( b, &pb, &ab, &db ) )
+            goto mismatch;
+        if( pa != pb ) goto mismatch;
+        if( pa )
+        {
+            if( da != db ) goto mismatch;
+            difference = HBBridgeAuditCompareACL( aa, ab, &index );
+            if( difference ) goto mismatch;
+        }
+    }
+    return HB_TRUE;
+mismatch:
+    if( difference && strcmp( difference, "ace" ) == 0 )
+        hb_snprintf( detail->comparison, sizeof( detail->comparison ), "%s.%s.ace%lu", phase, component, ( unsigned long ) index );
+    else
+        hb_snprintf( detail->comparison, sizeof( detail->comparison ), "%s.%s%s%s",
+            phase, component, difference ? "." : "", difference ? difference : "" );
+report:
+    HBBridgeAuditDiagnostic( detail, detail->comparison, 0 );
+    return HB_FALSE;
+}
+
+/* Exercise the same comparator with Win32-parsed synthetic descriptors.
+ * The second self-relative descriptor deliberately has different offsets. */
+HB_FUNC( HBBRIDGECREDENTIALDESCRIPTORFIXTURE )
+{
+    HB_AUDIT_DIAGNOSTIC detail = { "fixture.parse", 0, { 0 } };
+    PSECURITY_DESCRIPTOR a = NULL, b = NULL;
+    SECURITY_DESCRIPTOR_RELATIVE * shifted = NULL;
+    const size_t header = sizeof( SECURITY_DESCRIPTOR_RELATIVE ), gap = sizeof( DWORD );
+    DWORD size = 0;
+    WORD flag = ( WORD ) hb_parni( 3 );
+    const char * first = hb_parc( 1 ), * second = hb_parc( 2 );
+    if( ! first || ! second || ( flag & ~( SE_OWNER_DEFAULTED | SE_GROUP_DEFAULTED | SE_DACL_DEFAULTED |
+        SE_SACL_DEFAULTED | SE_DACL_AUTO_INHERITED | SE_SACL_AUTO_INHERITED ) ) ) goto cleanup;
+    if( ! ConvertStringSecurityDescriptorToSecurityDescriptorA( first, SDDL_REVISION_1, &a, NULL ) ||
+        ! ConvertStringSecurityDescriptorToSecurityDescriptorA( second, SDDL_REVISION_1, &b, &size ) ||
+        size < header || size > 262144 ) goto cleanup;
+    shifted = ( SECURITY_DESCRIPTOR_RELATIVE * ) hb_xgrabz( size + gap );
+    memcpy( shifted, b, header );
+    memcpy( ( BYTE * ) shifted + header + gap, ( BYTE * ) b + header, size - header );
+    if( shifted->Owner ) shifted->Owner += ( DWORD ) gap;
+    if( shifted->Group ) shifted->Group += ( DWORD ) gap;
+    if( shifted->Dacl ) shifted->Dacl += ( DWORD ) gap;
+    if( shifted->Sacl ) shifted->Sacl += ( DWORD ) gap;
+    shifted->Control ^= flag;
+    if( HBBridgeAuditSameDescriptor( a, shifted, "compare", &detail ) ) detail.stage = "equal";
+cleanup:
+    if( shifted ) hb_xfree( shifted );
+    if( b ) LocalFree( b );
+    if( a ) LocalFree( a );
+    hb_retc( detail.stage );
 }
 
 static HB_BOOL HBBridgeAuditSameFile( const BY_HANDLE_FILE_INFORMATION * a, const BY_HANDLE_FILE_INFORMATION * b )
@@ -620,7 +732,11 @@ static int HBBridgeReplaceAuditFixture( WCHAR * path, HANDLE original, const cha
     FILE_DISPOSITION_INFO disposition = { TRUE };
     BY_HANDLE_FILE_INFORMATION prior, staged, observed;
     PSECURITY_DESCRIPTOR source = NULL, stageSD = NULL, finalSD = NULL;
-    DWORD sourceSize = 0, stageSize = 0, finalSize = 0, count = 0, revision;
+    DWORD count = 0, revision, result;
+    SECURITY_DESCRIPTOR creation;
+    const SECURITY_DESCRIPTOR_CONTROL protectedACLs = SE_DACL_PROTECTED | SE_SACL_PROTECTED;
+    PACL dacl = NULL, sacl = NULL;
+    BOOL present = FALSE, defaulted = FALSE;
     SECURITY_DESCRIPTOR_CONTROL control;
     WCHAR filesystem[ 32 ];
     HANDLE stage = INVALID_HANDLE_VALUE, check = INVALID_HANDLE_VALUE;
@@ -639,21 +755,34 @@ static int HBBridgeReplaceAuditFixture( WCHAR * path, HANDLE original, const cha
         == HB_PUBLISH_OK, "replace.sourceStreams", 0 );
     HB_AUDIT_REQUIRE( GetFileInformationByHandle( original, &prior ), "replace.sourceInfo", GetLastError() );
     HB_AUDIT_REQUIRE( prior.nFileIndexHigh || prior.nFileIndexLow, "replace.sourceIdentity", 0 );
-    source = HBBridgeAuditDescriptor( original, &sourceSize );
+    source = HBBridgeAuditDescriptor( original );
     HB_AUDIT_REQUIRE( source, "replace.sourceDescriptor", GetLastError() );
     HB_AUDIT_REQUIRE( GetSecurityDescriptorControl( source, &control, &revision ), "replace.getControl", GetLastError() );
     HB_AUDIT_REQUIRE( ( control & SE_DACL_PROTECTED ) && ( control & SE_SACL_PROTECTED ), "replace.protectedACLs", 0 );
-    attributes.lpSecurityDescriptor = source;
+    /* Mirror the fixture creation contract: the token supplies owner/group,
+     * both captured ACLs are protected, and the audit ACL is set by handle.
+     * The complete effective descriptor must still match before writing. */
+    HB_AUDIT_REQUIRE( InitializeSecurityDescriptor( &creation, SECURITY_DESCRIPTOR_REVISION ),
+        "replace.initializeStageSD", GetLastError() );
+    HB_AUDIT_REQUIRE( GetSecurityDescriptorDacl( source, &present, &dacl, &defaulted ) && present && dacl &&
+        SetSecurityDescriptorDacl( &creation, TRUE, dacl, defaulted ), "replace.prepareDacl", GetLastError() );
+    HB_AUDIT_REQUIRE( GetSecurityDescriptorSacl( source, &present, &sacl, &defaulted ) && present && sacl &&
+        SetSecurityDescriptorSacl( &creation, TRUE, sacl, defaulted ), "replace.prepareSacl", GetLastError() );
+    HB_AUDIT_REQUIRE( SetSecurityDescriptorControl( &creation, protectedACLs, protectedACLs ),
+        "replace.protectStageACLs", GetLastError() );
+    attributes.lpSecurityDescriptor = &creation;
     stagePath = ( WCHAR * ) hb_xgrab( bytes + sizeof( L".stage" ) );
     memcpy( stagePath, path, bytes );
     memcpy( stagePath + chars, L".stage", sizeof( L".stage" ) );
     stage = CreateFileW( stagePath, access | GENERIC_WRITE | DELETE, FILE_SHARE_READ, &attributes, CREATE_NEW,
         FILE_FLAG_OPEN_REPARSE_POINT | FILE_ATTRIBUTE_NORMAL, NULL );
     HB_AUDIT_REQUIRE( stage != INVALID_HANDLE_VALUE, "replace.createStage", GetLastError() );
-    stageSD = HBBridgeAuditDescriptor( stage, &stageSize );
+    result = SetSecurityInfo( stage, SE_FILE_OBJECT, SACL_SECURITY_INFORMATION | PROTECTED_SACL_SECURITY_INFORMATION,
+        NULL, NULL, NULL, sacl );
+    HB_AUDIT_REQUIRE( result == ERROR_SUCCESS, "replace.setStageSacl", result );
+    stageSD = HBBridgeAuditDescriptor( stage );
     HB_AUDIT_REQUIRE( stageSD, "replace.stageDescriptor", GetLastError() );
-    HB_AUDIT_REQUIRE( sourceSize == stageSize && memcmp( source, stageSD, sourceSize ) == 0,
-        "replace.stageDescriptorMismatch", 0 );
+    if( ! HBBridgeAuditSameDescriptor( source, stageSD, "replace.stageDescriptor", detail ) ) goto cleanup;
     HB_AUDIT_REQUIRE( WriteFile( stage, replacement, sizeof( replacement ) - 1, &count, NULL ) &&
         count == sizeof( replacement ) - 1, "replace.writeStage", GetLastError() );
     HB_AUDIT_REQUIRE( FlushFileBuffers( stage ), "replace.flushStage", GetLastError() );
@@ -682,10 +811,9 @@ static int HBBridgeReplaceAuditFixture( WCHAR * path, HANDLE original, const cha
     HB_AUDIT_REQUIRE( check != INVALID_HANDLE_VALUE, "published.open", GetLastError() );
     HB_AUDIT_REQUIRE( GetFileInformationByHandle( check, &observed ) && HBBridgeAuditSameFile( &staged, &observed ) &&
         HBBridgeAuditHasBytes( check, replacement ), "published.identityAndBytes", 0 );
-    finalSD = HBBridgeAuditDescriptor( check, &finalSize );
+    finalSD = HBBridgeAuditDescriptor( check );
     HB_AUDIT_REQUIRE( finalSD, "published.descriptor", GetLastError() );
-    HB_AUDIT_REQUIRE( finalSize == sourceSize && memcmp( finalSD, source, sourceSize ) == 0,
-        "published.descriptorMismatch", 0 );
+    if( ! HBBridgeAuditSameDescriptor( source, finalSD, "published.descriptor", detail ) ) goto cleanup;
     HBBridgeAuditDiagnostic( detail, "complete", 0 );
     status = HB_PUBLISH_OK;
 cleanup:
@@ -781,7 +909,7 @@ cleanup:
 
 HB_FUNC( HBBRIDGECREDENTIALAUDITFIXTURE )
 {
-    HB_AUDIT_DIAGNOSTIC diagnostic = { "fixture.path", 0 };
+    HB_AUDIT_DIAGNOSTIC diagnostic = { "fixture.path", 0, { 0 } };
     HB_AUDIT_DIAGNOSTIC * detail = &diagnostic;
     WCHAR * path = HBBridgePublishWindowsPath( hb_parc( 1 ), hb_parclen( 1 ) );
     const WCHAR * base;

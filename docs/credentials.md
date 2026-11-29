@@ -539,8 +539,28 @@ account, profile and directory of synthetic inputs were removed.
 
 The optional `--require-audit-replace` fixture exercises the next NTFS step.
 The probe uses fixed synthetic content and reserved, newly created files.
-It checks the replacement security descriptor before renaming, then
-reopens the destination to check the result. The fixture uses
+The first privileged run refused the replacement at the staged descriptor
+comparison. The account, assigned right, profile and fixture files were
+removed. A separate unprivileged NTFS test observed that creating a
+file with a copied descriptor could lose the DACL auto-inheritance flag
+even with the same ACEs. Explicitly applying the DACL restored the flag.
+
+The revised probe explicitly applies the protected SACL to the staged
+file and compares owner, group, ACLs, ordered ACEs and security control
+flags through the Windows descriptor APIs. Equivalent component offsets
+can differ. A semantic difference stops replacement and identifies the
+component. The destination is reopened for the same check after rename.
+[Security descriptor representation](https://learn.microsoft.com/en-us/windows/win32/secauthz/absolute-and-self-relative-security-descriptors),
+[security descriptor control flags](https://learn.microsoft.com/en-us/windows/win32/secauthz/security-descriptor-control).
+
+On 2026-11-28 all 44 checks passed on NTFS with a temporary local audit
+account. The replacement preserved the observed security descriptor and
+protected audit ACE after reopening the destination. The test also
+verified the new bytes and that the existing reader could still read
+the original bytes. Cleanup removed the audit right, account, profile
+and synthetic files.
+
+The fixture uses
 `FileRenameInfoEx` and keeps the scoped audit privilege inside the test
 thread. Status 10 indicates the rename succeeded and a subsequent check
 failed. The fixture does not attempt rollback or retry. Production

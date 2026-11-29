@@ -156,9 +156,16 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   `FileRenameInfoEx`. Cinco rodadas passaram em seis verificações cada em
   NTFS, incluindo as duas renomeações e a limpeza da fixture. A nova prova
   opcional compara proprietário, grupo, DACL e SACL não vazia na preparação
-  e após reabrir o destino, e confere o leitor que já estava aberto. A suíte
-  sem privilégio passou em 21 verificações, incluindo a recusa antes de
-  criar arquivos. Falta executar a substituição com token de auditoria autorizado.
+  e após reabrir o destino, e confere o leitor que já estava aberto. A rodada
+  com privilégio recusou o descritor do temporário antes de renomear. A conta
+  temporária, o perfil e a fixture foram removidos. A prova revisada compara
+  os componentes do descritor e reaplica a SACL protegida no temporário.
+  As 41 verificações com token comum passaram, incluindo representações
+  equivalentes, diferenças reais de ACL e recusa sem privilégio de auditoria.
+  Em 2026-11-28, a prova revisada passou nas 44 verificações com uma conta
+  temporária de auditoria. Após a substituição, o NTFS preservou o
+  descritor de segurança observado e a ACE de auditoria protegida. O
+  direito, a conta, o perfil e os arquivos sintéticos foram removidos.
   Publicação atômica segura em produção, preservação de metadados, integração
   Linux, comando interativo, implantação e aceite completo permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
