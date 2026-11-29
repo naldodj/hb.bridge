@@ -166,6 +166,18 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   temporária de auditoria. Após a substituição, o NTFS preservou o
   descritor de segurança observado e a ACE de auditoria protegida. O
   direito, a conta, o perfil e os arquivos sintéticos foram removidos.
+  A suíte focada no Windows agora passa a atualização autenticada do INI
+  para a fixture NTFS e recarrega o perfil publicado com a chave original.
+  Na ausência do privilégio de auditoria, verifica a recusa antes de criar
+  os arquivos da fixture NTFS. Esse fluxo opera no executável de teste sintético.
+  Em 2026-11-29, a suíte padrão do Windows passou nas 51 verificações
+  e a recusa integrada no NTFS passou em cinco, sem deixar destino ou
+  temporário. A rodada integrada com token de auditoria passou nas oito
+  verificações. Reabriu a nova credencial com a chave original, recusou
+  a preparação obsoleta e removeu o INI sintético. O Ubuntu WSL passou nas
+  53 verificações da suíte focada com root. Os quatro casos de terminal
+  passaram com root e com `nobody`. A prova isolada do publicador passou
+  em 41 verificações com root e 40 com `nobody`.
   Publicação atômica segura em produção, preservação de metadados, integração
   Linux, comando interativo, implantação e aceite completo permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,

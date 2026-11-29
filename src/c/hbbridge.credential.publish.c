@@ -48,9 +48,9 @@ enum
     HB_PUBLISH_PRIVILEGE_REQUIRED = 9
 };
 
-#if defined( HB_OS_LINUX )
 #define HB_CREDENTIAL_SNAPSHOT_MAX ( 1024 * 1024 )
 
+#if defined( HB_OS_LINUX )
 static void HBBridgePublishWipe( void * buffer, size_t size )
 {
     volatile unsigned char * data = ( volatile unsigned char * ) buffer;
@@ -707,27 +707,32 @@ static HB_BOOL HBBridgeAuditSameFile( const BY_HANDLE_FILE_INFORMATION * a, cons
         a->nFileIndexHigh == b->nFileIndexHigh && a->nFileIndexLow == b->nFileIndexLow;
 }
 
-static HB_BOOL HBBridgeAuditHasBytes( HANDLE file, const char * expected )
+static HB_BOOL HBBridgeAuditHasBytes( HANDLE file, const char * expected, DWORD length )
 {
-    BYTE buffer[ 64 ];
-    DWORD count;
+    BYTE buffer[ 8192 ];
+    DWORD offset = 0, count;
     LARGE_INTEGER zero;
-    size_t length = strlen( expected );
     zero.QuadPart = 0;
-    return length < sizeof( buffer ) && SetFilePointerEx( file, zero, NULL, FILE_BEGIN ) &&
-        ReadFile( file, buffer, sizeof( buffer ), &count, NULL ) && count == length &&
-        memcmp( buffer, expected, length ) == 0;
+    if( ! SetFilePointerEx( file, zero, NULL, FILE_BEGIN ) ) return HB_FALSE;
+    while( offset < length )
+    {
+        DWORD amount = length - offset;
+        if( amount > sizeof( buffer ) ) amount = sizeof( buffer );
+        if( ! ReadFile( file, buffer, amount, &count, NULL ) || count == 0 ||
+            memcmp( buffer, expected + offset, count ) != 0 ) return HB_FALSE;
+        offset += count;
+    }
+    return ReadFile( file, buffer, 1, &count, NULL ) && count == 0;
 }
 
-static int HBBridgeReplaceAuditFixture( WCHAR * path, HANDLE original, const char * originalBytes,
-    HB_AUDIT_DIAGNOSTIC * detail )
+static int HBBridgeReplaceAuditFixture( WCHAR * path, HANDLE original, const char * originalBytes, DWORD originalSize,
+    const char * replacement, DWORD replacementSize, HB_AUDIT_DIAGNOSTIC * detail )
 {
     /* FileRenameInfoEx is value 22; older SDK target levels hide its enum
      * and DWORD Flags member. The remaining layout matches FILE_RENAME_INFO. */
     typedef struct { DWORD flags; HANDLE root; DWORD nameBytes; WCHAR name[ 1 ]; } HB_RENAME_EX;
     const DWORD share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
     const DWORD access = GENERIC_READ | READ_CONTROL | ACCESS_SYSTEM_SECURITY;
-    const char replacement[] = "[fixture]\r\nrevision=2\r\n";
     SECURITY_ATTRIBUTES attributes = { sizeof( SECURITY_ATTRIBUTES ), NULL, FALSE };
     FILE_DISPOSITION_INFO disposition = { TRUE };
     BY_HANDLE_FILE_INFORMATION prior, staged, observed;
@@ -783,9 +788,10 @@ static int HBBridgeReplaceAuditFixture( WCHAR * path, HANDLE original, const cha
     stageSD = HBBridgeAuditDescriptor( stage );
     HB_AUDIT_REQUIRE( stageSD, "replace.stageDescriptor", GetLastError() );
     if( ! HBBridgeAuditSameDescriptor( source, stageSD, "replace.stageDescriptor", detail ) ) goto cleanup;
-    HB_AUDIT_REQUIRE( WriteFile( stage, replacement, sizeof( replacement ) - 1, &count, NULL ) &&
-        count == sizeof( replacement ) - 1, "replace.writeStage", GetLastError() );
+    HB_AUDIT_REQUIRE( WriteFile( stage, replacement, replacementSize, &count, NULL ) &&
+        count == replacementSize, "replace.writeStage", GetLastError() );
     HB_AUDIT_REQUIRE( FlushFileBuffers( stage ), "replace.flushStage", GetLastError() );
+    HB_AUDIT_REQUIRE( HBBridgeAuditHasBytes( stage, replacement, replacementSize ), "replace.stageBytes", 0 );
     HB_AUDIT_REQUIRE( HBBridgeInspectStreams( stage, ~( FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_ARCHIVE ), detail )
         == HB_PUBLISH_OK, "replace.stageStreams", 0 );
     HB_AUDIT_REQUIRE( GetFileInformationByHandle( stage, &staged ), "replace.stageInfo", GetLastError() );
@@ -794,7 +800,7 @@ static int HBBridgeReplaceAuditFixture( WCHAR * path, HANDLE original, const cha
     check = CreateFileW( path, GENERIC_READ, share, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL );
     HB_AUDIT_REQUIRE( check != INVALID_HANDLE_VALUE, "replace.preflightOpen", GetLastError() );
     HB_AUDIT_REQUIRE( GetFileInformationByHandle( check, &observed ) && HBBridgeAuditSameFile( &prior, &observed ) &&
-        HBBridgeAuditHasBytes( check, originalBytes ), "replace.preflightSnapshot", 0 );
+        HBBridgeAuditHasBytes( check, originalBytes, originalSize ), "replace.preflightSnapshot", 0 );
     CloseHandle( check );
     check = INVALID_HANDLE_VALUE;
 
@@ -806,11 +812,11 @@ static int HBBridgeReplaceAuditFixture( WCHAR * path, HANDLE original, const cha
     HB_AUDIT_REQUIRE( SetFileInformationByHandle( stage, ( FILE_INFO_BY_HANDLE_CLASS ) 22,
         rename, renameSize ), "replace.FileRenameInfoEx", GetLastError() );
     published = HB_TRUE;
-    HB_AUDIT_REQUIRE( HBBridgeAuditHasBytes( original, originalBytes ), "published.originalReader", 0 );
+    HB_AUDIT_REQUIRE( HBBridgeAuditHasBytes( original, originalBytes, originalSize ), "published.originalReader", 0 );
     check = CreateFileW( path, access, share, NULL, OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT, NULL );
     HB_AUDIT_REQUIRE( check != INVALID_HANDLE_VALUE, "published.open", GetLastError() );
     HB_AUDIT_REQUIRE( GetFileInformationByHandle( check, &observed ) && HBBridgeAuditSameFile( &staged, &observed ) &&
-        HBBridgeAuditHasBytes( check, replacement ), "published.identityAndBytes", 0 );
+        HBBridgeAuditHasBytes( check, replacement, replacementSize ), "published.identityAndBytes", 0 );
     finalSD = HBBridgeAuditDescriptor( check );
     HB_AUDIT_REQUIRE( finalSD, "published.descriptor", GetLastError() );
     if( ! HBBridgeAuditSameDescriptor( source, finalSD, "published.descriptor", detail ) ) goto cleanup;
@@ -835,10 +841,10 @@ cleanup:
     return published && status != HB_PUBLISH_OK ? HB_AUDIT_PUBLISHED_UNVERIFIED : status;
 }
 
-static int HBBridgeCheckAuditFixture( WCHAR * path, HB_BOOL replace, HB_AUDIT_DIAGNOSTIC * detail )
+static int HBBridgeCheckAuditFixture( WCHAR * path, const char * contents, DWORD length, const char * replacement,
+    DWORD replacementSize, HB_BOOL * created, HB_AUDIT_DIAGNOSTIC * detail )
 {
-    const char * contents = replace ? "[fixture]\r\nrevision=1\r\n" : "synthetic audit fixture";
-    DWORD length = ( DWORD ) strlen( contents );
+    HB_BOOL replace = replacement != NULL;
     SECURITY_ATTRIBUTES attributes = { sizeof( SECURITY_ATTRIBUTES ), NULL, FALSE };
     const DWORD security = SACL_SECURITY_INFORMATION | PROTECTED_SACL_SECURITY_INFORMATION;
     PSECURITY_DESCRIPTOR supplied = NULL, first = NULL, last = NULL;
@@ -860,6 +866,7 @@ static int HBBridgeCheckAuditFixture( WCHAR * path, HB_BOOL replace, HB_AUDIT_DI
     file = CreateFileW( path, GENERIC_WRITE | READ_CONTROL | ACCESS_SYSTEM_SECURITY | ( replace ? GENERIC_READ : 0 ),
         replace ? FILE_SHARE_READ | FILE_SHARE_DELETE : 0, replace ? &attributes : NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL );
     HB_AUDIT_REQUIRE( file != INVALID_HANDLE_VALUE, "fixture.CreateFileW", GetLastError() );
+    *created = HB_TRUE;
     HB_AUDIT_REQUIRE( WriteFile( file, contents, length, &written, NULL ),
         "fixture.WriteFile", GetLastError() );
     HB_AUDIT_REQUIRE( written == length, "fixture.shortWrite", 0 );
@@ -878,7 +885,7 @@ static int HBBridgeCheckAuditFixture( WCHAR * path, HB_BOOL replace, HB_AUDIT_DI
     HB_AUDIT_REQUIRE( IsWellKnownSid( &ace->SidStart, WinWorldSid ), "before.auditTrustee", 0 );
     if( replace )
     {
-        status = HBBridgeReplaceAuditFixture( path, file, contents, detail );
+        status = HBBridgeReplaceAuditFixture( path, file, contents, length, replacement, replacementSize, detail );
         goto cleanup;
     }
     CloseHandle( file );
@@ -917,13 +924,27 @@ HB_FUNC( HBBRIDGECREDENTIALAUDITFIXTURE )
     TOKEN_PRIVILEGES requested, previous;
     DWORD size, error;
     BOOL adjusted = FALSE, impersonated = FALSE;
-    HB_BOOL replace = hb_parl( 4 ), published = HB_FALSE;
+    HB_BOOL replace = hb_parl( 4 ), prepared = hb_pcount() > 4, created = HB_FALSE, published = HB_FALSE;
+    const char * contents = replace ? "[fixture]\r\nrevision=1\r\n" : "synthetic audit fixture";
+    const char * replacement = replace ? "[fixture]\r\nrevision=2\r\n" : NULL;
+    size_t length = strlen( contents ), replacementSize = replacement ? strlen( replacement ) : 0;
+    const WCHAR * name = replace ? L"hbbridge-audit-replace.ini" : L"hbbridge-audit-fixture.ini";
     int status = HB_PUBLISH_INVALID;
 
     if( ! path || ! HBBridgeDrivePath( path ) ) goto cleanup;
     base = wcsrchr( path, L'\\' );
-    if( ! base || wcscmp( base + 1,
-        replace ? L"hbbridge-audit-replace.ini" : L"hbbridge-audit-fixture.ini" ) != 0 ) goto cleanup;
+    if( prepared )
+    {
+        if( ! replace || hb_pcount() != 7 || ! HB_ISBYREF( 7 ) ) goto cleanup;
+        contents = hb_parc( 5 );
+        replacement = hb_parc( 6 );
+        length = hb_parclen( 5 );
+        replacementSize = hb_parclen( 6 );
+        if( ! contents || ! length || length > HB_CREDENTIAL_SNAPSHOT_MAX ||
+            ! replacement || ! replacementSize || replacementSize > HB_CREDENTIAL_SNAPSHOT_MAX ) goto cleanup;
+        name = L"hbbridge-ntfs-prepared.ini";
+    }
+    if( ! base || wcscmp( base + 1, name ) != 0 ) goto cleanup;
     status = HB_PUBLISH_IO;
     /* Use a private thread token in this standalone probe; preserve a caller
      * that is already impersonating by refusing to change its token. */
@@ -948,7 +969,8 @@ HB_FUNC( HBBRIDGECREDENTIALAUDITFIXTURE )
     HB_AUDIT_REQUIRE( adjusted, "token.AdjustTokenPrivileges", error );
     if( error == ERROR_NOT_ALL_ASSIGNED ) status = HB_PUBLISH_PRIVILEGE_REQUIRED;
     HB_AUDIT_REQUIRE( error == ERROR_SUCCESS, "token.enablePrivilege", error );
-    status = HBBridgeCheckAuditFixture( path, replace, detail );
+    status = HBBridgeCheckAuditFixture( path, contents, ( DWORD ) length, replacement, ( DWORD ) replacementSize,
+        &created, detail );
     published = replace && ( status == HB_PUBLISH_OK || status == HB_AUDIT_PUBLISHED_UNVERIFIED );
 cleanup:
     if( adjusted && previous.PrivilegeCount > 0 )
@@ -969,6 +991,7 @@ cleanup:
     if( path ) hb_xfree( path );
     hb_storc( diagnostic.stage, 2 );
     hb_stornint( ( HB_MAXINT ) diagnostic.code, 3 );
+    if( prepared ) hb_storl( created, 7 );
     hb_retni( status );
 }
 #endif

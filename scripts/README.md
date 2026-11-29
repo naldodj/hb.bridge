@@ -56,6 +56,13 @@ restoring restricted permissions. On Windows it also checks DACL inheritance.
 `pwsh ./scripts/test-credentials-sql.ps1` exercises the protected SQL profile,
 INI/JSON parsing, context binding, failure handling and redaction with synthetic
 values and a nonexistent DSN. It does not connect to an actual database.
+On Windows, the suite also exercises authenticated preparation and NTFS
+replacement using a disposable INI and key. With a standard token, it
+accepts a verified refusal when the audit privilege is missing. To require
+publication and reopening of the prepared INI, run the same script on NTFS
+with `-RequireNtfsPreparedFixture` as an identity already assigned
+`SeSecurityPrivilege`.
+
 Add `-TerminalUpdate` to exercise the isolated interactive update fixture.
 On Linux it uses Python 3 and a pseudoterminal with private fixtures under
 `/tmp`. On Windows it verifies refusal before a prompt or file creation.

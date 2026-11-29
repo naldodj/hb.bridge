@@ -58,6 +58,12 @@ funcionar após restaurar a proteção. No Windows também verifica herança de 
 `pwsh ./scripts/test-credentials-sql.ps1` exercita o perfil SQL protegido,
 leitura INI/JSON, vínculo de contexto, falhas e sanitização com valores
 sintéticos e um DSN inexistente. A prova não conecta a um banco real.
+No Windows, a suíte também exercita a preparação autenticada e a
+substituição em NTFS com INI e chave descartáveis. Com um token comum,
+aceita uma recusa verificada quando falta o privilégio de auditoria. Para
+exigir a publicação e a reabertura do INI preparado, execute o mesmo script
+em NTFS com `-RequireNtfsPreparedFixture` sob uma identidade que já tenha
+`SeSecurityPrivilege`.
 
 Acrescente `-TerminalUpdate` para executar a fixture isolada de atualização
 interativa. No Linux, ela usa Python 3 e um pseudoterminal, com arquivos de

@@ -595,11 +595,25 @@ rejeitada na última comparação; o processo interrompido deixa um arquivo temp
 após a última comparação nem comprova durabilidade diante de falha.
 
 Uma fixture sintética integrada prepara uma substituição autenticada com uma
-chave de teste privada e a encaminha ao publicador isolado. No Windows, a prova
-confirma que a operação não suportada preserva o INI original. No WSL, o candidato
-publica o INI preparado, o perfil relido decifra a nova senha e uma repetição com
-o snapshot anterior é rejeitada. O teste não se conecta a um SGBD real nem
-transforma o candidato em comando do produto.
+chave de teste privada. No WSL, o publicador isolado grava o INI preparado.
+A reabertura do perfil decifra a nova senha e uma repetição com o snapshot
+anterior é rejeitada. No Windows, a mesma entrada verifica que o publicador
+genérico retorna operação não suportada e preserva o INI original.
+
+A entrada de teste `--ntfs-prepared-fixture` passa o INI autenticado e sua
+substituição à fixture de auditoria do NTFS. A fixture cria o próprio destino
+e o temporário, compara os bytes esperados antes de renomear e confere os bytes
+publicados e o descritor de segurança após reabrir. O teste recarrega o perfil,
+decifra a nova senha com a chave original e rejeita a preparação baseada em
+um snapshot obsoleto. Sem privilégio de auditoria, verifica que o destino NTFS
+e o temporário permanecem ausentes. As duas entradas operam com credenciais
+sintéticas no executável de teste local.
+[Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
+
+Em 2026-11-29, as oito verificações passaram na rodada autorizada em Windows
+(`NTFS_PREPARED_STATUS=0`). A rodada com token comum passou nas cinco
+verificações, incluindo a recusa antes de criar o destino NTFS
+(`NTFS_PREPARED_STATUS=9`).
 
 Um leitor experimental independente aceita somente terminal interativo, desativa
 o eco durante a leitura e restaura o modo anterior. O leitor está vinculado

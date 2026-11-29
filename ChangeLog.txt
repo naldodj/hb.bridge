@@ -5,6 +5,12 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-11-29 17:04 UTC naldodj (Exercise an authenticated credential update on NTFS)
+  + Pass the prepared synthetic INI through the NTFS replacement fixture
+    and verify reopening, decryption and stale preparation refusal.
+  + Verify the missing-audit-privilege path and support requiring a
+    successful privileged run in the focused SQL credential suite.
+
 2026-11-29 00:48 UTC naldodj (Compare NTFS security descriptors by component)
   ! Compare owner, group, ACL entries and control flags in the NTFS probe.
   ! Reapply the protected SACL on the stage before checking and renaming it.

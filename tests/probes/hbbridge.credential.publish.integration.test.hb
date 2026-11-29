@@ -1,6 +1,10 @@
 /* Released to Public Domain. Synthetic local publication integration only. */
 
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTerminalCase, nPreparedStatus )
+#else
 PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTerminalCase )
+#endif
     LOCAL cBase := hb_cwd(), cConfigPath, cEnvelope, cError, cINI, cKeyBytes, cKeyPath, cLockPath, cPlan
     LOCAL cId := "fixture", cKeyId := "primary", cProfile := "mssql/example", cUser := "fixture_user"
     LOCAL cOld := "synthetic old password", cNew := "synthetic replacement password"
@@ -88,6 +92,11 @@ PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTermin
 #else
             M1Assert( ! lPublished .AND. nStatus == 2 .AND. hb_MemoRead( cConfigPath ) == cINI, ;
                 "unsupported publisher preserves the original INI", @nFailures, @nChecks )
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+            IF PCount() == 4
+                nPreparedStatus := TestNTFSPrepared( cBase, cINI, cPlan, cProfile, cNew, hConfig, @nFailures, @nChecks )
+            ENDIF
+#endif
 #endif
         ENDIF
         M1Assert( hb_MemoRead( cKeyPath ) == cKeyBytes, "publication preserves the private key", @nFailures, @nChecks )
@@ -105,7 +114,47 @@ PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTermin
     END SEQUENCE
 RETURN
 
-#if defined( __PLATFORM__LINUX )
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+STATIC FUNCTION TestNTFSPrepared( cBase, cINI, cPlan, cProfile, cNew, hConfig, nFailures, nChecks )
+    LOCAL cError, cObserved, cStage
+    LOCAL cTarget := HBBridgeAbsolutePath( "hbbridge-ntfs-prepared.ini", cBase )
+    LOCAL lCreated := .F.
+    LOCAL nCode, nStatus := -1
+
+    IF hb_FileExists( cTarget ) .OR. hb_FileExists( cTarget + ".stage" )
+        M1Assert( .F., "NTFS fixture paths are unused", @nFailures, @nChecks )
+        RETURN nStatus
+    ENDIF
+    BEGIN SEQUENCE WITH __BreakBlock()
+        nStatus := HBBridgeCredentialAuditFixture( cTarget, @cStage, @nCode, .T., cINI, cPlan, @lCreated )
+        DO CASE
+        CASE nStatus == 0
+            M1Assert( lCreated .AND. cStage == "complete", ;
+                "NTFS replacement preserves the descriptor and the original open reader", @nFailures, @nChecks )
+            cObserved := hb_MemoRead( cTarget )
+            M1Assert( cObserved == cPlan .AND. PublishedMatches( cTarget, cProfile, cNew ), ;
+                "reopened NTFS INI matches the prepared bytes and decrypts to the new password", @nFailures, @nChecks )
+            M1Assert( HBBridgeCredentialPrepareCheckedUpdate( cINI, cObserved, cBase, cProfile, cNew, hConfig, ;
+                @cError ) == NIL .AND. cError == "CONFIG_CHANGED" .AND. hb_MemoRead( cTarget ) == cPlan, ;
+                "stale preparation preserves the published NTFS INI", @nFailures, @nChecks )
+        CASE nStatus == 9
+            M1Assert( ! lCreated .AND. cStage == "token.enablePrivilege" .AND. nCode == 1300 .AND. ;
+                ! hb_FileExists( cTarget ), "missing audit privilege refuses before creating the NTFS INI", ;
+                @nFailures, @nChecks )
+        OTHERWISE
+            M1Assert( .F., "NTFS replacement failed at " + cStage + " (Win32 " + hb_ntos( nCode ) + ")", ;
+                @nFailures, @nChecks )
+        ENDCASE
+        M1Assert( ! hb_FileExists( cTarget + ".stage" ), "NTFS fixture leaves no stage", @nFailures, @nChecks )
+    ALWAYS
+        IF lCreated
+            M1Assert( FErase( cTarget ) == 0, "NTFS fixture removes its INI", @nFailures, @nChecks )
+        ENDIF
+    END SEQUENCE
+RETURN nStatus
+#endif
+
+#if defined( __PLATFORM__LINUX ) || defined( HBBRIDGE_NTFS_PREPARED_TEST )
 STATIC FUNCTION PublishedMatches( cConfigPath, cProfile, cExpected )
     LOCAL cError
     LOCAL hProfile, hPublished := HBBridgeConfig( { "-config=" + cConfigPath }, @cError )
@@ -120,7 +169,9 @@ STATIC FUNCTION PublishedMatches( cConfigPath, cProfile, cExpected )
     hProfile := hProfile[ "credential" ]
 RETURN HBBridgeCredentialDecrypt( hProfile[ "keyPath" ], cProfile, hProfile[ "id" ], hProfile[ "keyId" ], ;
     hProfile[ "user" ], hProfile[ "envelope" ], @cError ) == cExpected
+#endif
 
+#if defined( __PLATFORM__LINUX )
 STATIC FUNCTION TerminalFixtureUpdate( cConfigPath, cBase, cProfile, hConfig )
     LOCAL cError, cExpected, cObserved, cPassword, cPlan
     LOCAL nStatus := -1

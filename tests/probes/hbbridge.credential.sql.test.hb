@@ -6,11 +6,27 @@ PROCEDURE HBBridgeCredentialSQLTest( cMode )
 
     LOCAL cCase, cPrefix := "--terminal-update-fixture="
     LOCAL nFailures := 0, nChecks := 0
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+    LOCAL nPreparedStatus := -1
+#endif
 
     hb_cdpSelect( "UTF8EX" )
     IF PCount() == 0
         HBBridgeCredentialConfigTests( @nFailures, @nChecks )
         HBBridgeCredentialPublishIntegrationTests( @nFailures, @nChecks )
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+    ELSEIF PCount() == 1 .AND. cMode == "--ntfs-prepared-fixture"
+        BEGIN SEQUENCE WITH __BreakBlock()
+            HBBridgeCredentialPublishIntegrationTests( @nFailures, @nChecks, NIL, @nPreparedStatus )
+        RECOVER
+            M1Assert( .F., "NTFS prepared fixture completed", @nFailures, @nChecks )
+        END SEQUENCE
+        IF nFailures == 0 .AND. ( nPreparedStatus == 0 .OR. nPreparedStatus == 9 )
+            OutStd( "NTFS_PREPARED_STATUS=" + hb_ntos( nPreparedStatus ) + hb_eol() )
+        ELSEIF nFailures == 0
+            M1Assert( .F., "NTFS prepared fixture returned an expected status", @nFailures, @nChecks )
+        ENDIF
+#endif
     ELSE
         IF PCount() != 1 .OR. !( Left( cMode, Len( cPrefix ) ) == cPrefix )
             ErrorLevel( 1 )
