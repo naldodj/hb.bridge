@@ -3,10 +3,17 @@
 param(
     [string] $HbCompileRoot,
     [string] $ZigPath,
-    [switch] $Interactive
+    [switch] $Interactive,
+    [switch] $WindowsConsole
 )
 
 $ErrorActionPreference = 'Stop'
+if ($WindowsConsole -and -not $IsWindows) {
+    throw 'The Windows console fixture requires Windows.'
+}
+$windowsPython = if ($WindowsConsole) {
+    Get-Command python -CommandType Application -ErrorAction Stop | Select-Object -First 1 -ExpandProperty Source
+}
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
 $toolchain = Resolve-HBBridgeToolchain -ProjectRoot $projectRoot -HbCompileRoot $HbCompileRoot -ZigPath $ZigPath
@@ -33,6 +40,10 @@ try {
         & python3 (Join-Path $projectRoot 'tests/probes/hbbridge.credential.terminal.pty.py') $executable
         if ($LASTEXITCODE -ne 0) { throw 'Credential terminal PTY checks failed.' }
     }
+    if ($WindowsConsole) {
+        & $windowsPython (Join-Path $projectRoot 'tests/probes/hbbridge.credential.terminal.winconsole.py') $executable
+        if ($LASTEXITCODE -ne 0) { throw 'Credential Windows console checks failed.' }
+    }
     if ($Interactive) {
         Write-Host 'Enter the synthetic value synthetic-é-secret at the password prompt.'
         & $executable
@@ -44,3 +55,4 @@ finally {
     Pop-Location
     Exit-HBBridgeToolchain -PreviousEnvironment $previous
 }
+exit 0

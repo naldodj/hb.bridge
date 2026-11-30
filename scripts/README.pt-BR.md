@@ -29,10 +29,11 @@ executar a fixture de substituição NTFS com o mesmo direito atribuído.
 
 `pwsh ./scripts/test-credentials-terminal.ps1` compila o teste independente de
 terminal e verifica que entrada redirecionada é recusada sem prompt. No Linux,
-também executa testes sintéticos com pseudoterminal; `-Interactive` acrescenta
-uma prova manual com o valor sintético informado. No Windows, ausência de eco e
-restauração do terminal ainda exigem teste em console interativo. Não é um
-comando do produto.
+também executa testes sintéticos com pseudoterminal. No Windows, acrescente
+`-WindowsConsole` para verificar entrada sintética, ausência de eco e
+restauração do modo em um console Win32 separado usando Python 3. A opção
+`-Interactive` acrescenta uma prova manual com o valor sintético informado.
+A prova usa o executável independente de teste.
 
 Execute `pwsh ./scripts/test-credentials-serialization.ps1` para serialização
 binária Harbour e `pwsh ./scripts/test-credentials-crypto.ps1` para cifragem

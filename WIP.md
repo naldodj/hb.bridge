@@ -173,6 +173,15 @@ its own acceptance. See [credential review](docs/credentials.md).
   preparation and removed the synthetic INI. Ubuntu WSL passed 53 focused
   checks as root. All four terminal cases passed as root and as `nobody`.
   The standalone publisher passed 41 checks as root and 40 as `nobody`.
+  On 2026-11-29 the dedicated Win32 console reproduced an input read
+  that kept waiting after Ctrl+C. Cancellation now interrupts the
+  dedicated read thread before restoring the console mode. The standalone
+  probe uses GTCGI on Windows to preserve the inherited input mode.
+  Seven console cases passed, including Unicode with preserved edge spaces,
+  a supplementary character, empty input, the 4096-byte limit, oversize input
+  and Ctrl+C both before and after partial input. The probe checked echo
+  suppression and exact mode restoration. Redirected input was refused.
+  The Ubuntu WSL terminal suite passed all 16 checks as root and as `nobody`.
   Production-safe atomic publication, metadata preservation, Linux integration,
   interactive command, deployment and full acceptance remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,

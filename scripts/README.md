@@ -28,9 +28,11 @@ the same assigned right.
 
 `pwsh ./scripts/test-credentials-terminal.ps1` builds the standalone terminal
 probe and verifies that redirected input is refused without a prompt. On Linux
-it also runs synthetic pseudoterminal tests; `-Interactive` adds a manual test
-using the printed synthetic value. On Windows, no-echo and terminal restoration
-still require an interactive console test. This probe is not a product command.
+it also runs synthetic pseudoterminal tests. On Windows, add `-WindowsConsole`
+to exercise synthetic input, echo suppression and mode restoration in a
+dedicated Win32 console using Python 3. The `-Interactive` option adds a manual
+test using the printed synthetic value. The probe uses the standalone test
+executable.
 
 Run `pwsh ./scripts/test-credentials-serialization.ps1` for Harbour binary
 serialization and `pwsh ./scripts/test-credentials-crypto.ps1` for Zig 0.16
