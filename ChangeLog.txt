@@ -5,6 +5,11 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-11-30 01:02 UTC naldodj (Validate credential input in a dedicated Windows console)
+  ! Interrupt a blocked Windows credential read on Ctrl+C.
+  + Verify Unicode, input bounds, echo and exact mode restoration in
+    a dedicated Win32 console with the standalone credential probe.
+
 2026-11-29 17:04 UTC naldodj (Exercise an authenticated credential update on NTFS)
   + Pass the prepared synthetic INI through the NTFS replacement fixture
     and verify reopening, decryption and stale preparation refusal.

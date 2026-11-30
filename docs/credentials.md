@@ -613,6 +613,16 @@ Normal return and tested Ctrl+C/termination paths restore the mode; forced proce
 termination or terminal loss cannot guarantee restoration. Provider-owned native
 buffers are wiped, but the returned Harbour string cannot be reliably erased.
 
+The standalone Windows probe uses GTCGI. GTSTD clears the input mode during
+initialization and leaves that mode after the process exits. The dedicated
+Win32 console test checks the mode at the password prompt and after the
+child exits. The original cooked read could keep waiting for Enter after
+Ctrl+C. The reader now cancels synchronous I/O on its dedicated reading
+thread and waits for the read to finish before restoring the console mode.
+The Unix probe retains GTSTD for the pseudoterminal suite.
+[Win32 cancellation](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelsynchronousio) ·
+[Validation scripts](../scripts/README.md#credential-feasibility-probes).
+
 The protected SQL test target also composes terminal input, authenticated edit
 preparation and the isolated publisher against a disposable INI. Run it with
 `pwsh ./scripts/test-credentials-sql.ps1 -TerminalUpdate`. Linux uses a

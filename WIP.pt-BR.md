@@ -178,6 +178,16 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   53 verificações da suíte focada com root. Os quatro casos de terminal
   passaram com root e com `nobody`. A prova isolada do publicador passou
   em 41 verificações com root e 40 com `nobody`.
+  Em 2026-11-29, o console Win32 separado reproduziu a leitura que continuava
+  aguardando depois de Ctrl+C. O cancelamento agora interrompe a thread de
+  leitura antes de restaurar o modo do console. A prova independente usa
+  GTCGI no Windows para preservar o modo de entrada herdado.
+  Passaram sete casos em console, incluindo Unicode com espaços nas
+  extremidades, caractere suplementar, entrada vazia, limite de 4096 bytes,
+  entrada acima do limite e Ctrl+C antes e após entrada parcial. A prova
+  conferiu a ausência de eco e a restauração exata do modo. A entrada
+  redirecionada foi recusada.
+  No Ubuntu WSL, as 16 verificações de terminal passaram com root e com `nobody`.
   Publicação atômica segura em produção, preservação de metadados, integração
   Linux, comando interativo, implantação e aceite completo permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,

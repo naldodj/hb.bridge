@@ -630,6 +630,16 @@ o modo; término forçado do processo ou perda do terminal não permitem garanti
 nativos são limpos, mas a string retornada ao Harbour não pode ser apagada com
 garantia.
 
+A prova independente no Windows usa GTCGI. O GTSTD zera o modo de entrada
+na inicialização e deixa esse modo após a saída. O teste em console Win32
+separado verifica o modo no prompt de senha e depois da saída do processo.
+Antes, a leitura de linha podia continuar aguardando Enter depois de Ctrl+C.
+O leitor agora cancela o I/O síncrono da thread dedicada à leitura e aguarda
+seu fim antes de restaurar o modo do console. A prova Unix mantém o GTSTD
+para a suíte de pseudoterminal.
+[Cancelamento no Win32](https://learn.microsoft.com/en-us/windows/win32/api/ioapiset/nf-ioapiset-cancelsynchronousio) ·
+[Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
+
 O alvo de testes SQL protegidos também reúne a leitura no terminal, a
 preparação autenticada e o publicador isolado com um INI descartável.
 Execute `pwsh ./scripts/test-credentials-sql.ps1 -TerminalUpdate`. No Linux,

@@ -40,11 +40,28 @@ static BOOL WINAPI HBBridgeTerminalControl( DWORD event )
     return FALSE;
 }
 
+typedef struct
+{
+    HANDLE input;
+    WCHAR wide[ HB_CREDENTIAL_TERMINAL_MAX + 2 ];
+    DWORD count;
+    BOOL success;
+} HB_CREDENTIAL_LINE;
+
+static DWORD WINAPI HBBridgeTerminalReadLine( LPVOID argument )
+{
+    HB_CREDENTIAL_LINE * line = ( HB_CREDENTIAL_LINE * ) argument;
+    line->success = ReadConsoleW( line->input, line->wide, HB_CREDENTIAL_TERMINAL_MAX + 2, &line->count, NULL );
+    return 0;
+}
+
 static int HBBridgeTerminalRead( char * output, size_t * length )
 {
     HANDLE input = GetStdHandle( STD_INPUT_HANDLE );
-    WCHAR wide[ HB_CREDENTIAL_TERMINAL_MAX + 2 ] = { 0 };
-    DWORD original = 0, readCount = 0, index;
+    HANDLE reader;
+    HB_CREDENTIAL_LINE line = { 0 };
+    WCHAR * wide = line.wide;
+    DWORD original = 0, readCount, index;
     int status = 2, utf8Length;
     BOOL modeChanged = FALSE, handlerInstalled = FALSE;
 
@@ -57,12 +74,24 @@ static int HBBridgeTerminalRead( char * output, size_t * length )
         goto cleanup;
     modeChanged = TRUE;
     if( fputs( "Password: ", stderr ) == EOF || fflush( stderr ) != 0 ) goto cleanup;
-    if( ! ReadConsoleW( input, wide, HB_CREDENTIAL_TERMINAL_MAX + 2, &readCount, NULL ) ||
-        InterlockedCompareExchange( &s_terminalInterrupted, 0, 0 ) != 0 )
+    line.input = input;
+    reader = CreateThread( NULL, 0, HBBridgeTerminalReadLine, &line, 0, NULL );
+    if( ! reader ) goto cleanup;
+    /* A console control event can run the handler without waking a cooked
+     * read. Retry cancellation if the event arrived before the read began.
+     * Join before restoring echo or releasing the worker's stack arguments. */
+    while( WaitForSingleObject( reader, 50 ) != WAIT_OBJECT_0 )
+    {
+        if( InterlockedCompareExchange( &s_terminalInterrupted, 0, 0 ) != 0 )
+            CancelSynchronousIo( reader );
+    }
+    CloseHandle( reader );
+    if( ! line.success || InterlockedCompareExchange( &s_terminalInterrupted, 0, 0 ) != 0 )
     {
         if( InterlockedCompareExchange( &s_terminalInterrupted, 0, 0 ) != 0 ) status = 4;
         goto cleanup;
     }
+    readCount = line.count;
     if( readCount == 0 || wide[ readCount - 1 ] != L'\n' )
     {
         status = 3;
@@ -99,7 +128,7 @@ cleanup:
     if( status != 5 && InterlockedCompareExchange( &s_terminalInterrupted, 0, 0 ) != 0 ) status = 4;
     if( handlerInstalled && ! SetConsoleCtrlHandler( HBBridgeTerminalControl, FALSE ) ) status = 5;
     if( modeChanged ) { fputc( '\n', stderr ); fflush( stderr ); }
-    HBBridgeTerminalWipe( wide, sizeof( wide ) );
+    HBBridgeTerminalWipe( &line, sizeof( line ) );
     return status;
 }
 #elif defined( HB_OS_UNIX )

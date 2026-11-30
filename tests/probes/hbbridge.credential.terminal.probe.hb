@@ -11,7 +11,14 @@ PROCEDURE HBBridgeCredentialTerminalProbe()
     IF nStatus == 0 .AND. ( cSecret == "synthetic-" + hb_UTF8Chr( 233 ) + "-secret" .OR. ;
         cSecret == "  synthetic-" + hb_UTF8Chr( 233 ) + "-secret  " .OR. ;
         cSecret == "synthetic-" + hb_UTF8Chr( 128640 ) + "-secret" )
-        OutStd( "TERMINAL_PROBE_MATCH" + hb_eol() )
+        DO CASE
+        CASE Left( cSecret, 1 ) == " "
+            OutStd( "TERMINAL_PROBE_MATCH_PADDED" + hb_eol() )
+        CASE hb_UTF8Chr( 128640 ) $ cSecret
+            OutStd( "TERMINAL_PROBE_MATCH_SUPPLEMENTARY" + hb_eol() )
+        OTHERWISE
+            OutStd( "TERMINAL_PROBE_MATCH" + hb_eol() )
+        ENDCASE
         ErrorLevel( 0 )
     ELSEIF nStatus == 0 .AND. cSecret == Replicate( "x", 4096 )
         OutStd( "TERMINAL_LIMIT_MATCH" + hb_eol() )
