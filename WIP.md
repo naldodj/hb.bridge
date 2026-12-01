@@ -89,14 +89,14 @@ its own acceptance. See [credential review](docs/credentials.md).
   checks cover the preparation and failure cases; it still writes no files.
   An isolated native terminal-input probe rejects redirected input and restores
   terminal state on tested cancellation paths; synthetic Windows and WSL PTY
-  checks passed. The reader remains outside the product executable.
+  checks passed while the reader was still linked only into probes.
   A byte-level preflight rejects already-observed INI changes, but cannot prevent
   changes between comparison and publication. Synthetic local replacement probes
   passed on Windows/NTFS and WSL; Windows `ReplaceFileW` changed DACL inheritance
   metadata in both tested scenarios, even when trustees and rights stayed equal.
   An isolated Linux publication candidate passed synthetic WSL checks for
   cooperative locking, snapshots, metadata, unsafe files and failure outcomes.
-  It is not linked to the product; Windows returns unsupported. NTFS `MoveFileExW`
+  The standalone probe returned unsupported on Windows. NTFS `MoveFileExW`
   preserved the tested descriptor without an open reader but failed with one.
   A synthetic NTFS `FileRenameInfoEx` probe preserved owner, group and DACL with
   an open reader but lost an alternate data stream; SACL inspection was unavailable
@@ -182,8 +182,22 @@ its own acceptance. See [credential review](docs/credentials.md).
   and Ctrl+C both before and after partial input. The probe checked echo
   suppression and exact mode restoration. Redirected input was refused.
   The Ubuntu WSL terminal suite passed all 16 checks as root and as `nobody`.
-  Production-safe atomic publication, metadata preservation, Linux integration,
-  interactive command, deployment and full acceptance remain open.
+  The Linux executable now provides an offline `--credential-update` for
+  existing protected MSSQL INI entries. The product scope requires an
+  owned single-link INI with mode `0600` on a supported local ext filesystem.
+  It checks access to extended attributes on an unnamed inode and refuses
+  unsupported metadata. Conflicts and I/O failures are distinct. Exit 2
+  means the rename completed and directory synchronization failed.
+  On 2026-11-30 all eight product cases passed on WSL ext4. The published
+  profile decrypted with the original key, the open reader kept the old
+  bytes and the unrelated INI content and permissions were preserved.
+  The product also refused metadata access under `nobody` and rejected
+  tmpfs. The focused suite passed 53 checks and all four terminal cases
+  passed as root and as `nobody`. The Windows product refused the command
+  before input or file creation. Its focused suite passed 51 checks and
+  five checks for NTFS refusal without the audit privilege.
+  Windows product publication and acceptance under deployment identities
+  and filesystems remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
   concurrent calls, cleanup and redaction; run real SQL acceptance with synthetic
   secrets where possible on Windows, plus Linux build/runtime and service identity

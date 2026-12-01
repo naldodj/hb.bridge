@@ -90,15 +90,15 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   por múltiplos perfis. Testes sintéticos no Windows cobrem a preparação e os
   casos de falha; ele também não grava arquivos. Um protótipo isolado de leitura
   no terminal recusa entrada redirecionada e restaura o estado nos cancelamentos
-  testados; verificações sintéticas passaram em Windows e WSL com PTY. O
-  leitor permanece fora do executável do produto. Uma verificação prévia
+  testados. As verificações sintéticas passaram no Windows e no WSL com
+  PTY quando o leitor ainda integrava apenas as provas. Uma verificação prévia
   por bytes rejeita alterações de INI já observadas, sem impedir mudanças entre
   a comparação e a publicação. Provas sintéticas de substituição local passaram
   em Windows/NTFS e WSL; no Windows, `ReplaceFileW` alterou metadados de herança
   da DACL nos dois cenários, mantendo iguais os titulares e direitos observados.
   Uma implementação candidata isolada para Linux passou em testes sintéticos no
   WSL de bloqueio cooperativo, snapshots, metadados, arquivos inseguros e falhas.
-  Não está vinculada ao produto; no Windows retorna não suportado. Em NTFS,
+  A prova isolada retornou operação não suportada no Windows. Em NTFS,
   `MoveFileExW` preservou o descritor testado sem leitor aberto, mas falhou com um.
   Uma prova sintética em NTFS com `FileRenameInfoEx` preservou proprietário, grupo
   e DACL com leitor aberto, mas perdeu um fluxo alternativo; a identidade de teste
@@ -188,8 +188,24 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   conferiu a ausência de eco e a restauração exata do modo. A entrada
   redirecionada foi recusada.
   No Ubuntu WSL, as 16 verificações de terminal passaram com root e com `nobody`.
-  Publicação atômica segura em produção, preservação de metadados, integração
-  Linux, comando interativo, implantação e aceite completo permanecem pendentes.
+  O executável Linux agora oferece `--credential-update` em manutenção para
+  entradas MSSQL protegidas existentes em INI. O escopo do produto exige
+  INI do próprio usuário, com um único link e modo `0600`, em sistema de
+  arquivos ext local compatível. A prova de acesso aos atributos estendidos
+  usa um inode sem nome. Metadados incompatíveis são recusados. Conflitos
+  e falhas de E/S são distintos. O código 2 indica que a renomeação ocorreu
+  e a sincronização do diretório falhou.
+  Em 2026-11-30, os oito casos do executável passaram no WSL com ext4.
+  O perfil publicado foi decifrado com a chave original. O leitor aberto
+  manteve os bytes anteriores, e o restante do INI e suas permissões foram
+  preservados. O produto também recusou a operação por falta de visibilidade
+  dos metadados com `nobody` e em tmpfs. A suíte focada passou nas 53
+  verificações, e os quatro casos de terminal passaram com root e com
+  `nobody`. No Windows, o executável recusou o comando antes de solicitar
+  entrada ou criar arquivos. A suíte focada passou nas 51 verificações e
+  nas cinco de recusa NTFS sem privilégio de auditoria.
+  A publicação no executável Windows e o aceite com as identidades e os
+  sistemas de arquivos da implantação permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
   Unicode, concorrência, limpeza e sanitização; homologar SQL real com segredos
   sintéticos quando possível no Windows, além de build, execução e identidade

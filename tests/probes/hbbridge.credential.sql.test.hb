@@ -5,6 +5,10 @@ REQUEST HB_CODEPAGE_UTF8EX
 PROCEDURE HBBridgeCredentialSQLTest( cMode )
 
     LOCAL cCase, cPrefix := "--terminal-update-fixture="
+    LOCAL cUpdatePrefix := "--credential-update-fixture="
+
+    LOCAL lFixtureOK
+
     LOCAL nFailures := 0, nChecks := 0
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
     LOCAL nPreparedStatus := -1
@@ -14,6 +18,18 @@ PROCEDURE HBBridgeCredentialSQLTest( cMode )
     IF PCount() == 0
         HBBridgeCredentialConfigTests( @nFailures, @nChecks )
         HBBridgeCredentialPublishIntegrationTests( @nFailures, @nChecks )
+    ELSEIF PCount() == 1 .AND. ( cMode == cUpdatePrefix + "setup" .OR. cMode == cUpdatePrefix + "verify" )
+        cCase := SubStr( cMode, Len( cUpdatePrefix ) + 1 )
+        BEGIN SEQUENCE WITH __BreakBlock()
+            lFixtureOK := HBBridgeCredentialUpdateFixture( cCase )
+        RECOVER
+            lFixtureOK := .F.
+        END SEQUENCE
+        IF lFixtureOK
+            OutStd( "CREDENTIAL_UPDATE_FIXTURE_" + Upper( cCase ) + "_OK" + hb_eol() )
+        ENDIF
+        ErrorLevel( iif( lFixtureOK, 0, 1 ) )
+        RETURN
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
     ELSEIF PCount() == 1 .AND. cMode == "--ntfs-prepared-fixture"
         BEGIN SEQUENCE WITH __BreakBlock()

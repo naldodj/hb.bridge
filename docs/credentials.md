@@ -599,16 +599,17 @@ On 2026-11-29 all eight checks passed in the authorized Windows run
 (`NTFS_PREPARED_STATUS=0`). The ordinary-token run passed its five checks,
 including refusal before creating the NTFS target (`NTFS_PREPARED_STATUS=9`).
 
-A standalone experimental terminal reader accepts an interactive terminal only,
-disables echo while reading and restores the prior mode. The reader is linked
-only into test targets. Its test-only implementation accepts
+A native terminal reader accepts an interactive terminal only, disables
+echo while reading and restores the prior mode. It is linked into the Linux
+update command and the terminal probes. The Windows reader is exercised by
+the standalone probe. The reader accepts
 nonempty UTF-8 up to 4096 bytes, preserving edge spaces and tabs; it rejects NUL
 and ASCII controls other than tab. Enter ends input; pending terminal input is
 discarded before echo is restored. On Unix, backspace removes
 one UTF-8 character and tested termination signals cancel input so Harbour can
 perform normal terminal cleanup. Signal handling is process-wide and the reader
 is intended only for a local, single-operation CLI before listeners or workers.
-The future caller must abort on cancellation and on terminal-restoration errors.
+The local command aborts on cancellation and terminal-restoration errors.
 Normal return and tested Ctrl+C/termination paths restore the mode; forced process
 termination or terminal loss cannot guarantee restoration. Provider-owned native
 buffers are wiped, but the returned Harbour string cannot be reliably erased.
@@ -650,8 +651,45 @@ The regular SQL connection lifecycle releases its lease after the query. Driver
 pooling, if configured, follows the SQL driver's process-wide policy until the
 command exits. Live service-identity and Linux/MSSQL acceptance remain open.
 
-Start with a local CLI using the same credential/configuration services as
-the host: create/import key, set/update/delete credential, test connection and
+### Local password update on Linux
+
+```text
+hbbridge --credential-update --config=/absolute/path/hbbridge.ini --profile=mssql/example
+```
+
+Use this command during offline maintenance. Stop hbBridge and coordinate
+other INI editors and key changes for the duration of the update. Keep a backup
+of the INI and a separate protected backup of the key. The command uses the
+existing protected MSSQL profile and its file key. It accepts one explicit
+absolute INI path and reads the new password from the local terminal with echo
+disabled. It changes the existing password envelope, preserves the rest of
+the INI and leaves the key and database password unchanged.
+
+The initial scope is a supported local ext-family filesystem. The INI must be
+a regular, single-link file owned by the executing identity with mode
+`0600`. The directory and ancestors must pass the path checks. The command
+requires visibility of the filesystem's extended attributes and rejects
+files with unsupported metadata. It tests attribute visibility with an
+unnamed temporary inode in the same directory and reads the INI through the
+bounded snapshot. Files on tmpfs, Windows-mounted or network filesystems
+are outside the supported scope. Windows refuses this command before input.
+[Linux extended attributes](https://man7.org/linux/man-pages/man7/xattr.7.html) ·
+[Unnamed temporary files](https://man7.org/linux/man-pages/man2/open.2.html).
+
+The command reports `PASS` with exit code 0 after replacement and directory
+synchronization. Exit code 1 reports a refusal, including a changed
+configuration or unavailable metadata access. `PUBLISHED; durability unconfirmed`
+with exit code 2 means the rename completed and directory synchronization
+failed. Inspect the resulting INI before retrying. The persistent
+`<file>.hbbridge.lock` coordinates hbBridge updates. Other writers must
+respect the maintenance window. Reopen the saved profile with
+`--credential-test` separately to verify the SQL login. The synthetic
+product test is available through `test-credentials-sql.ps1 -ProductUpdate`.
+[Directory synchronization](https://man7.org/linux/man-pages/man2/fsync.2.html) ·
+[Validation scripts](../scripts/README.md#credential-feasibility-probes).
+
+Remaining local operations can use the same credential and configuration
+services as the host to import a key, add or delete a credential and
 optionally replace the encryption master key. A credential update records a
 password already provisioned by the administrator; it does not change the SQL
 password at the database or update ODBC/DBAccess settings. Ask for passwords

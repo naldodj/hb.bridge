@@ -1,13 +1,21 @@
 /* Released to Public Domain. Synthetic local publication integration only. */
 
+#include "fileio.ch"
+
+#define FIXTURE_PROFILE "mssql/example"
+#define FIXTURE_ID      "fixture"
+#define FIXTURE_KEY_ID  "primary"
+#define FIXTURE_USER    "fixture_user"
+#define FIXTURE_OLD     "synthetic old password"
+#define FIXTURE_INPUT   ( "  synthetic-" + hb_UTF8Chr( 233 ) + "-replacement  " )
+
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
 PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTerminalCase, nPreparedStatus )
 #else
 PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTerminalCase )
 #endif
     LOCAL cBase := hb_cwd(), cConfigPath, cEnvelope, cError, cINI, cKeyBytes, cKeyPath, cLockPath, cPlan
-    LOCAL cId := "fixture", cKeyId := "primary", cProfile := "mssql/example", cUser := "fixture_user"
-    LOCAL cOld := "synthetic old password", cNew := "synthetic replacement password"
+    LOCAL cProfile := FIXTURE_PROFILE, cNew := "synthetic replacement password"
 #if defined( __PLATFORM__LINUX )
     LOCAL cOutcome, cObserved
 #endif
@@ -29,18 +37,13 @@ PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTermin
             Break( NIL )
         ENDIF
         cKeyBytes := hb_MemoRead( cKeyPath )
-        cEnvelope := HBBridgeCredentialEncrypt( cKeyPath, cProfile, cId, cKeyId, cUser, cOld, @cError )
+        cEnvelope := HBBridgeCredentialEncrypt( cKeyPath, cProfile, FIXTURE_ID, FIXTURE_KEY_ID, ;
+            FIXTURE_USER, FIXTURE_OLD, @cError )
         IF ! HB_ISSTRING( cEnvelope )
             M1Assert( .F., "publication fixture envelope is created", @nFailures, @nChecks )
             Break( NIL )
         ENDIF
-        cINI := "# synthetic fixture; retain this line" + hb_eol() + ;
-            "[SQL/" + cProfile + "]" + hb_eol() + "Driver=mssql" + hb_eol() + ;
-            "Authentication=sql" + hb_eol() + "DSN=__HBBridgeMissingDSN__" + hb_eol() + ;
-            "Credential=" + cId + hb_eol() + "[Credential/" + cId + "]" + hb_eol() + ;
-            "User=" + cUser + hb_eol() + "KeyId=" + cKeyId + hb_eol() + "Password=" + cEnvelope + hb_eol() + ;
-            "[Key/" + cKeyId + "]" + hb_eol() + "Provider=file" + hb_eol() + ;
-            "Location=credential-publish-fixture.key" + hb_eol()
+        cINI := FixtureINI( "credential-publish-fixture.key", cEnvelope )
         lConfigCreated := .T.
         IF ! hb_MemoWrit( cConfigPath, cINI )
             M1Assert( .F., "publication fixture INI is written", @nFailures, @nChecks )
@@ -54,7 +57,7 @@ PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTermin
         lLockOwned := .T.
         IF HB_ISSTRING( cTerminalCase )
 #if defined( __PLATFORM__LINUX )
-            cNew := "  synthetic-" + hb_UTF8Chr( 233 ) + "-replacement  "
+            cNew := FIXTURE_INPUT
             cOutcome := TerminalFixtureUpdate( cConfigPath, cBase, cProfile, hConfig )
             M1Assert( cOutcome == cTerminalCase, "terminal update outcome", @nFailures, @nChecks )
             cObserved := hb_MemoRead( cConfigPath )
@@ -114,6 +117,70 @@ PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTermin
     END SEQUENCE
 RETURN
 
+STATIC FUNCTION FixtureINI( cKeyFile, cEnvelope )
+    LOCAL cEOL := hb_eol()
+
+RETURN "# synthetic fixture; retain this line" + cEOL + ;
+    "[SQL/" + FIXTURE_PROFILE + "]" + cEOL + "Driver=mssql" + cEOL + ;
+    "Authentication=sql" + cEOL + "DSN=__HBBridgeMissingDSN__" + cEOL + ;
+    "Credential=" + FIXTURE_ID + cEOL + "[Credential/" + FIXTURE_ID + "]" + cEOL + ;
+    "User=" + FIXTURE_USER + cEOL + "KeyId=" + FIXTURE_KEY_ID + cEOL + "Password=" + cEnvelope + cEOL + ;
+    "[Key/" + FIXTURE_KEY_ID + "]" + cEOL + "Provider=file" + cEOL + "Location=" + cKeyFile + cEOL
+
+/* The acceptance driver owns the private directory across both invocations. */
+FUNCTION HBBridgeCredentialUpdateFixture( cAction )
+    LOCAL cBase := hb_cwd(), cKeyFile := "credential-update-cli.key"
+    LOCAL cConfigPath := HBBridgeAbsolutePath( "credential-update-cli.ini", cBase )
+    LOCAL cKeyPath := HBBridgeAbsolutePath( cKeyFile, cBase ), cEnvelope, cError, cINI
+
+    LOCAL lClosed, lIniCreated := .F., lKeyCreated := .F., lOK := .F., lWritten
+
+    LOCAL nFile
+
+    IF cAction == "verify"
+        IF ! PublishedMatches( cConfigPath, FIXTURE_PROFILE, FIXTURE_INPUT, @cEnvelope )
+            RETURN .F.
+        ENDIF
+        RETURN hb_MemoRead( cConfigPath ) == FixtureINI( cKeyFile, cEnvelope )
+    ENDIF
+    IF !( cAction == "setup" ) .OR. hb_FileExists( cConfigPath + ".hbbridge.lock" )
+        RETURN .F.
+    ENDIF
+    BEGIN SEQUENCE WITH __BreakBlock()
+        lKeyCreated := HBBridgeCredentialCreateKey( cKeyPath, @cError )
+        IF ! lKeyCreated
+            Break( NIL )
+        ENDIF
+        cEnvelope := HBBridgeCredentialEncrypt( cKeyPath, FIXTURE_PROFILE, FIXTURE_ID, FIXTURE_KEY_ID, ;
+            FIXTURE_USER, FIXTURE_OLD, @cError )
+        IF ! HB_ISSTRING( cEnvelope )
+            Break( NIL )
+        ENDIF
+        cINI := FixtureINI( cKeyFile, cEnvelope )
+        nFile := hb_FCreate( cConfigPath, HB_FA_RUSR + HB_FA_WUSR, FO_EXCL + FO_EXCLUSIVE )
+        IF nFile == F_ERROR
+            Break( NIL )
+        ENDIF
+        lIniCreated := .T.
+        BEGIN SEQUENCE
+            lWritten := FWrite( nFile, cINI ) == hb_BLen( cINI )
+        ALWAYS
+            lClosed := FClose( nFile )
+        END SEQUENCE
+        IF ! lWritten .OR. ! lClosed
+            Break( NIL )
+        ENDIF
+        lOK := PublishedMatches( cConfigPath, FIXTURE_PROFILE, FIXTURE_OLD )
+    ALWAYS
+        IF ! lOK .AND. lIniCreated
+            FErase( cConfigPath )
+        ENDIF
+        IF ! lOK .AND. lKeyCreated
+            FErase( cKeyPath )
+        ENDIF
+    END SEQUENCE
+RETURN lOK
+
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
 STATIC FUNCTION TestNTFSPrepared( cBase, cINI, cPlan, cProfile, cNew, hConfig, nFailures, nChecks )
     LOCAL cError, cObserved, cStage
@@ -154,8 +221,7 @@ STATIC FUNCTION TestNTFSPrepared( cBase, cINI, cPlan, cProfile, cNew, hConfig, n
 RETURN nStatus
 #endif
 
-#if defined( __PLATFORM__LINUX ) || defined( HBBRIDGE_NTFS_PREPARED_TEST )
-STATIC FUNCTION PublishedMatches( cConfigPath, cProfile, cExpected )
+STATIC FUNCTION PublishedMatches( cConfigPath, cProfile, cExpected, cEnvelope )
     LOCAL cError
     LOCAL hProfile, hPublished := HBBridgeConfig( { "-config=" + cConfigPath }, @cError )
 
@@ -167,9 +233,9 @@ STATIC FUNCTION PublishedMatches( cConfigPath, cProfile, cExpected )
         RETURN .F.
     ENDIF
     hProfile := hProfile[ "credential" ]
+    cEnvelope := hProfile[ "envelope" ]
 RETURN HBBridgeCredentialDecrypt( hProfile[ "keyPath" ], cProfile, hProfile[ "id" ], hProfile[ "keyId" ], ;
-    hProfile[ "user" ], hProfile[ "envelope" ], @cError ) == cExpected
-#endif
+    hProfile[ "user" ], cEnvelope, @cError ) == cExpected
 
 #if defined( __PLATFORM__LINUX )
 STATIC FUNCTION TerminalFixtureUpdate( cConfigPath, cBase, cProfile, hConfig )

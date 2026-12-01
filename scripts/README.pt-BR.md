@@ -59,6 +59,13 @@ funcionar após restaurar a proteção. No Windows também verifica herança de 
 `pwsh ./scripts/test-credentials-sql.ps1` exercita o perfil SQL protegido,
 leitura INI/JSON, vínculo de contexto, falhas e sanitização com valores
 sintéticos e um DSN inexistente. A prova não conecta a um banco real.
+Acrescente `-ProductUpdate` para compilar e testar o executável do hbBridge
+com um perfil descartável. Os casos de publicação no Linux usam Python 3 e
+um diretório de teste sob `/var/tmp` em um sistema de arquivos local da
+família ext. A identidade que executar a prova precisa conseguir inspecionar
+os atributos estendidos exigidos. O caso Windows verifica a recusa antes do
+prompt ou da criação de arquivos.
+
 No Windows, a suíte também exercita a preparação autenticada e a
 substituição em NTFS com INI e chave descartáveis. Com um token comum,
 aceita uma recusa verificada quando falta o privilégio de auditoria. Para

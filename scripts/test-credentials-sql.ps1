@@ -4,7 +4,8 @@ param(
     [string] $HbCompileRoot,
     [string] $ZigPath,
     [switch] $TerminalUpdate,
-    [switch] $RequireNtfsPreparedFixture
+    [switch] $RequireNtfsPreparedFixture,
+    [switch] $ProductUpdate
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,6 +73,18 @@ try {
             }
             Write-Host 'PASS: terminal update is refused on Windows without prompting or writing.'
         }
+    }
+    if ($ProductUpdate) {
+        Set-Location -LiteralPath $projectRoot
+        $productTarget = Join-Path $runRoot 'hbbridge-product'
+        $productBuild = Join-Path $runRoot 'product-build'
+        [IO.Directory]::CreateDirectory($productBuild) | Out-Null
+        & $toolchain.Hbmk2 "-comp=$($toolchain.Compiler)" hbbridge.hbp "-o$productTarget" "-workdir=$productBuild"
+        if ($LASTEXITCODE -ne 0) { throw 'Credential update product build failed.' }
+        $pythonName = if ($IsLinux) { 'python3' } else { 'python' }
+        & $pythonName (Join-Path $projectRoot 'tests/probes/hbbridge.credential.update.cli.py') `
+            ($productTarget + $toolchain.ExecutableExtension) $executable
+        if ($LASTEXITCODE -ne 0) { throw 'Credential update product checks failed.' }
     }
 } finally {
     Pop-Location
