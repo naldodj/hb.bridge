@@ -25,40 +25,7 @@ FUNCTION HBBridgeConfig( aArgs, cError )
 
     LOCAL xValue
 
-    hConfig := {;
-            "protheusHost" => "0.0.0.0";
-            ,"protheusPort" => 1512;
-            ,"protheusMaxPayloadBytes" => 0;
-            ,"protheusMaxWireBytes" => 0;
-            ,"protheusReadChunkBytes" => HBBRIDGE_IO_CHUNK_DEFAULT_BYTES;
-            ,"protheusTimeoutMs" => HBBRIDGE_IO_TIMEOUT_DEFAULT_MS;
-            ,"netioHost" => "0.0.0.0";
-            ,"netioPort" => 2941;
-            ,"netioRoot" => "data";
-            ,"netioPassword" => "";
-            ,"adminHost" => "127.0.0.1";
-            ,"adminPort" => 2940;
-            ,"adminPassword" => "";
-            ,"httpEnabled" => .F.;
-            ,"httpHost" => "127.0.0.1";
-            ,"httpPort" => 8080;
-            ,"httpListenBacklog" => HBBridgeRuntimeLimits()[ "socketListenBacklogDefault" ];
-            ,"httpSendTimeoutMs" => HBBRIDGE_IO_TIMEOUT_DEFAULT_MS;
-            ,"httpCompression" => "auto";
-            ,"httpCompressionMinBytes" => 1024;
-            ,"httpCompressionLevel" => 1;
-            ,"httpPassword" => "";
-            ,"httpTLS" => .F.;
-            ,"httpCertificate" => "";
-            ,"httpPrivateKey" => "";
-            ,"addonRoot" => "addons";
-            ,"maxWorkers" => 64;
-            ,"netioTimeout" => 0;
-            ,"sqlODBCPooling" => "off";
-            ,"sqlProfiles" => {=>};
-            ,"credentials" => {=>};
-            ,"credentialKeys" => {=>};
-        }
+    hConfig := HBBridgeConfigDefaults()
     hOptions := {;
             "host" => "protheusHost";
             ,"port" => "protheusPort";
@@ -216,6 +183,43 @@ FUNCTION HBBridgeConfig( aArgs, cError )
     ENDIF
 
 RETURN hConfig
+
+/* Schema defaults for parsing a supplied configuration snapshot without file discovery. */
+FUNCTION HBBridgeConfigDefaults()
+RETURN {;
+    "protheusHost" => "0.0.0.0";
+    ,"protheusPort" => 1512;
+    ,"protheusMaxPayloadBytes" => 0;
+    ,"protheusMaxWireBytes" => 0;
+    ,"protheusReadChunkBytes" => HBBRIDGE_IO_CHUNK_DEFAULT_BYTES;
+    ,"protheusTimeoutMs" => HBBRIDGE_IO_TIMEOUT_DEFAULT_MS;
+    ,"netioHost" => "0.0.0.0";
+    ,"netioPort" => 2941;
+    ,"netioRoot" => "data";
+    ,"netioPassword" => "";
+    ,"adminHost" => "127.0.0.1";
+    ,"adminPort" => 2940;
+    ,"adminPassword" => "";
+    ,"httpEnabled" => .F.;
+    ,"httpHost" => "127.0.0.1";
+    ,"httpPort" => 8080;
+    ,"httpListenBacklog" => HBBridgeRuntimeLimits()[ "socketListenBacklogDefault" ];
+    ,"httpSendTimeoutMs" => HBBRIDGE_IO_TIMEOUT_DEFAULT_MS;
+    ,"httpCompression" => "auto";
+    ,"httpCompressionMinBytes" => 1024;
+    ,"httpCompressionLevel" => 1;
+    ,"httpPassword" => "";
+    ,"httpTLS" => .F.;
+    ,"httpCertificate" => "";
+    ,"httpPrivateKey" => "";
+    ,"addonRoot" => "addons";
+    ,"maxWorkers" => 64;
+    ,"netioTimeout" => 0;
+    ,"sqlODBCPooling" => "off";
+    ,"sqlProfiles" => {=>};
+    ,"credentials" => {=>};
+    ,"credentialKeys" => {=>};
+}
 
 /* Machine-readable launcher metadata, without credentials or storage paths. */
 FUNCTION HBBridgeConfigInfo( hConfig )
@@ -520,6 +524,7 @@ SQL profiles in INI/JSON enable RPCRDD.Query with SQLite or MSSQL through ODBC.
 Without -config, look for hbbridge.ini beside the executable.
 --config-info validates and prints JSON metadata without credentials or starting listeners.
 --credential-create-key --key=<path> creates a private key without replacing an existing file.
+--credential-update --config=<absolute.ini> --profile=<alias> replaces a saved protected MSSQL password on Linux.
 --credential-test --config=<file> --profile=<alias> checks one saved protected MSSQL profile without listeners.
 Precedence: defaults < INI/JSON file < CLI. CTRL+Q stops the console.
 #pragma __endtext

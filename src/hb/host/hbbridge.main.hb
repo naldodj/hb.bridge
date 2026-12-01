@@ -20,9 +20,19 @@ PROCEDURE Main( ... )
 
     LOCAL hConfig, hHost, hStatus
 
-    LOCAL nKey
+    LOCAL nKey, nExit
     LOCAL nInkeyOption:=hb_bitOr( INKEY_ALL, HB_INKEY_GTEVENT )
 
+    IF AScan( aArgs, {| cArg | hb_BLeft( cArg, 19 ) == "--credential-update" } ) > 0
+        nExit := HBBridgeCredentialUpdateCommand( aArgs, @cError )
+        IF nExit == 0
+            OutStd( "Credential update: " + cError + cHBEOL )
+        ELSE
+            OutErr( "Credential update: " + cError + cHBEOL )
+        ENDIF
+        ErrorLevel( nExit )
+        RETURN
+    ENDIF
     IF AScan( aArgs, {| cArg | cArg == "--credential-create-key" } ) > 0
         IF HBBridgeCredentialKeyCommand( aArgs )
             OutStd( "Credential key creation: PASS" + cHBEOL )

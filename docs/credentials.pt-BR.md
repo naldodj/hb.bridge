@@ -615,17 +615,18 @@ Em 2026-11-29, as oito verificações passaram na rodada autorizada em Windows
 verificações, incluindo a recusa antes de criar o destino NTFS
 (`NTFS_PREPARED_STATUS=9`).
 
-Um leitor experimental independente aceita somente terminal interativo, desativa
-o eco durante a leitura e restaura o modo anterior. O leitor está vinculado
-somente aos alvos de teste. A implementação de teste aceita UTF-8 não vazio de
+Um leitor nativo aceita somente terminal interativo, desativa o eco durante
+a leitura e restaura o modo anterior. Ele integra o comando de atualização
+no Linux e as provas de terminal. O leitor Windows é exercitado na prova
+independente. O leitor aceita UTF-8 não vazio de
 até 4096 bytes, preserva espaços nas extremidades e tabulações e rejeita NUL
 e controles ASCII além de tabulação. Enter encerra a entrada e o conteúdo
 pendente do terminal é descartado antes de restaurar o eco. No Unix, backspace remove um
 caractere UTF-8 e os sinais de término testados cancelam a entrada para permitir
 a limpeza normal do terminal pelo Harbour. Os sinais afetam todo o processo; o
-leitor destina-se apenas à CLI local, antes de listeners ou workers. O futuro
-chamador deverá encerrar a operação em caso de cancelamento ou erro ao restaurar
-o terminal. O retorno normal e os caminhos de Ctrl+C/término testados restauram
+leitor destina-se à CLI local, antes de listeners ou workers. O comando local
+encerra a operação em caso de cancelamento ou erro ao restaurar o terminal.
+O retorno normal e os caminhos de Ctrl+C/término testados restauram
 o modo; término forçado do processo ou perda do terminal não permitem garantir a restauração. Buffers
 nativos são limpos, mas a string retornada ao Harbour não pode ser apagada com
 garantia.
@@ -667,9 +668,48 @@ a concessão da conexão após a consulta. O pooling configurado segue a políti
 do driver no processo até o encerramento do comando. O aceite com identidade
 de serviço e MSSQL no Linux permanece pendente.
 
-Começar por uma CLI local que use os mesmos serviços de configuração e
-credenciais do host: criar/importar chave, definir/atualizar/excluir credencial,
-testar conexão e trocar opcionalmente a chave mestra de criptografia. Atualizar
+### Atualização local de senha no Linux
+
+```text
+hbbridge --credential-update --config=/caminho/absoluto/hbbridge.ini --profile=mssql/example
+```
+
+Execute o comando em uma janela de manutenção. Pare o hbBridge e
+coordene outros editores do INI e alterações na chave durante a operação.
+Mantenha uma cópia do INI e um backup separado e protegido da chave. O
+comando usa o perfil MSSQL protegido existente e sua chave em arquivo.
+Recebe o caminho absoluto de um INI explícito e lê a nova senha no
+terminal local com o eco desativado. Substitui o envelope existente,
+preserva o restante do INI e mantém a chave e a senha do banco.
+
+O escopo inicial é um sistema de arquivos local compatível da família ext.
+O INI deve ser um arquivo regular, com um único link, pertencer à identidade
+que executa o comando e ter modo `0600`. O diretório e seus ancestrais
+precisam passar nas verificações de caminho. O comando exige visibilidade
+dos atributos estendidos e recusa arquivos com metadados incompatíveis.
+Confere a visibilidade com um inode temporário sem nome no mesmo diretório
+e lê o INI com tamanho limitado. Sistemas de arquivos tmpfs, montagens do
+Windows e sistemas de arquivos de rede ficam fora desse escopo. No Windows,
+o comando retorna antes de solicitar entrada.
+[Atributos estendidos do Linux](https://man7.org/linux/man-pages/man7/xattr.7.html) ·
+[Arquivos temporários sem nome](https://man7.org/linux/man-pages/man2/open.2.html).
+
+O comando retorna `PASS` e código de saída 0 após a substituição e a
+sincronização do diretório. O código 1 indica recusa, incluindo alteração
+da configuração ou falta de acesso aos metadados. `PUBLISHED; durability unconfirmed`
+com código 2 indica que a renomeação ocorreu e a sincronização do diretório
+falhou. Inspecione o INI resultante antes de repetir. O arquivo persistente
+`<arquivo>.hbbridge.lock` coordena atualizações do hbBridge. Outros
+escritores precisam respeitar a janela de manutenção.
+Execute `--credential-test` separadamente para conferir o login SQL com
+o perfil salvo. O teste sintético do produto usa
+`test-credentials-sql.ps1 -ProductUpdate`.
+[Sincronização de diretório](https://man7.org/linux/man-pages/man2/fsync.2.html) ·
+[Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
+
+As demais operações locais podem usar os mesmos serviços de configuração e
+credenciais do host para importar chave, adicionar ou excluir credencial e
+trocar opcionalmente a chave mestra de criptografia. Atualizar
 a credencial registra uma senha já provisionada pelo administrador; não muda
 a senha SQL no banco nem atualiza configurações ODBC/DBAccess. Pedir senha
 interativamente sem eco, sem argumento de linha de comando nem registro em

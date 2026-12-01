@@ -5,6 +5,12 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-01 00:00 UTC naldodj (Add the restricted local Linux credential update command)
+  + Update one protected MSSQL password from a local terminal during
+    maintenance, preserving unrelated INI bytes and the key.
+  + Require the supported ext filesystem and attribute visibility.
+  ! Distinguish file conflicts from operating-system I/O failures.
+
 2026-11-30 01:02 UTC naldodj (Validate credential input in a dedicated Windows console)
   ! Interrupt a blocked Windows credential read on Ctrl+C.
   + Verify Unicode, input bounds, echo and exact mode restoration in

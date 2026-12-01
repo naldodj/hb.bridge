@@ -18,6 +18,10 @@
     #include <errno.h>
     #include <fcntl.h>
     #include <linux/fs.h>
+    #if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+        #include <linux/magic.h>
+        #include <sys/vfs.h>
+    #endif
     #include <stdio.h>
     #include <stdlib.h>
     #if defined( HBBRIDGE_PUBLISH_TEST )
@@ -57,26 +61,31 @@ static void HBBridgePublishWipe( void * buffer, size_t size )
     while( size-- > 0 ) *data++ = 0;
 }
 
-static HB_BOOL HBBridgePublishCompare( int fd, const unsigned char * expected, size_t size )
+static int HBBridgePublishCompare( int fd, const unsigned char * expected, size_t size )
 {
     unsigned char buffer[ 8192 ];
     size_t offset = 0;
-    HB_BOOL matches = HB_TRUE;
+    int status = HB_PUBLISH_OK;
 
     while( offset < size )
     {
         size_t amount = size - offset < sizeof( buffer ) ? size - offset : sizeof( buffer );
         ssize_t count = pread( fd, buffer, amount, ( off_t ) offset );
-        if( count < 0 && errno == EINTR ) continue;
-        if( count <= 0 || memcmp( buffer, expected + offset, ( size_t ) count ) != 0 )
+        if( count < 0 )
         {
-            matches = HB_FALSE;
+            if( errno == EINTR ) continue;
+            status = HB_PUBLISH_IO;
+            break;
+        }
+        if( count == 0 || memcmp( buffer, expected + offset, ( size_t ) count ) != 0 )
+        {
+            status = HB_PUBLISH_CONFLICT;
             break;
         }
         offset += ( size_t ) count;
     }
     HBBridgePublishWipe( buffer, sizeof( buffer ) );
-    return matches && offset == size;
+    return status;
 }
 
 static HB_BOOL HBBridgePublishRandom( unsigned char * output, size_t size )
@@ -100,6 +109,17 @@ static HB_BOOL HBBridgePublishSameFile( const struct stat * first, const struct 
         first->st_nlink == second->st_nlink &&
         first->st_mtim.tv_sec == second->st_mtim.tv_sec && first->st_mtim.tv_nsec == second->st_mtim.tv_nsec &&
         first->st_ctim.tv_sec == second->st_ctim.tv_sec && first->st_ctim.tv_nsec == second->st_ctim.tv_nsec;
+}
+
+static int HBBridgePublishRecheck( int file, int dirfd, const char * name, const struct stat * before )
+{
+    struct stat current, byName;
+
+    if( fstat( file, &current ) != 0 ) return HB_PUBLISH_IO;
+    if( ! HBBridgePublishSameFile( before, &current ) ) return HB_PUBLISH_CONFLICT;
+    if( fstatat( dirfd, name, &byName, AT_SYMLINK_NOFOLLOW ) != 0 )
+        return errno == ENOENT ? HB_PUBLISH_CONFLICT : HB_PUBLISH_IO;
+    return HBBridgePublishSameFile( before, &byName ) ? HB_PUBLISH_OK : HB_PUBLISH_CONFLICT;
 }
 
 /* Pin each directory before opening its child. A trusted sticky ancestor
@@ -142,6 +162,50 @@ static int HBBridgePublishOpenParent( char * parent )
     return -1;
 }
 
+#if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+/* ext lists trusted.* conditionally. Prove visibility on an unnamed inode
+ * under the current mount and credentials before trusting an empty list.
+ * user.* and security.* can also be disabled by the mount or kernel. */
+static int HBBridgeCredentialWitness( int file, const char * name, int unavailable )
+{
+    char listed[ sizeof( "security.hbbridge_visibility" ) ];
+    size_t length = strlen( name ) + 1;
+    ssize_t count;
+
+    if( fsetxattr( file, name, "1", 1, XATTR_CREATE ) != 0 )
+        return errno == EPERM || errno == EACCES || errno == EOPNOTSUPP ? unavailable : HB_PUBLISH_IO;
+    count = flistxattr( file, listed, sizeof( listed ) );
+    if( count != ( ssize_t ) length || memcmp( listed, name, length ) != 0 ) return unavailable;
+    return fremovexattr( file, name ) == 0 ? HB_PUBLISH_OK : HB_PUBLISH_IO;
+}
+
+static int HBBridgeCredentialAdmitDirectory( int dirfd )
+{
+    struct statfs fs;
+    int file, status;
+
+    if( fstatfs( dirfd, &fs ) != 0 ) return HB_PUBLISH_IO;
+    if( fs.f_type != EXT4_SUPER_MAGIC ) return HB_PUBLISH_UNSUPPORTED;
+    file = openat( dirfd, ".", O_TMPFILE | O_EXCL | O_RDWR | O_CLOEXEC, 0600 );
+    if( file < 0 ) return errno == EOPNOTSUPP || errno == EISDIR ? HB_PUBLISH_UNSUPPORTED : HB_PUBLISH_IO;
+    status = HB_PUBLISH_UNSAFE;
+    if( flistxattr( file, NULL, 0 ) == 0 )
+    {
+        status = HBBridgeCredentialWitness( file, "trusted.hbbridge_visibility", HB_PUBLISH_PRIVILEGE_REQUIRED );
+        if( status == HB_PUBLISH_OK )
+            status = HBBridgeCredentialWitness( file, "user.hbbridge_visibility", HB_PUBLISH_UNSUPPORTED );
+        if( status == HB_PUBLISH_OK )
+            status = HBBridgeCredentialWitness( file, "security.hbbridge_visibility", HB_PUBLISH_UNSUPPORTED );
+        /* With ACL support disabled, Linux returns EOPNOTSUPP for this name. */
+        if( status == HB_PUBLISH_OK &&
+            ( fgetxattr( file, "system.posix_acl_access", NULL, 0 ) >= 0 || errno != ENODATA ) )
+            status = HB_PUBLISH_UNSUPPORTED;
+    }
+    if( close( file ) != 0 && status == HB_PUBLISH_OK ) status = HB_PUBLISH_IO;
+    return status;
+}
+#endif
+
 static int HBBridgeCredentialDirectory( const char * path, const char ** base, int * dirfd )
 {
     const char * slash = strrchr( path, '/' );
@@ -155,13 +219,28 @@ static int HBBridgeCredentialDirectory( const char * path, const char ** base, i
     parent = hb_strndup( path, length );
     *dirfd = HBBridgePublishOpenParent( parent );
     hb_xfree( parent );
-    return *dirfd >= 0 ? HB_PUBLISH_OK : HB_PUBLISH_UNSAFE;
+    if( *dirfd < 0 ) return HB_PUBLISH_UNSAFE;
+#if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+    {
+        int status = HBBridgeCredentialAdmitDirectory( *dirfd );
+        if( status != HB_PUBLISH_OK ) { close( *dirfd ); *dirfd = -1; }
+        return status;
+    }
+#else
+    return HB_PUBLISH_OK;
+#endif
 }
 
 /* Inode flags such as nodump do not appear in the extended attribute list.
  * Only the filesystem's extent marker is supported on the test filesystems. */
 static HB_BOOL HBBridgeCredentialMetadata( int file, int * flags )
 {
+#if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+    struct fsxattr attributes;
+    if( ioctl( file, FS_IOC_FSGETXATTR, &attributes ) != 0 || attributes.fsx_xflags != 0 ||
+        attributes.fsx_projid != 0 || attributes.fsx_extsize != 0 || attributes.fsx_cowextsize != 0 )
+        return HB_FALSE;
+#endif
     return flistxattr( file, NULL, 0 ) == 0 && ioctl( file, FS_IOC_GETFLAGS, flags ) == 0 &&
         ( *flags & ~FS_EXTENT_FL ) == 0;
 }
@@ -169,10 +248,17 @@ static HB_BOOL HBBridgeCredentialMetadata( int file, int * flags )
 static int HBBridgeCredentialOpenOriginal( int dirfd, const char * base, struct stat * info, int * flags )
 {
     struct stat byName;
+#if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+    struct stat directory;
+#endif
     int file;
 
     if( fstatat( dirfd, base, &byName, AT_SYMLINK_NOFOLLOW ) != 0 || ! S_ISREG( byName.st_mode ) )
         return -1;
+#if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+    if( ( byName.st_mode & 07777 ) != 0600 || fstat( dirfd, &directory ) != 0 ||
+        byName.st_dev != directory.st_dev ) return -1;
+#endif
     file = openat( dirfd, base, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK );
     if( file >= 0 && ( fstat( file, info ) != 0 || ! HBBridgePublishSameFile( info, &byName ) ||
         info->st_nlink != 1 || info->st_uid != geteuid() || ( info->st_mode & ( 07000 | S_IWGRP | S_IWOTH ) ) != 0 ||
@@ -190,7 +276,7 @@ static int HBBridgeCredentialReadSnapshot( const char * path )
 {
     const char * base;
     char * contents = NULL;
-    struct stat before, after, byName;
+    struct stat before;
     size_t offset = 0, size = 0;
     int dirfd = -1, file = -1, flags;
     int status = HBBridgeCredentialDirectory( path, &base, &dirfd );
@@ -219,12 +305,8 @@ static int HBBridgeCredentialReadSnapshot( const char * path )
 #if defined( HBBRIDGE_PUBLISH_TEST )
     if( getenv( "HBBRIDGE_TEST_SNAPSHOT_PAUSE_BEFORE_RECHECK" ) ) raise( SIGSTOP );
 #endif
-    if( fstat( file, &after ) != 0 || fstatat( dirfd, base, &byName, AT_SYMLINK_NOFOLLOW ) != 0 ||
-        ! HBBridgePublishSameFile( &before, &after ) || ! HBBridgePublishSameFile( &before, &byName ) )
-    {
-        status = HB_PUBLISH_CONFLICT;
-        goto cleanup;
-    }
+    status = HBBridgePublishRecheck( file, dirfd, base, &before );
+    if( status != HB_PUBLISH_OK ) goto cleanup;
     contents[ size ] = '\0';
     hb_retclen_buffer( contents, size );
     contents = NULL;
@@ -246,8 +328,8 @@ static int HBBridgePublishLinux( const char * path, const unsigned char * expect
     char stageName[ sizeof( stagePrefix ) + 32 ] = { 0 };
     char * lockName = NULL;
     size_t baseLength, index, offset = 0;
-    struct stat original, current, byName, staging, lockInfo;
-    int dirfd = -1, file = -1, lock = -1, stage = -1, originalFlags, stageFlags, status;
+    struct stat original, staging, lockInfo;
+    int dirfd = -1, file = -1, lock = -1, stage = -1, originalFlags, stageFlags, status, check;
     HB_BOOL stageExists = HB_FALSE;
 
     /* A successfully written INI must remain readable for the next update. */
@@ -281,12 +363,13 @@ static int HBBridgePublishLinux( const char * path, const unsigned char * expect
         status = HB_PUBLISH_UNSAFE;
         goto cleanup;
     }
-    if( original.st_size < 0 || ( unsigned long long ) original.st_size != ( unsigned long long ) expectedSize ||
-        ! HBBridgePublishCompare( file, expected, expectedSize ) )
+    if( original.st_size < 0 || ( unsigned long long ) original.st_size != ( unsigned long long ) expectedSize )
     {
         status = HB_PUBLISH_CONFLICT;
         goto cleanup;
     }
+    check = HBBridgePublishCompare( file, expected, expectedSize );
+    if( check != HB_PUBLISH_OK ) { status = check; goto cleanup; }
     if( ! HBBridgePublishRandom( random, sizeof( random ) ) ) goto cleanup;
     memcpy( stageName, stagePrefix, sizeof( stagePrefix ) - 1 );
     for( index = 0; index < sizeof( random ); index++ )
@@ -323,15 +406,21 @@ static int HBBridgePublishLinux( const char * path, const unsigned char * expect
 #if defined( HBBRIDGE_PUBLISH_TEST )
     if( getenv( "HBBRIDGE_TEST_PUBLISH_PAUSE_BEFORE_RECHECK" ) ) raise( SIGSTOP );
 #endif
-    if( fstat( file, &current ) != 0 || fstatat( dirfd, base, &byName, AT_SYMLINK_NOFOLLOW ) != 0 ||
-        ! HBBridgePublishSameFile( &original, &current ) || ! HBBridgePublishSameFile( &original, &byName ) ||
-        ! HBBridgePublishCompare( file, expected, expectedSize ) )
-    {
-        status = HB_PUBLISH_CONFLICT;
-        goto cleanup;
-    }
+    check = HBBridgePublishRecheck( file, dirfd, base, &original );
+    if( check == HB_PUBLISH_OK ) check = HBBridgePublishCompare( file, expected, expectedSize );
+    if( check != HB_PUBLISH_OK ) { status = check; goto cleanup; }
 #if defined( HBBRIDGE_PUBLISH_TEST )
     if( getenv( "HBBRIDGE_TEST_PUBLISH_BEFORE_RENAME" ) ) goto cleanup;
+#endif
+#if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+    check = HBBridgePublishRecheck( stage, dirfd, stageName, &staging );
+    if( check != HB_PUBLISH_OK ) { status = check; goto cleanup; }
+    if( ! HBBridgeCredentialMetadata( file, &originalFlags ) || ! HBBridgeCredentialMetadata( stage, &stageFlags ) ||
+        originalFlags != stageFlags )
+    {
+        status = HB_PUBLISH_UNSAFE;
+        goto cleanup;
+    }
 #endif
     if( renameat( dirfd, stageName, dirfd, base ) != 0 ) goto cleanup;
     stageExists = HB_FALSE;

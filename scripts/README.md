@@ -58,6 +58,12 @@ restoring restricted permissions. On Windows it also checks DACL inheritance.
 `pwsh ./scripts/test-credentials-sql.ps1` exercises the protected SQL profile,
 INI/JSON parsing, context binding, failure handling and redaction with synthetic
 values and a nonexistent DSN. It does not connect to an actual database.
+Add `-ProductUpdate` to build and test the hbBridge executable with a
+disposable profile. The Linux publication cases use Python 3 and a local
+ext-family test directory under `/var/tmp`, where the executing identity
+must be able to inspect the required extended attributes. The Windows case
+verifies refusal before a prompt or file creation.
+
 On Windows, the suite also exercises authenticated preparation and NTFS
 replacement using a disposable INI and key. With a standard token, it
 accepts a verified refusal when the audit privilege is missing. To require
