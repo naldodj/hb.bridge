@@ -88,6 +88,11 @@ hbmk2 tests/probes/hbbridge.credential.publish.probe.hbp -cflag=-DHBBRIDGE_PUBLI
 python3 tests/probes/hbbridge.credential.publish.test.py "$probe_dir/publish-probe" "$probe_dir"
 ```
 
+O projeto da prova habilita `HBBRIDGE_PUBLISH_PROBE` para fixtures
+sintéticas, inclusive em tmpfs. A opção de compilação acima habilita a
+injeção de falhas nessa prova. O build do produto usa a política restrita
+de metadados.
+
 O teste independente `tests/probes/hbbridge.credential.ini.probe.hbp` pode ser
 compilado com `hbmk2` do Harbour em Windows ou Linux, sem dependências SQL ou
 Zig. Ele verifica o preparador de atualização de INI em memória com valores

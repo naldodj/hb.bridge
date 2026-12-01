@@ -204,6 +204,17 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   `nobody`. No Windows, o executável recusou o comando antes de solicitar
   entrada ou criar arquivos. A suíte focada passou nas 51 verificações e
   nas cinco de recusa NTFS sem privilégio de auditoria.
+  A revisão de 2026-12-01 resultou em verificação do EOF exato e em novas
+  conferências da origem e do lock persistente antes da renomeação.
+  A sincronização repete a chamada em `EINTR`, e a publicação exige o
+  argumento de saída do status. A política de arquivos da prova exige
+  build de teste explícito. Builds sem modo de publicação recusam a
+  operação. A prova Linux passou em 43 verificações com root e 42 com
+  `nobody`. Preservou o INI quando o lock foi trocado e quando faltou o
+  argumento de status. Passaram novamente os oito casos do produto no
+  WSL, as duas recusas de admissão no Linux e a recusa do produto no
+  Windows. A janela entre a checagem final e a renomeação continua
+  exigindo manutenção coordenada.
   A publicação no executável Windows e o aceite com as identidades e os
   sistemas de arquivos da implantação permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
