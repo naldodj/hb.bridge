@@ -5,6 +5,12 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-01 08:35 UTC naldodj (Harden the local Linux credential publisher after review)
+  ! Verify the exact source length and recheck the persistent lock.
+  ! Retry interrupted synchronization and require the publication status.
+  ! Make the relaxed filesystem policy explicit for synthetic probes.
+  ; Clarify recovery when the rename already completed.
+
 2026-12-01 00:00 UTC naldodj (Add the restricted local Linux credential update command)
   + Update one protected MSSQL password from a local terminal during
     maintenance, preserving unrelated INI bytes and the key.

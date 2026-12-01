@@ -6,6 +6,12 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-01 08:35 UTC naldodj (Reforçar o publicador local de credenciais no Linux após revisão)
+  ! Conferir o tamanho exato da origem e revalidar o lock persistente.
+  ! Retentar sincronização interrompida e exigir o status da publicação.
+  ! Tornar explícita a política de arquivos das provas sintéticas.
+  ; Esclarecer a recuperação quando a renomeação já ocorreu.
+
 2026-12-01 00:00 UTC naldodj (Adicionar o comando local restrito de atualização de credenciais no Linux)
   + Atualizar uma senha MSSQL protegida pelo terminal durante manutenção,
     preservando os demais bytes do INI e a chave.

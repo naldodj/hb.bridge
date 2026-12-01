@@ -14,7 +14,13 @@
     #include <wchar.h>
 #endif
 
-#if defined( HB_OS_LINUX )
+#if defined( HB_OS_LINUX ) && defined( HBBRIDGE_CREDENTIAL_UPDATE ) && \
+    ( defined( HBBRIDGE_PUBLISH_PROBE ) || defined( HBBRIDGE_PUBLISH_TEST ) )
+    #error Linux credential updates cannot include publication probes or test hooks
+#endif
+
+#if defined( HB_OS_LINUX ) && ( defined( HBBRIDGE_CREDENTIAL_UPDATE ) || defined( HBBRIDGE_PUBLISH_PROBE ) )
+    #define HBBRIDGE_LINUX_PUBLISH
     #include <errno.h>
     #include <fcntl.h>
     #include <linux/fs.h>
@@ -54,7 +60,7 @@ enum
 
 #define HB_CREDENTIAL_SNAPSHOT_MAX ( 1024 * 1024 )
 
-#if defined( HB_OS_LINUX )
+#if defined( HBBRIDGE_LINUX_PUBLISH )
 static void HBBridgePublishWipe( void * buffer, size_t size )
 {
     volatile unsigned char * data = ( volatile unsigned char * ) buffer;
@@ -84,8 +90,26 @@ static int HBBridgePublishCompare( int fd, const unsigned char * expected, size_
         }
         offset += ( size_t ) count;
     }
+    if( status == HB_PUBLISH_OK )
+    {
+        ssize_t count;
+        do
+            count = pread( fd, buffer, 1, ( off_t ) size );
+        while( count < 0 && errno == EINTR );
+        if( count < 0 ) status = HB_PUBLISH_IO;
+        else if( count > 0 ) status = HB_PUBLISH_CONFLICT;
+    }
     HBBridgePublishWipe( buffer, sizeof( buffer ) );
     return status;
+}
+
+static int HBBridgePublishSync( int fd )
+{
+    int result;
+    do
+        result = fsync( fd );
+    while( result < 0 && errno == EINTR );
+    return result;
 }
 
 static HB_BOOL HBBridgePublishRandom( unsigned char * output, size_t size )
@@ -357,6 +381,8 @@ static int HBBridgePublishLinux( const char * path, const unsigned char * expect
         status = errno == EWOULDBLOCK || errno == EAGAIN ? HB_PUBLISH_BUSY : HB_PUBLISH_IO;
         goto cleanup;
     }
+    check = HBBridgePublishRecheck( lock, dirfd, lockName, &lockInfo );
+    if( check != HB_PUBLISH_OK ) { status = check; goto cleanup; }
     file = HBBridgeCredentialOpenOriginal( dirfd, base, &original, &originalFlags );
     if( file < 0 )
     {
@@ -395,7 +421,7 @@ static int HBBridgePublishLinux( const char * path, const unsigned char * expect
     }
     if( ( staging.st_uid != original.st_uid || staging.st_gid != original.st_gid ) &&
         fchown( stage, original.st_uid, original.st_gid ) != 0 ) goto cleanup;
-    if( fchmod( stage, original.st_mode & 0777 ) != 0 || fsync( stage ) != 0 ||
+    if( fchmod( stage, original.st_mode & 0777 ) != 0 || HBBridgePublishSync( stage ) != 0 ||
         fstat( stage, &staging ) != 0 || staging.st_uid != original.st_uid || staging.st_gid != original.st_gid ||
         ( staging.st_mode & 07777 ) != ( original.st_mode & 07777 ) ) goto cleanup;
     if( ! HBBridgeCredentialMetadata( stage, &stageFlags ) || stageFlags != originalFlags )
@@ -422,6 +448,10 @@ static int HBBridgePublishLinux( const char * path, const unsigned char * expect
         goto cleanup;
     }
 #endif
+    /* Cooperating writers keep this sidecar locked through rename. */
+    check = HBBridgePublishRecheck( file, dirfd, base, &original );
+    if( check == HB_PUBLISH_OK ) check = HBBridgePublishRecheck( lock, dirfd, lockName, &lockInfo );
+    if( check != HB_PUBLISH_OK ) { status = check; goto cleanup; }
     if( renameat( dirfd, stageName, dirfd, base ) != 0 ) goto cleanup;
     stageExists = HB_FALSE;
 #if defined( HBBRIDGE_PUBLISH_TEST )
@@ -431,7 +461,7 @@ static int HBBridgePublishLinux( const char * path, const unsigned char * expect
         goto cleanup;
     }
 #endif
-    status = fsync( dirfd ) == 0 ? HB_PUBLISH_OK : HB_PUBLISH_NOT_DURABLE;
+    status = HBBridgePublishSync( dirfd ) == 0 ? HB_PUBLISH_OK : HB_PUBLISH_NOT_DURABLE;
 cleanup:
     if( stage >= 0 ) close( stage );
     if( stageExists && unlinkat( dirfd, stageName, 0 ) != 0 ) status = HB_PUBLISH_CLEANUP;
@@ -1097,7 +1127,7 @@ HB_FUNC( HBBRIDGECREDENTIALSNAPSHOT )
 
     if( HBBridgeCredentialPathValid( path, hb_parclen( 1 ) ) )
     {
-#if defined( HB_OS_LINUX )
+#if defined( HBBRIDGE_LINUX_PUBLISH )
         status = HBBridgeCredentialReadSnapshot( path );
 #else
         status = HB_PUBLISH_UNSUPPORTED;
@@ -1118,10 +1148,10 @@ HB_FUNC( HBBRIDGECREDENTIALPUBLISH )
     size_t replacementSize = hb_parclen( 3 );
     int status = HB_PUBLISH_INVALID;
 
-    if( HBBridgeCredentialPathValid( path, pathSize ) &&
+    if( HB_ISBYREF( 4 ) && HBBridgeCredentialPathValid( path, pathSize ) &&
         expected && expectedSize > 0 && replacement && replacementSize > 0 )
     {
-#if defined( HB_OS_LINUX )
+#if defined( HBBRIDGE_LINUX_PUBLISH )
         status = HBBridgePublishLinux( path, expected, expectedSize, replacement, replacementSize );
 #else
         status = HB_PUBLISH_UNSUPPORTED;

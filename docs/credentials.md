@@ -680,12 +680,18 @@ The command reports `PASS` with exit code 0 after replacement and directory
 synchronization. Exit code 1 reports a refusal, including a changed
 configuration or unavailable metadata access. `PUBLISHED; durability unconfirmed`
 with exit code 2 means the rename completed and directory synchronization
-failed. Inspect the resulting INI before retrying. The persistent
-`<file>.hbbridge.lock` coordinates hbBridge updates. Other writers must
-respect the maintenance window. Reopen the saved profile with
-`--credential-test` separately to verify the SQL login. The synthetic
+failed. Inspect the current INI and treat directory synchronization as a
+separate recovery step. Avoid rerunning the update for this outcome. Reopen
+the saved profile with `--credential-test` to verify the SQL login.
+
+Keep the persistent `<file>.hbbridge.lock` in place during maintenance.
+The publisher checks that the locked file still matches that path after
+acquiring the lock and before renaming. The final checks detect changes
+already visible to the publisher. Other writers must respect the
+maintenance window, including the interval before the rename. The synthetic
 product test is available through `test-credentials-sql.ps1 -ProductUpdate`.
 [Directory synchronization](https://man7.org/linux/man-pages/man2/fsync.2.html) ·
+[Cooperative file locking](https://man7.org/linux/man-pages/man2/flock.2.html) ·
 [Validation scripts](../scripts/README.md#credential-feasibility-probes).
 
 Remaining local operations can use the same credential and configuration

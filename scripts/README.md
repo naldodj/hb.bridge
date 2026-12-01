@@ -85,6 +85,10 @@ hbmk2 tests/probes/hbbridge.credential.publish.probe.hbp -cflag=-DHBBRIDGE_PUBLI
 python3 tests/probes/hbbridge.credential.publish.test.py "$probe_dir/publish-probe" "$probe_dir"
 ```
 
+The probe project enables `HBBRIDGE_PUBLISH_PROBE` for synthetic fixtures,
+including tmpfs. The compile option above enables fault injection in that
+probe. The product build uses its separate, restricted metadata policy.
+
 The standalone `tests/probes/hbbridge.credential.ini.probe.hbp` can be built
 with Harbour's `hbmk2` on Windows or Linux without SQL or Zig dependencies. It
 checks the in-memory INI update planner with synthetic values; it neither writes

@@ -33,7 +33,8 @@ def main():
             if extra:
                 env.update(extra)
             result = subprocess.run([executable, str(path), str(expected), str(replacement)],
-                                    check=True, capture_output=True, text=True, env=env, timeout=20)
+                                    stdin=subprocess.DEVNULL, check=True, capture_output=True,
+                                    text=True, env=env, timeout=20)
             line = result.stdout.strip()
             if not line.startswith("PUBLISH_STATUS="):
                 raise AssertionError("Unexpected probe result")
@@ -47,8 +48,8 @@ def main():
             print("PASS " + label)
 
         def snapshot(path, status, size=-1):
-            result = subprocess.run([executable, "--snapshot", str(path)], check=True, capture_output=True,
-                                    text=True, timeout=5)
+            result = subprocess.run([executable, "--snapshot", str(path)], stdin=subprocess.DEVNULL,
+                                    check=True, capture_output=True, text=True, timeout=5)
             return result.stdout.strip() == f"SNAPSHOT_STATUS={status};BYTES={size}"
 
         def no_stages():
@@ -62,7 +63,7 @@ def main():
             else:
                 env["HBBRIDGE_TEST_PUBLISH_PAUSE_BEFORE_RECHECK"] = "1"
                 args = [executable, str(target), str(expected), str(replacement)]
-            process = subprocess.Popen(args,
+            process = subprocess.Popen(args, stdin=subprocess.DEVNULL,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
             deadline = time.monotonic() + 10
             while time.monotonic() < deadline:
@@ -140,6 +141,12 @@ def main():
         target.write_bytes(b"[fixture]\nvalue=ext\n")
         check(run() == 4 and target.read_bytes() != new and no_stages(), "stale snapshot")
         target.write_bytes(old)
+        no_status = subprocess.run(
+            [executable, str(target), str(expected), str(replacement), "--without-status"],
+            stdin=subprocess.DEVNULL, check=True, capture_output=True, text=True, timeout=5,
+        )
+        check(no_status.stdout.strip() == "PUBLISH_NO_STATUS=REFUSED" and
+              target.read_bytes() == old and no_stages(), "publication requires status output")
         with lock.open("rb+") as held:
             fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
             check(run() == 5 and target.read_bytes() == old, "cooperative lock")
@@ -162,6 +169,22 @@ def main():
                 paused.kill()
                 paused.communicate(timeout=5)
         target.write_bytes(old)
+
+        paused = start_paused()
+        retired_lock = work / "retired-lock"
+        try:
+            lock.rename(retired_lock)
+            lock.touch(mode=0o600, exist_ok=False)
+            os.kill(paused.pid, signal.SIGCONT)
+            out, _ = paused.communicate(timeout=10)
+            check(paused.returncode == 0 and out.strip() == "PUBLISH_STATUS=4" and
+                  target.read_bytes() == old and lock.is_file() and no_stages(),
+                  "replaced lock refuses publication")
+        finally:
+            if paused.poll() is None:
+                paused.kill()
+                paused.communicate(timeout=5)
+        retired_lock.unlink()
 
         paused = start_paused()
         try:
@@ -257,7 +280,8 @@ def main():
 
         target.write_bytes(old)
         processes = [subprocess.Popen([executable, str(target), str(expected), str(replacement)],
-                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                                      stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                      stderr=subprocess.PIPE, text=True)
                      for _ in range(2)]
         outcomes = []
         for process in processes:

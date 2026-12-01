@@ -698,13 +698,19 @@ O comando retorna `PASS` e código de saída 0 após a substituição e a
 sincronização do diretório. O código 1 indica recusa, incluindo alteração
 da configuração ou falta de acesso aos metadados. `PUBLISHED; durability unconfirmed`
 com código 2 indica que a renomeação ocorreu e a sincronização do diretório
-falhou. Inspecione o INI resultante antes de repetir. O arquivo persistente
-`<arquivo>.hbbridge.lock` coordena atualizações do hbBridge. Outros
-escritores precisam respeitar a janela de manutenção.
-Execute `--credential-test` separadamente para conferir o login SQL com
-o perfil salvo. O teste sintético do produto usa
+falhou. Inspecione o INI atual e trate a sincronização do diretório como
+uma etapa de recuperação separada. Evite repetir a atualização para esse
+resultado. Execute `--credential-test` para conferir o login SQL com o perfil salvo.
+
+Mantenha o arquivo persistente `<arquivo>.hbbridge.lock` no lugar durante
+a manutenção. O publicador confere se o arquivo bloqueado ainda corresponde
+ao caminho após adquirir o lock e antes de renomear. As verificações finais
+detectam alterações já visíveis ao publicador. Outros escritores precisam
+respeitar a janela de manutenção, inclusive o intervalo antes da
+renomeação. O teste sintético do produto usa
 `test-credentials-sql.ps1 -ProductUpdate`.
 [Sincronização de diretório](https://man7.org/linux/man-pages/man2/fsync.2.html) ·
+[Bloqueio cooperativo de arquivos](https://man7.org/linux/man-pages/man2/flock.2.html) ·
 [Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
 
 As demais operações locais podem usar os mesmos serviços de configuração e

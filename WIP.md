@@ -196,6 +196,16 @@ its own acceptance. See [credential review](docs/credentials.md).
   passed as root and as `nobody`. The Windows product refused the command
   before input or file creation. Its focused suite passed 51 checks and
   five checks for NTFS refusal without the audit privilege.
+  The 2026-12-01 review led to exact EOF verification and additional
+  checks of the source and persistent lock before renaming. Synchronization
+  retries `EINTR`, and publication requires the status output argument.
+  The relaxed filesystem policy now requires an explicit test build,
+  and builds without a publication mode refuse. The Linux publisher probe
+  passed 43 checks as root and 42 as `nobody`. It preserved the INI when
+  the lock was replaced and when the status argument was absent. The
+  eight WSL product cases, the two Linux admission refusals and the
+  Windows product refusal passed again. The interval between the final
+  check and rename still requires coordinated maintenance.
   Windows product publication and acceptance under deployment identities
   and filesystems remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
