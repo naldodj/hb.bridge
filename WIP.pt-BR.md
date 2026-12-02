@@ -221,8 +221,11 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   impede o compartilhamento para escrita e exclusão durante a leitura.
   A árvore de diretórios é controlada pelo teste. Em 2026-12-02,
   passaram quatro verificações de leitura e 41 de regressão de metadados
-  com um token comum. A rodada completa exige privilégio de auditoria
-  atribuído para ler a SACL.
+  com um token comum. A rodada manual com privilégio de auditoria atribuído
+  passou nas 19 verificações de leitura e nas 44 de metadados e substituição.
+  Confirmou igualdade binária até 1 MiB, recusa nos conflitos de
+  compartilhamento e pontos de reanálise testados e preservação da ACE de
+  auditoria protegida durante a substituição.
   A publicação no executável Windows e o aceite com as identidades e os
   sistemas de arquivos da implantação permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,

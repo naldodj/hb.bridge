@@ -579,6 +579,13 @@ test relies on a stable directory namespace during the read.
 [Win32 file sharing](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew) ·
 [Validation scripts](../scripts/README.md#credential-feasibility-probes).
 
+The manual run with `SeSecurityPrivilege` assigned passed 19 snapshot checks
+and 44 metadata and replacement checks. It read the protected audit ACE,
+verified exact bytes at the 1 MiB boundary and confirmed preservation of
+the security descriptor after replacement. The standalone inspection
+reported the token's privilege unavailable before the dedicated fixtures
+enabled the assigned right for their threads.
+
 On the tested NTFS volume, an open guard that denies write sharing blocked
 another process from opening the file for writing and allowed compatible readers.
 If the guard permits delete sharing, another process can still replace the path.
