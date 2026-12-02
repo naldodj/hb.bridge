@@ -593,6 +593,13 @@ opcional. A prova pressupõe que o caminho permaneça estável durante a leitura
 [Compartilhamento de arquivos no Win32](https://learn.microsoft.com/pt-br/windows/win32/api/fileapi/nf-fileapi-createfilew) ·
 [Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
 
+A rodada manual com `SeSecurityPrivilege` atribuído passou nas 19
+verificações de leitura e nas 44 de metadados e substituição. Leu a ACE
+de auditoria protegida, conferiu os bytes exatos no limite de 1 MiB e
+confirmou a preservação do descritor após a substituição. A inspeção
+avulsa relatou privilégio indisponível no token antes de as provas
+dedicadas habilitarem o direito atribuído em suas threads.
+
 No volume NTFS testado, um identificador que impede compartilhamento de escrita
 bloqueou a abertura para gravação por outro processo e permitiu leitores compatíveis.
 Quando permite compartilhamento de exclusão, outro processo ainda consegue

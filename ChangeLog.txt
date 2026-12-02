@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-02 22:49 UTC naldodj (Record the privileged NTFS snapshot acceptance)
+  ; Record 19 passing snapshot checks and 44 passing metadata and
+    replacement checks with the scoped audit privilege.
+
 2026-12-02 22:46 UTC naldodj (Probe bounded read-only credential snapshots on NTFS)
   + Read a synthetic INI through the same handle used to inspect
     streams, file identity, security and EOF.

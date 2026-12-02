@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-02 22:49 UTC naldodj (Registrar o aceite da leitura NTFS com privilégio de auditoria)
+  ; Registrar 19 verificações de leitura e 44 de metadados e troca
+    aprovadas com o privilégio de auditoria restrito à prova.
+
 2026-12-02 22:46 UTC naldodj (Testar leitura limitada de credenciais em NTFS)
   + Ler o INI sintético pelo mesmo identificador que confere fluxos,
     identidade do arquivo, segurança e fim exato.

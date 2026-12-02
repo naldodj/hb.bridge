@@ -211,8 +211,11 @@ its own acceptance. See [credential review](docs/credentials.md).
   both sides of a bounded read, verifies EOF and denies write and delete
   sharing during the read. Its directory tree is controlled by the test.
   On 2026-12-02 four snapshot checks and 41 metadata regressions passed
-  with the standard token. The complete run requires an assigned audit
-  privilege to read the SACL.
+  with the standard token. The manual run with the assigned audit privilege
+  passed all 19 snapshot checks and 44 metadata and replacement checks.
+  It confirmed binary equality up to 1 MiB, refusal for the tested sharing
+  conflicts and reparse ancestors, and preservation of the protected audit
+  ACE through replacement.
   Windows product publication and acceptance under deployment identities
   and filesystems remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
