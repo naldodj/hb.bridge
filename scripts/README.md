@@ -26,6 +26,17 @@ disposable audit SACL and limits privilege activation to the probe thread.
 Use `--require-audit-replace` to exercise the NTFS replacement fixture under
 the same assigned right.
 
+Use the same executable for the bounded NTFS snapshot test:
+
+```powershell
+python tests/probes/hbbridge.credential.snapshot.ntfs.test.py "$probe.exe"
+```
+
+Add `--require-audit` to the snapshot command to require the complete
+read-only cases. Run that mode with an identity already assigned
+`SeSecurityPrivilege`. With a standard token, the test checks refusal
+before returning any bytes.
+
 `pwsh ./scripts/test-credentials-terminal.ps1` builds the standalone terminal
 probe and verifies that redirected input is refused without a prompt. On Linux
 it also runs synthetic pseudoterminal tests. On Windows, add `-WindowsConsole`

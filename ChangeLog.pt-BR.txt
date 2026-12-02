@@ -6,6 +6,11 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-02 22:46 UTC naldodj (Testar leitura limitada de credenciais em NTFS)
+  + Ler o INI sintético pelo mesmo identificador que confere fluxos,
+    identidade do arquivo, segurança e fim exato.
+  + Testar igualdade binária e recusa sem expor os bytes do arquivo.
+
 2026-12-01 08:35 UTC naldodj (Reforçar o publicador local de credenciais no Linux após revisão)
   ! Conferir o tamanho exato da origem e revalidar o lock persistente.
   ! Retentar sincronização interrompida e exigir o status da publicação.

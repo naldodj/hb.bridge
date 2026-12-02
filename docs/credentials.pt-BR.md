@@ -579,6 +579,20 @@ teste. O status 10 indica que a renomeação ocorreu e uma verificação
 posterior falhou. A prova não tenta reverter ou repetir. A publicação em
 produção tem requisitos próprios de conflitos e metadados. [Semântica de renomeação no Windows](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
 
+A prova independente de leitura NTFS usa um arquivo sintético existente
+chamado `hbbridge-ntfs-snapshot.ini`, em uma árvore estável e controlada
+pelo teste. A validação do caminho recusa pontos de reanálise observados
+nos ancestrais. A abertura para leitura impede o compartilhamento para
+escrita e exclusão. A prova aceita um único fluxo sem nome, de 1 byte a
+1 MiB, e confere o fim exato do arquivo. Antes de retornar os bytes, usa
+o mesmo identificador para revalidar a identidade, os atributos, os
+horários de alteração e o descritor de segurança. A SACL é lida com o
+token privado da thread. Em caso de recusa, nenhum byte é retornado.
+A saída mostra status, tamanho e o resultado da comparação binária
+opcional. A prova pressupõe que o caminho permaneça estável durante a leitura.
+[Compartilhamento de arquivos no Win32](https://learn.microsoft.com/pt-br/windows/win32/api/fileapi/nf-fileapi-createfilew) ·
+[Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
+
 No volume NTFS testado, um identificador que impede compartilhamento de escrita
 bloqueou a abertura para gravação por outro processo e permitiu leitores compatíveis.
 Quando permite compartilhamento de exclusão, outro processo ainda consegue

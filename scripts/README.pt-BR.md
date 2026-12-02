@@ -27,6 +27,16 @@ comando Python ao executar com uma identidade que já tenha
 privilégio apenas na thread da prova. Use `--require-audit-replace` para
 executar a fixture de substituição NTFS com o mesmo direito atribuído.
 
+Use o mesmo executável para testar a leitura limitada no NTFS:
+
+```powershell
+python tests/probes/hbbridge.credential.snapshot.ntfs.test.py "$probe.exe"
+```
+
+Acrescente `--require-audit` para exigir todos os casos de leitura.
+Execute esse modo com uma identidade que já tenha `SeSecurityPrivilege`.
+Com um token comum, a prova verifica a recusa sem retorno de bytes.
+
 `pwsh ./scripts/test-credentials-terminal.ps1` compila o teste independente de
 terminal e verifica que entrada redirecionada é recusada sem prompt. No Linux,
 também executa testes sintéticos com pseudoterminal. No Windows, acrescente
