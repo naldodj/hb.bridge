@@ -206,6 +206,13 @@ its own acceptance. See [credential review](docs/credentials.md).
   eight WSL product cases, the two Linux admission refusals and the
   Windows product refusal passed again. The interval between the final
   check and rename still requires coordinated maintenance.
+  The standalone Windows probe now reads an existing synthetic NTFS INI
+  through a single read handle. It checks file and security metadata on
+  both sides of a bounded read, verifies EOF and denies write and delete
+  sharing during the read. Its directory tree is controlled by the test.
+  On 2026-12-02 four snapshot checks and 41 metadata regressions passed
+  with the standard token. The complete run requires an assigned audit
+  privilege to read the SACL.
   Windows product publication and acceptance under deployment identities
   and filesystems remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,

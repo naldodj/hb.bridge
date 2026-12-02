@@ -5,6 +5,11 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-02 22:46 UTC naldodj (Probe bounded read-only credential snapshots on NTFS)
+  + Read a synthetic INI through the same handle used to inspect
+    streams, file identity, security and EOF.
+  + Exercise binary equality and refusal without disclosing file bytes.
+
 2026-12-01 08:35 UTC naldodj (Harden the local Linux credential publisher after review)
   ! Verify the exact source length and recheck the persistent lock.
   ! Retry interrupted synchronization and require the publication status.

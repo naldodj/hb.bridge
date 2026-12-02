@@ -502,7 +502,7 @@ static void HBBridgeAuditDiagnostic( HB_AUDIT_DIAGNOSTIC * detail, const char * 
 }
 
 /* Reading the SACL is necessary but not sufficient for safe publication. */
-static int HBBridgeInspectSecurity( HANDLE file, HB_AUDIT_DIAGNOSTIC * detail )
+static int HBBridgeInspectSecurity( HANDLE file, PSECURITY_DESCRIPTOR * capture, HB_AUDIT_DIAGNOSTIC * detail )
 {
     PSECURITY_DESCRIPTOR descriptor = NULL;
     PACL dacl = NULL, sacl = NULL;
@@ -523,6 +523,11 @@ static int HBBridgeInspectSecurity( HANDLE file, HB_AUDIT_DIAGNOSTIC * detail )
         goto cleanup;
     }
     status = HB_PUBLISH_OK;
+    if( capture )
+    {
+        *capture = descriptor;
+        descriptor = NULL;
+    }
 cleanup:
     if( descriptor ) LocalFree( descriptor );
     return status;
@@ -646,10 +651,10 @@ static int HBBridgeInspectWindowsFile( WCHAR * path, int mode, HB_AUDIT_DIAGNOST
         else
             status = HBBridgeInspectStreams( file, ~( FILE_ATTRIBUTE_NORMAL | FILE_ATTRIBUTE_ARCHIVE ), detail );
         if( status == HB_PUBLISH_OK )
-            status = missingPrivilege ? HB_PUBLISH_PRIVILEGE_REQUIRED : HBBridgeInspectSecurity( file, detail );
+            status = missingPrivilege ? HB_PUBLISH_PRIVILEGE_REQUIRED : HBBridgeInspectSecurity( file, NULL, detail );
     }
     else
-        status = mode == HB_METADATA_SECURITY ? HBBridgeInspectSecurity( file, detail ) :
+        status = mode == HB_METADATA_SECURITY ? HBBridgeInspectSecurity( file, NULL, detail ) :
             HBBridgeInspectStreams( file, FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY, detail );
     CloseHandle( file );
     return status;
@@ -1033,16 +1038,249 @@ cleanup:
     return status;
 }
 
+typedef struct
+{
+    HANDLE token;
+    TOKEN_PRIVILEGES previous;
+    BOOL impersonated, adjusted;
+} HB_AUDIT_TOKEN;
+
+/* The standalone probes share this private thread token scope. */
+static int HBBridgeAuditEnter( HB_AUDIT_TOKEN * scope, HB_AUDIT_DIAGNOSTIC * detail )
+{
+    TOKEN_PRIVILEGES requested;
+    DWORD size, error;
+    int status = HB_PUBLISH_IO;
+    if( OpenThreadToken( GetCurrentThread(), TOKEN_QUERY, TRUE, &scope->token ) )
+    {
+        HBBridgeAuditDiagnostic( detail, "token.alreadyImpersonating", 0 );
+        goto cleanup;
+    }
+    error = GetLastError();
+    HB_AUDIT_REQUIRE( error == ERROR_NO_TOKEN, "token.queryOriginal", error );
+    HB_AUDIT_REQUIRE( ImpersonateSelf( SecurityImpersonation ), "token.ImpersonateSelf", GetLastError() );
+    scope->impersonated = TRUE;
+    HB_AUDIT_REQUIRE( OpenThreadToken( GetCurrentThread(), TOKEN_QUERY | TOKEN_ADJUST_PRIVILEGES, TRUE,
+        &scope->token ),
+        "token.OpenThreadToken", GetLastError() );
+    HB_AUDIT_REQUIRE( LookupPrivilegeValueW( NULL, L"SeSecurityPrivilege", &requested.Privileges[ 0 ].Luid ),
+        "token.LookupPrivilegeValueW", GetLastError() );
+    requested.PrivilegeCount = 1;
+    requested.Privileges[ 0 ].Attributes = SE_PRIVILEGE_ENABLED;
+    SetLastError( ERROR_SUCCESS );
+    scope->adjusted = AdjustTokenPrivileges( scope->token, FALSE, &requested, sizeof( scope->previous ),
+        &scope->previous, &size );
+    error = GetLastError();
+    HB_AUDIT_REQUIRE( scope->adjusted, "token.AdjustTokenPrivileges", error );
+    if( error == ERROR_NOT_ALL_ASSIGNED ) status = HB_PUBLISH_PRIVILEGE_REQUIRED;
+    HB_AUDIT_REQUIRE( error == ERROR_SUCCESS, "token.enablePrivilege", error );
+    status = HB_PUBLISH_OK;
+cleanup:
+    return status;
+}
+
+static HB_BOOL HBBridgeAuditLeave( HB_AUDIT_TOKEN * scope, HB_AUDIT_DIAGNOSTIC * detail )
+{
+    HB_BOOL ok = HB_TRUE;
+    if( scope->adjusted && scope->previous.PrivilegeCount > 0 )
+    {
+        SetLastError( ERROR_SUCCESS );
+        if( ! AdjustTokenPrivileges( scope->token, FALSE, &scope->previous, 0, NULL, NULL ) ||
+            GetLastError() != ERROR_SUCCESS )
+        {
+            HBBridgeAuditDiagnostic( detail, "token.restorePrivilege", GetLastError() );
+            ok = HB_FALSE;
+        }
+    }
+    if( scope->token ) CloseHandle( scope->token );
+    if( scope->impersonated && ! RevertToSelf() )
+    {
+        HBBridgeAuditDiagnostic( detail, "token.RevertToSelf", GetLastError() );
+        ok = HB_FALSE;
+    }
+    return ok;
+}
+
+/* The caller owns a stable test directory tree. Attribute checks reject
+ * existing reparse ancestors; they do not lock a hostile namespace. */
+static int HBBridgeSnapshotFixturePath( WCHAR * path, HB_AUDIT_DIAGNOSTIC * detail )
+{
+    WCHAR root[] = L"A:\\";
+    WCHAR * part, * slash;
+    DWORD attributes;
+    if( ! path || ! HBBridgeDrivePath( path ) || wcslen( path ) >= MAX_PATH ) return HB_PUBLISH_INVALID;
+    for( part = path + 2; *part; ++part ) if( *part == L'/' ) *part = L'\\';
+    slash = wcsrchr( path, L'\\' );
+    if( slash <= path + 2 || wcscmp( slash + 1, L"hbbridge-ntfs-snapshot.ini" ) != 0 ) return HB_PUBLISH_INVALID;
+    root[ 0 ] = path[ 0 ];
+    if( GetDriveTypeW( root ) != DRIVE_FIXED )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.drive", 0 );
+        return HB_PUBLISH_UNSUPPORTED;
+    }
+    part = path + 3;
+    while( ( slash = wcschr( part, L'\\' ) ) != NULL )
+    {
+        if( slash == part || slash[ -1 ] == L'.' || slash[ -1 ] == L' ' ) return HB_PUBLISH_INVALID;
+        *slash = L'\0';
+        attributes = GetFileAttributesW( path );
+        *slash = L'\\';
+        if( attributes == INVALID_FILE_ATTRIBUTES )
+        {
+            HBBridgeAuditDiagnostic( detail, "snapshot.ancestorAttributes", GetLastError() );
+            return HB_PUBLISH_IO;
+        }
+        if( !( attributes & FILE_ATTRIBUTE_DIRECTORY ) || ( attributes & FILE_ATTRIBUTE_REPARSE_POINT ) )
+        {
+            HBBridgeAuditDiagnostic( detail, "snapshot.ancestorType", 0 );
+            return HB_PUBLISH_UNSAFE;
+        }
+        part = slash + 1;
+    }
+    return HB_PUBLISH_OK;
+}
+
+typedef struct
+{
+    BY_HANDLE_FILE_INFORMATION info;
+    FILE_BASIC_INFO basic;
+    PSECURITY_DESCRIPTOR descriptor;
+} HB_SNAPSHOT_META;
+
+static int HBBridgeSnapshotMetadata( HANDLE file, HB_SNAPSHOT_META * meta, HB_AUDIT_DIAGNOSTIC * detail )
+{
+    int status;
+    HBBridgeAuditDiagnostic( detail, "snapshot.streams", 0 );
+    status = HBBridgeInspectStreams( file, ~( FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_NORMAL ), detail );
+    if( status != HB_PUBLISH_OK ) return status;
+    if( ! GetFileInformationByHandle( file, &meta->info ) ||
+        ! GetFileInformationByHandleEx( file, FileBasicInfo, &meta->basic, sizeof( meta->basic ) ) )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.fileInfo", GetLastError() );
+        return HB_PUBLISH_IO;
+    }
+    if( !( meta->info.nFileIndexHigh || meta->info.nFileIndexLow ) || meta->info.nNumberOfLinks != 1 ||
+        ( meta->basic.FileAttributes & ~( FILE_ATTRIBUTE_ARCHIVE | FILE_ATTRIBUTE_NORMAL ) ) )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.fileType", 0 );
+        return HB_PUBLISH_UNSAFE;
+    }
+    if( meta->info.nFileSizeHigh || ! meta->info.nFileSizeLow || meta->info.nFileSizeLow > HB_CREDENTIAL_SNAPSHOT_MAX )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.size", 0 );
+        return HB_PUBLISH_UNSAFE;
+    }
+    return HBBridgeInspectSecurity( file, &meta->descriptor, detail );
+}
+
+/* Capture bytes only from the handle inspected on both sides of the read.
+ * The caller transfers ownership to Harbour after releasing the token. */
+static int HBBridgeReadNTFSSnapshot( WCHAR * path, char ** contents, DWORD * length, HB_AUDIT_DIAGNOSTIC * detail )
+{
+    HB_SNAPSHOT_META before = { 0 }, after = { 0 };
+    WCHAR filesystem[ 32 ];
+    HANDLE file;
+    DWORD offset = 0, count = 0, error;
+    int status = HB_PUBLISH_IO;
+    file = CreateFileW( path, GENERIC_READ | ACCESS_SYSTEM_SECURITY, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+        FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, NULL );
+    if( file == INVALID_HANDLE_VALUE )
+    {
+        error = GetLastError();
+        HBBridgeAuditDiagnostic( detail, "snapshot.open", error );
+        if( error == ERROR_PRIVILEGE_NOT_HELD ) return HB_PUBLISH_PRIVILEGE_REQUIRED;
+        return error == ERROR_SHARING_VIOLATION ? HB_PUBLISH_BUSY : HB_PUBLISH_IO;
+    }
+    if( GetFileType( file ) != FILE_TYPE_DISK )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.disk", 0 );
+        status = HB_PUBLISH_UNSAFE;
+        goto cleanup;
+    }
+    HB_AUDIT_REQUIRE( GetVolumeInformationByHandleW( file, NULL, 0, NULL, NULL, NULL, filesystem, 32 ),
+        "snapshot.volume", GetLastError() );
+    if( wcscmp( filesystem, L"NTFS" ) != 0 )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.requiresNTFS", 0 );
+        status = HB_PUBLISH_UNSUPPORTED;
+        goto cleanup;
+    }
+    status = HBBridgeSnapshotMetadata( file, &before, detail );
+    if( status != HB_PUBLISH_OK ) goto cleanup;
+    *length = before.info.nFileSizeLow;
+    *contents = ( char * ) hb_xgrab( *length + 1 );
+    status = HB_PUBLISH_IO;
+    while( offset < *length )
+    {
+        HB_AUDIT_REQUIRE( ReadFile( file, *contents + offset, *length - offset, &count, NULL ),
+            "snapshot.read", GetLastError() );
+        if( count == 0 ) break;
+        offset += count;
+    }
+    HB_AUDIT_REQUIRE( ReadFile( file, *contents + *length, 1, &count, NULL ), "snapshot.eof", GetLastError() );
+    if( count || offset != *length )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.lengthChanged", 0 );
+        status = HB_PUBLISH_CONFLICT;
+        goto cleanup;
+    }
+    status = HBBridgeSnapshotMetadata( file, &after, detail );
+    if( status != HB_PUBLISH_OK ) goto cleanup;
+    HBBridgeAuditDiagnostic( detail, "snapshot.metadataChanged", 0 );
+    status = HB_PUBLISH_CONFLICT;
+    if( ! HBBridgeAuditSameFile( &before.info, &after.info ) || before.info.nFileSizeLow != after.info.nFileSizeLow ||
+        before.basic.FileAttributes != after.basic.FileAttributes ||
+        before.basic.CreationTime.QuadPart != after.basic.CreationTime.QuadPart ||
+        before.basic.ChangeTime.QuadPart != after.basic.ChangeTime.QuadPart ||
+        before.basic.LastWriteTime.QuadPart != after.basic.LastWriteTime.QuadPart ||
+        ! HBBridgeAuditSameDescriptor( before.descriptor, after.descriptor, "snapshot.descriptorChanged", detail ) )
+        goto cleanup;
+    ( *contents )[ *length ] = '\0';
+    HBBridgeAuditDiagnostic( detail, "complete", 0 );
+    status = HB_PUBLISH_OK;
+cleanup:
+    if( after.descriptor ) LocalFree( after.descriptor );
+    if( before.descriptor ) LocalFree( before.descriptor );
+    if( ! CloseHandle( file ) )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.close", GetLastError() );
+        status = HB_PUBLISH_IO;
+    }
+    return status;
+}
+
+HB_FUNC( HBBRIDGECREDENTIALNTFSSNAPSHOT )
+{
+    HB_AUDIT_DIAGNOSTIC detail = { "snapshot.path", 0, { 0 } };
+    HB_AUDIT_TOKEN scope = { 0 };
+    WCHAR * path = HBBridgePublishWindowsPath( hb_parc( 1 ), hb_parclen( 1 ) );
+    char * contents = NULL;
+    DWORD length = 0;
+    int status = HB_PUBLISH_INVALID;
+    if( hb_pcount() == 4 && HB_ISBYREF( 2 ) && HB_ISBYREF( 3 ) && HB_ISBYREF( 4 ) )
+        status = HBBridgeSnapshotFixturePath( path, &detail );
+    if( status == HB_PUBLISH_OK ) status = HBBridgeAuditEnter( &scope, &detail );
+    if( status == HB_PUBLISH_OK ) status = HBBridgeReadNTFSSnapshot( path, &contents, &length, &detail );
+    if( ! HBBridgeAuditLeave( &scope, &detail ) ) status = HB_PUBLISH_IO;
+    if( path ) hb_xfree( path );
+    hb_storni( status, 2 );
+    hb_storc( detail.stage, 3 );
+    hb_stornint( ( HB_MAXINT ) detail.code, 4 );
+    if( status == HB_PUBLISH_OK ) hb_retclen_buffer( contents, length );
+    else
+    {
+        if( contents ) { SecureZeroMemory( contents, length + 1 ); hb_xfree( contents ); }
+        hb_ret();
+    }
+}
+
 HB_FUNC( HBBRIDGECREDENTIALAUDITFIXTURE )
 {
     HB_AUDIT_DIAGNOSTIC diagnostic = { "fixture.path", 0, { 0 } };
     HB_AUDIT_DIAGNOSTIC * detail = &diagnostic;
     WCHAR * path = HBBridgePublishWindowsPath( hb_parc( 1 ), hb_parclen( 1 ) );
     const WCHAR * base;
-    HANDLE token = NULL;
-    TOKEN_PRIVILEGES requested, previous;
-    DWORD size, error;
-    BOOL adjusted = FALSE, impersonated = FALSE;
+    HB_AUDIT_TOKEN scope = { 0 };
     HB_BOOL replace = hb_parl( 4 ), prepared = hb_pcount() > 4, created = HB_FALSE, published = HB_FALSE;
     const char * contents = replace ? "[fixture]\r\nrevision=1\r\n" : "synthetic audit fixture";
     const char * replacement = replace ? "[fixture]\r\nrevision=2\r\n" : NULL;
@@ -1064,49 +1302,13 @@ HB_FUNC( HBBRIDGECREDENTIALAUDITFIXTURE )
         name = L"hbbridge-ntfs-prepared.ini";
     }
     if( ! base || wcscmp( base + 1, name ) != 0 ) goto cleanup;
-    status = HB_PUBLISH_IO;
-    /* Use a private thread token in this standalone probe; preserve a caller
-     * that is already impersonating by refusing to change its token. */
-    if( OpenThreadToken( GetCurrentThread(), TOKEN_QUERY, TRUE, &token ) )
-    {
-        HBBridgeAuditDiagnostic( detail, "token.alreadyImpersonating", 0 );
-        goto cleanup;
-    }
-    error = GetLastError();
-    HB_AUDIT_REQUIRE( error == ERROR_NO_TOKEN, "token.queryOriginal", error );
-    HB_AUDIT_REQUIRE( ImpersonateSelf( SecurityImpersonation ), "token.ImpersonateSelf", GetLastError() );
-    impersonated = TRUE;
-    HB_AUDIT_REQUIRE( OpenThreadToken( GetCurrentThread(), TOKEN_QUERY | TOKEN_ADJUST_PRIVILEGES, TRUE, &token ),
-        "token.OpenThreadToken", GetLastError() );
-    HB_AUDIT_REQUIRE( LookupPrivilegeValueW( NULL, L"SeSecurityPrivilege", &requested.Privileges[ 0 ].Luid ),
-        "token.LookupPrivilegeValueW", GetLastError() );
-    requested.PrivilegeCount = 1;
-    requested.Privileges[ 0 ].Attributes = SE_PRIVILEGE_ENABLED;
-    SetLastError( ERROR_SUCCESS );
-    adjusted = AdjustTokenPrivileges( token, FALSE, &requested, sizeof( previous ), &previous, &size );
-    error = GetLastError();
-    HB_AUDIT_REQUIRE( adjusted, "token.AdjustTokenPrivileges", error );
-    if( error == ERROR_NOT_ALL_ASSIGNED ) status = HB_PUBLISH_PRIVILEGE_REQUIRED;
-    HB_AUDIT_REQUIRE( error == ERROR_SUCCESS, "token.enablePrivilege", error );
+    status = HBBridgeAuditEnter( &scope, detail );
+    if( status != HB_PUBLISH_OK ) goto cleanup;
     status = HBBridgeCheckAuditFixture( path, contents, ( DWORD ) length, replacement, ( DWORD ) replacementSize,
         &created, detail );
     published = replace && ( status == HB_PUBLISH_OK || status == HB_AUDIT_PUBLISHED_UNVERIFIED );
 cleanup:
-    if( adjusted && previous.PrivilegeCount > 0 )
-    {
-        SetLastError( ERROR_SUCCESS );
-        if( ! AdjustTokenPrivileges( token, FALSE, &previous, 0, NULL, NULL ) || GetLastError() != ERROR_SUCCESS )
-        {
-            HBBridgeAuditDiagnostic( detail, "token.restorePrivilege", GetLastError() );
-            status = published ? HB_AUDIT_PUBLISHED_UNVERIFIED : HB_PUBLISH_IO;
-        }
-    }
-    if( token ) CloseHandle( token );
-    if( impersonated && ! RevertToSelf() )
-    {
-        HBBridgeAuditDiagnostic( detail, "token.RevertToSelf", GetLastError() );
-        status = published ? HB_AUDIT_PUBLISHED_UNVERIFIED : HB_PUBLISH_IO;
-    }
+    if( ! HBBridgeAuditLeave( &scope, detail ) ) status = published ? HB_AUDIT_PUBLISHED_UNVERIFIED : HB_PUBLISH_IO;
     if( path ) hb_xfree( path );
     hb_storc( diagnostic.stage, 2 );
     hb_stornint( ( HB_MAXINT ) diagnostic.code, 3 );

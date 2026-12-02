@@ -215,6 +215,14 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   WSL, as duas recusas de admissão no Linux e a recusa do produto no
   Windows. A janela entre a checagem final e a renomeação continua
   exigindo manutenção coordenada.
+  A prova independente do Windows agora lê um INI sintético existente em
+  NTFS por um único identificador. Confere metadados do arquivo e de
+  segurança antes e depois da leitura limitada, verifica o fim exato e
+  impede o compartilhamento para escrita e exclusão durante a leitura.
+  A árvore de diretórios é controlada pelo teste. Em 2026-12-02,
+  passaram quatro verificações de leitura e 41 de regressão de metadados
+  com um token comum. A rodada completa exige privilégio de auditoria
+  atribuído para ler a SACL.
   A publicação no executável Windows e o aceite com as identidades e os
   sistemas de arquivos da implantação permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,

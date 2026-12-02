@@ -566,6 +566,19 @@ thread. Status 10 indicates the rename succeeded and a subsequent check
 failed. The fixture does not attempt rollback or retry. Production
 publication has its own conflict and metadata requirements. [Windows rename semantics](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
 
+The standalone NTFS snapshot probe reads an existing synthetic file named
+`hbbridge-ntfs-snapshot.ini` in a stable, test-owned directory tree. It
+rejects reparse ancestors observed during path validation. It opens the
+file for read access with write and delete sharing disabled, accepts a
+single unnamed stream from 1 byte to 1 MiB, and checks the exact EOF.
+The file identity, attributes, change times and security descriptor are
+checked again on the same handle before returning bytes. The SACL is read
+under the private thread token. A refusal returns no bytes, and the probe
+prints only status, size and the optional binary comparison result. This
+test relies on a stable directory namespace during the read.
+[Win32 file sharing](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew) ·
+[Validation scripts](../scripts/README.md#credential-feasibility-probes).
+
 On the tested NTFS volume, an open guard that denies write sharing blocked
 another process from opening the file for writing and allowed compatible readers.
 If the guard permits delete sharing, another process can still replace the path.
