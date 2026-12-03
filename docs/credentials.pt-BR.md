@@ -621,17 +621,19 @@ A reabertura do perfil decifra a nova senha e uma repetição com o snapshot
 anterior é rejeitada. No Windows, a mesma entrada verifica que o publicador
 genérico retorna operação não suportada e preserva o INI original.
 
-A entrada de teste `--ntfs-prepared-fixture` passa o INI autenticado e sua
-substituição à fixture de auditoria do NTFS. A fixture cria o próprio destino
-e o temporário, compara os bytes esperados antes de renomear e confere os bytes
-publicados e o descritor de segurança após reabrir. O teste recarrega o perfil,
-decifra a nova senha com a chave original e rejeita a preparação baseada em
-um snapshot obsoleto. Sem privilégio de auditoria, verifica que o destino NTFS
-e o temporário permanecem ausentes. As duas entradas operam com credenciais
-sintéticas no executável de teste local.
+A entrada de teste `--ntfs-prepared-fixture` cria um INI sintético
+protegido e o lê pela prova de leitura NTFS. A partir dos bytes lidos,
+prepara a atualização autenticada e os passa a um publicador separado
+para arquivo existente. O publicador mantém um identificador exclusivo
+do arquivo de lock durante a preparação e a renomeação e confere os bytes
+esperados antes de renomear. A prova recarrega o perfil publicado, decifra
+a nova senha com a chave original e exercita a recusa com snapshot obsoleto
+e com lock ocupado. Sem privilégio de auditoria, a criação e a publicação
+recusam antes de criar o destino, o temporário ou o lock. A fixture usa um
+diretório estável e controlado pelo teste.
 [Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
 
-Em 2026-11-29, as oito verificações passaram na rodada autorizada em Windows
+Em 2026-11-29, a fixture anterior de criação e troca passou nas oito verificações
 (`NTFS_PREPARED_STATUS=0`). A rodada com token comum passou nas cinco
 verificações, incluindo a recusa antes de criar o destino NTFS
 (`NTFS_PREPARED_STATUS=9`).
