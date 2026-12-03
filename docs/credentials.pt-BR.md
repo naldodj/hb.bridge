@@ -660,6 +660,13 @@ controlada e estável. A prova é exclusiva do build de teste Windows.
 [Nome resolvido pelo identificador](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew) ·
 [Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
 
+Em 2026-12-03, a rodada elevada com `--admission --require-audit` passou
+nas 28 verificações. Confirmou a igualdade binária com um caminho comum
+de INI em Unicode, o tamanho exato de 1 MiB, a recusa diante de um arquivo
+já aberto com acesso de escrita ou exclusão e a leitura de um INI com
+ACE de auditoria protegida. A evidência cobre a entrada de teste de
+somente leitura em uma árvore de diretórios controlada no NTFS.
+
 Um leitor nativo aceita somente terminal interativo, desativa o eco durante
 a leitura e restaura o modo anterior. Ele integra o comando de atualização
 no Linux e as provas de terminal. O leitor Windows é exercitado na prova

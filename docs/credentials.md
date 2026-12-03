@@ -642,6 +642,12 @@ the Windows test build.
 [Resolved handle names](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew) ·
 [Validation scripts](../scripts/README.md#credential-feasibility-probes).
 
+On 2026-12-03 the elevated `--admission --require-audit` run passed
+all 28 checks. It confirmed binary equality through an ordinary Unicode
+INI path, exact length at 1 MiB, read refusal with write or delete access
+already open, and reading an INI with a protected audit ACE. The evidence
+covers the read-only test entry on a controlled NTFS directory tree.
+
 A native terminal reader accepts an interactive terminal only, disables
 echo while reading and restores the prior mode. It is linked into the Linux
 update command and the terminal probes. The Windows reader is exercised by

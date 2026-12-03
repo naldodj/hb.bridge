@@ -244,9 +244,14 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   passaram as 14 verificações com token comum, incluindo a recusa de
   caminhos inválidos, de um ancestral com ponto de reanálise e da falta
   do privilégio de auditoria. Uma verificação separada recusou uma
-  unidade criada com `SUBST`. A leitura elevada da fixture com caminho
-  comum, a integração ao comando Windows e o aceite na implantação
-  permanecem pendentes.
+  unidade criada com `SUBST`. A rodada manual elevada passou nas 28
+  verificações com um caminho comum de INI em Unicode. Confirmou os
+  bytes exatos, o limite de 1 MiB, os conflitos de compartilhamento
+  e uma ACE de auditoria protegida. A próxima prova aplica ao publicador
+  as mesmas verificações de caminho, confere o destino e o lock antes da
+  renomeação e cobre as condições do descritor de segurança exigidas
+  na substituição. A integração ao comando Windows e o aceite na
+  implantação permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
   Unicode, concorrência, limpeza e sanitização; homologar SQL real com segredos
   sintéticos quando possível no Windows, além de build, execução e identidade

@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-03 21:41 UTC naldodj (Record elevated acceptance of ordinary NTFS INI snapshots)
+  ; Record 28 passing checks for paths, bounded binary reads, sharing
+    and a protected audit ACE.
+
 2026-12-03 21:29 UTC naldodj (Probe bounded NTFS reads of ordinary INI paths)
   + Verify local absolute paths and the opened file name before using
     the bounded credential snapshot reader in the Windows test build.
