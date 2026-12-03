@@ -6,6 +6,154 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-03 08:58 UTC naldodj (Registrar o aceite da publicação em INI sintético existente no NTFS)
+  ; Registrar seis verificações com token comum e dez com token elevado,
+    incluindo releitura autenticada, recusas por lock e snapshot e limpeza.
+
+2026-12-03 08:48 UTC naldodj (Testar a publicação em INI sintético já existente no NTFS)
+  + Integrar a leitura limitada à preparação autenticada e à troca
+    do arquivo existente sob lock.
+  + Verificar a recusa com lock ocupado e com snapshot obsoleto.
+
+2026-12-02 22:49 UTC naldodj (Registrar o aceite da leitura NTFS com privilégio de auditoria)
+  ; Registrar 19 verificações de leitura e 44 de metadados e troca
+    aprovadas com o privilégio de auditoria restrito à prova.
+
+2026-12-02 22:46 UTC naldodj (Testar leitura limitada de credenciais em NTFS)
+  + Ler o INI sintético pelo mesmo identificador que confere fluxos,
+    identidade do arquivo, segurança e fim exato.
+  + Testar igualdade binária e recusa sem expor os bytes do arquivo.
+
+2026-12-01 08:35 UTC naldodj (Reforçar o publicador local de credenciais no Linux após revisão)
+  ! Conferir o tamanho exato da origem e revalidar o lock persistente.
+  ! Retentar sincronização interrompida e exigir o status da publicação.
+  ! Tornar explícita a política de arquivos das provas sintéticas.
+  ; Esclarecer a recuperação quando a renomeação já ocorreu.
+
+2026-12-01 00:00 UTC naldodj (Adicionar o comando local restrito de atualização de credenciais no Linux)
+  + Atualizar uma senha MSSQL protegida pelo terminal durante manutenção,
+    preservando os demais bytes do INI e a chave.
+  + Exigir sistema de arquivos ext compatível e visibilidade dos atributos.
+  ! Distinguir conflitos no arquivo de falhas de E/S do sistema operacional.
+
+2026-11-30 01:02 UTC naldodj (Validar a entrada de credenciais em um console Windows separado)
+  ! Interromper a leitura de credencial no Windows ao receber Ctrl+C.
+  + Verificar Unicode, limites, eco e restauração exata do modo em
+    um console Win32 separado com a prova independente de credenciais.
+
+2026-11-29 17:04 UTC naldodj (Exercitar a atualização autenticada de credenciais em NTFS)
+  + Passar o INI sintético preparado pela fixture NTFS e verificar
+    reabertura, decifragem e recusa de preparação obsoleta.
+  + Verificar a recusa sem privilégio de auditoria e permitir exigir
+    o sucesso da prova com privilégio na suíte focada de credenciais SQL.
+
+2026-11-29 00:48 UTC naldodj (Comparar descritores de segurança NTFS por componente)
+  ! Comparar proprietário, grupo, entradas das ACLs e flags de controle.
+  ! Reaplicar a SACL protegida no temporário antes de conferir e renomear.
+  + Testar representações equivalentes e diferenças nos componentes.
+  ; Registrar as 44 verificações aprovadas em NTFS com a conta temporária.
+
+2026-11-28 09:39 UTC naldodj (Exercitar a preservação da SACL durante a substituição em NTFS)
+  ! Reservar o terminador UTF-16 no buffer de renomeação da prova de NTFS.
+  + Exercitar a substituição sintética com privilégio de auditoria restrito e
+    comparar os descritores antes e depois de FileRenameInfoEx.
+
+2026-11-28 09:33 UTC naldodj (Exercitar falhas de credenciais SQL protegidas por TCP e HTTP)
+  + Verificar chave ausente e envelope adulterado pelos listeners nativos
+    em loopback, com respostas sanitizadas, Echo e sem conexão ODBC.
+
+2026-11-27 08:36 UTC naldodj (Registrar a validação de leitura da SACL no Windows)
+  ; Confirmar a leitura e a preservação da ACE de auditoria durante a
+    inspeção em NTFS e a limpeza da conta local temporária.
+
+2026-11-27 08:30 UTC naldodj (Exercitar metadados de auditoria com privilégio de escopo restrito)
+  + Adicionar uma fixture de auditoria SACL com token privado da thread.
+  ; Identificar falhas de privilégio e metadados sem imprimir dados do arquivo.
+
+2026-11-26 19:11 UTC naldodj (Combinar verificações de metadados de credenciais no Windows)
+  + Inspecionar atributos suportados, fluxos e segurança em uma prova
+    somente de leitura. Verificar a recusa em NTFS por falta de privilégio
+    para SACL, metadados não suportados e compartilhamento incompatível.
+
+2026-11-26 09:13 UTC naldodj (Limitar a leitura do INI e recusar flags de inode não suportadas)
+  + Ler o INI da fixture de atualização por um snapshot nativo limitado,
+    com as mesmas verificações de caminho e metadados do publicador.
+  ! Recusar a publicação quando uma flag de inode como nodump seria perdida.
+
+2026-11-25 21:39 UTC naldodj (Exercitar a atualização interativa de credenciais)
+  + Integrar a leitura no terminal, a preparação autenticada do INI e a
+    publicação Linux em uma fixture descartável. Cobrir gravação e releitura,
+    cancelamento, entrada redirecionada e edição concorrente. Verificar a
+    recusa antecipada no Windows.
+
+2026-11-22 12:45 UTC naldodj (Verificar caminhos da publicação de credenciais no Linux)
+  ! Verificar cada ancestral no publicador Linux isolado antes de obter o lock.
+  + Testar links, ancestrais graváveis ou de outro usuário e diretórios privativos
+    sob um ancestral confiável com sticky bit em provas sintéticas no WSL.
+
+2026-11-20 22:23 UTC naldodj (Esclarecer plataformas dos addons)
+  ; Exigir validação Windows e Linux para qualquer loader nativo adotado;
+    distinguir a ponte específica do Windows do contrato público compartilhado.
+
+2026-11-20 22:19 UTC naldodj (Analisar publicação e execução nativa de addons)
+  ; Documentar o ciclo atual dos addons, um catálogo futuro e os limites de
+    plataforma, ABI e medição do loader nativo proposto.
+
+2026-11-20 15:26 UTC naldodj (Testar publicação de credencial preparada)
+  + Exercitar a preparação autenticada do INI com o publicador isolado no WSL
+    e verificar que a operação não suportada no Windows preserva o original.
+  ; A integração ao produto e a publicação segura no Windows seguem pendentes.
+
+2026-11-20 15:26 UTC naldodj (Permitir símbolos de depuração opcionais)
+  ! Respeitar a distinção de maiúsculas no filtro de debug do hbmk2 ao remover símbolos.
+  + Adicionar opção de build separado com informações de depuração Harbour e C.
+  ; Corrigir a lista atual de ações do pacote de exemplos de addons.
+
+2026-11-20 10:17 UTC naldodj (Corrigir caminhos UTF-8 de chaves no Windows)
+  ! Decodificar caminhos de chave como UTF-8 independentemente da code page Harbour.
+  + Testar criação e acesso autenticado a caminhos Unicode entre code pages.
+
+2026-11-19 21:16 UTC naldodj (Verificar snapshots de atualização de credencial)
+  + Rejeitar alterações de configuração já observadas antes de preparar a senha,
+    usando comparação exata por bytes e resultado de conflito sanitizado.
+  ; Testar substituição e metadados em arquivos sintéticos; a publicação atômica
+    para produção e a preservação da DACL Windows permanecem pendentes.
+
+2026-11-19 15:35 UTC naldodj (Testar entrada interativa privada de credencial)
+  + Adicionar leitor isolado de terminal e testes sintéticos Windows e Linux com PTY.
+  ; Integração ao produto, edição interativa e atualizações atômicas seguem abertas.
+
+2026-11-19 10:02 UTC naldodj (Autenticar preparação de atualização de credencial)
+  + Autenticar o envelope existente vinculado ao perfil, cifrar e verificar a
+    substituição e preparar o INI em memória. Rejeitar referências compartilhadas.
+  ; Entrada interativa e publicação atômica com detecção de conflito seguem abertas.
+
+2026-11-19 09:56 UTC naldodj (Preparar atualização segura de credencial no INI)
+  + Preparar em memória a substituição de credencial cifrada existente,
+    preservando os demais bytes do INI; a publicação em arquivo permanece aberta.
+  * Exigir pull request para alterações na branch principal protegida.
+
+2026-11-19 09:48 UTC naldodj (Adicionar criação local de chave)
+  + Criar chaves privadas pelo provedor de arquivos local sem substituir chaves
+    existentes ou iniciar listeners. A edição de credenciais continua no WIP.
+  * Separar os comandos locais de administração do provedor independente.
+
+2026-11-18 21:58 UTC naldodj (Adicionar teste local de conexão protegida)
+  + Testar perfil MSSQL protegido salvo com consulta fixa somente de leitura,
+    sem iniciar listeners ou receber segredos como argumentos de linha de comando.
+  ; Validar o comando em Windows com perfil protegido temporário e MSSQL real;
+    a edição de credenciais e o aceite de implantação permanecem pendentes.
+  * Excluir branches WIP após integração e publicação dos pacotes concluídos.
+
+2026-11-18 21:35 UTC naldodj (Continuar proteção portátil de credenciais)
+  + Implementar o provedor preliminar autenticado e a resolução de perfis SQL,
+    com testes sintéticos Windows/Linux e evidência local com MSSQL.
+  ; Manter pendentes o aceite com identidade de produção, a administração e
+    os demais critérios do pacote.
+  * Usar uma branch por pacote WIP e habilitar -gc3 nos fontes do executável,
+    sem sobrescrever opções de compilação informadas pelo ambiente.
+  ! Limitar a leitura de Content-Length e preservar a lógica textual do template.
+
 2026-11-06 18:19 UTC naldodj (Planejar proteção portátil da credencial SQL)
   + Preparar o pacote 004 para provedor portátil no servidor e utilitário local,
     com critérios explícitos de segurança e aceite Windows/Linux.
