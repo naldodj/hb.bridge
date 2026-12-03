@@ -234,9 +234,13 @@ its own acceptance. See [credential review](docs/credentials.md).
   NTFS file handle before reading. On 2026-12-03, all 14 checks with a
   standard token passed, including refusal of invalid paths, a reparse
   ancestor and missing audit privilege. A separate check refused a
-  substituted drive. The elevated read of the ordinary-path fixture,
-  integration into the Windows command and deployment acceptance remain
-  open.
+  substituted drive. The manual elevated run passed all 28 checks with
+  an ordinary Unicode INI path. It verified exact binary bytes, the
+  1 MiB boundary, sharing conflicts and a protected audit ACE.
+  The next Windows test must apply the same path checks to the publisher,
+  verify the destination and lock before the rename, and cover the
+  security descriptor conditions required for replacement. Integration
+  into the Windows command and deployment acceptance remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
   concurrent calls, cleanup and redaction; run real SQL acceptance with synthetic
   secrets where possible on Windows, plus Linux build/runtime and service identity

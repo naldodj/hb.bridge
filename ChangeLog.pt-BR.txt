@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-03 21:41 UTC naldodj (Registrar o aceite da leitura elevada de INI comum no NTFS)
+  ; Registrar 28 verificações de caminhos, leitura binária limitada,
+    compartilhamento e ACE de auditoria protegida.
+
 2026-12-03 21:29 UTC naldodj (Testar leitura limitada de caminhos comuns de INI em NTFS)
   + Conferir caminhos absolutos locais e o nome do arquivo aberto
     antes da leitura limitada no build de testes do Windows.
