@@ -216,6 +216,15 @@ its own acceptance. See [credential review](docs/credentials.md).
   It confirmed binary equality up to 1 MiB, refusal for the tested sharing
   conflicts and reparse ancestors, and preservation of the protected audit
   ACE through replacement.
+  The composed NTFS fixture now seeds and snapshots an existing synthetic
+  INI, prepares the authenticated replacement from that snapshot and passes
+  it to the existing-file publisher. The publisher holds an exclusive
+  sidecar handle. The fixture exercises stale bytes, an occupied sidecar
+  and cleanup in its own stable directory. The WSL regression passed 53
+  checks and all four terminal cases as root and as `nobody`. On
+  2026-12-03 the Windows suite passed 51 focused checks and all six
+  ordinary-token checks of the composed fixture. Both NTFS operations
+  refused before creating artifacts. The authorized run remains pending.
   Windows product publication and acceptance under deployment identities
   and filesystems remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,

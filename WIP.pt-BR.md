@@ -226,6 +226,15 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   Confirmou igualdade binária até 1 MiB, recusa nos conflitos de
   compartilhamento e pontos de reanálise testados e preservação da ACE de
   auditoria protegida durante a substituição.
+  A fixture integrada agora cria um INI sintético e faz sua leitura em
+  NTFS. Usa os bytes lidos para preparar a troca autenticada e os passa ao
+  publicador de arquivo existente, que mantém o lock exclusivo. A fixture
+  exercita bytes obsoletos, lock ocupado e limpeza em diretório próprio
+  e estável. No WSL, passaram 53 verificações da suíte focada e os quatro
+  casos de terminal com root e com `nobody`. Em 2026-12-03, passaram
+  51 verificações da suíte Windows e as seis da fixture integrada com
+  token comum. As duas operações NTFS recusaram antes de criar
+  artefatos. A rodada autorizada permanece pendente.
   A publicação no executável Windows e o aceite com as identidades e os
   sistemas de arquivos da implantação permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,

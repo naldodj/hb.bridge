@@ -76,8 +76,9 @@ família ext. A identidade que executar a prova precisa conseguir inspecionar
 os atributos estendidos exigidos. O caso Windows verifica a recusa antes do
 prompt ou da criação de arquivos.
 
-No Windows, a suíte também exercita a preparação autenticada e a
-substituição em NTFS com INI e chave descartáveis. Com um token comum,
+No Windows, a suíte também exercita a leitura NTFS, a preparação
+autenticada e a publicação de um INI descartável já existente. Confere a
+recusa com lock ocupado e com snapshot obsoleto. Com um token comum,
 aceita uma recusa verificada quando falta o privilégio de auditoria. Para
 exigir a publicação e a reabertura do INI preparado, execute o mesmo script
 em NTFS com `-RequireNtfsPreparedFixture` sob uma identidade que já tenha

@@ -75,8 +75,9 @@ ext-family test directory under `/var/tmp`, where the executing identity
 must be able to inspect the required extended attributes. The Windows case
 verifies refusal before a prompt or file creation.
 
-On Windows, the suite also exercises authenticated preparation and NTFS
-replacement using a disposable INI and key. With a standard token, it
+On Windows, the suite also exercises NTFS snapshot, authenticated
+preparation and publication of a disposable existing INI. It checks an
+occupied lock and a stale snapshot. With a standard token, it
 accepts a verified refusal when the audit privilege is missing. To require
 publication and reopening of the prepared INI, run the same script on NTFS
 with `-RequireNtfsPreparedFixture` as an identity already assigned

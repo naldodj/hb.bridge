@@ -606,16 +606,18 @@ reloads the profile to decrypt the new password and rejects a retry with the
 previous snapshot. On Windows the same entry continues to verify that the
 generic publisher returns unsupported and preserves the original INI.
 
-The Windows-only test entry `--ntfs-prepared-fixture` passes the authenticated
-INI and its replacement to the NTFS audit fixture. The fixture creates its own
-target and stage, compares the expected bytes before renaming, and checks the
-published bytes and security descriptor after reopening. The test reloads the
-profile, decrypts the replacement with the original key and rejects preparation
-against a stale snapshot. With no audit privilege, it checks that the NTFS
-target and stage are absent. Both test entries use synthetic credentials and
-the local test executable. [Validation scripts](../scripts/README.md#credential-feasibility-probes).
+The Windows-only test entry `--ntfs-prepared-fixture` seeds a protected
+synthetic INI and reads it through the standalone NTFS snapshot. It prepares
+an authenticated update from those bytes and passes them to a separate
+publisher for an existing file. The publisher holds an exclusive sidecar
+handle across staging and rename and checks the expected bytes before the
+rename. The test reloads the published profile, decrypts the replacement
+with the original key, and exercises refusal with a stale snapshot and with
+an occupied lock. Without the audit privilege, seeding and publication
+refuse before creating the target, stage or lock. The fixture uses a stable,
+test-owned directory. [Validation scripts](../scripts/README.md#credential-feasibility-probes).
 
-On 2026-11-29 all eight checks passed in the authorized Windows run
+On 2026-11-29 the preceding create-and-replace fixture passed all eight checks
 (`NTFS_PREPARED_STATUS=0`). The ordinary-token run passed its five checks,
 including refusal before creating the NTFS target (`NTFS_PREPARED_STATUS=9`).
 
