@@ -638,6 +638,15 @@ Em 2026-11-29, a fixture anterior de criação e troca passou nas oito verifica�
 verificações, incluindo a recusa antes de criar o destino NTFS
 (`NTFS_PREPARED_STATUS=9`).
 
+Em 2026-12-03, a fixture de arquivo existente passou em seis verificações
+com token comum (`NTFS_PREPARED_STATUS=9`) e em dez numa rodada manual
+em PowerShell elevado (`NTFS_PREPARED_STATUS=0`). O token elevado tinha
+`SeSecurityPrivilege` atribuído e inicialmente desativado. A rodada
+confirmou os bytes publicados e a decifragem com a chave original, a
+recusa com lock ocupado ou snapshot obsoleto e a remoção do INI sintético
+e do lock sem deixar arquivo temporário. O aceite do comando no executável
+Windows permanece pendente.
+
 Um leitor nativo aceita somente terminal interativo, desativa o eco durante
 a leitura e restaura o modo anterior. Ele integra o comando de atualização
 no Linux e as provas de terminal. O leitor Windows é exercitado na prova

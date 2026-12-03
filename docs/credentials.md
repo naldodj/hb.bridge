@@ -621,6 +621,14 @@ On 2026-11-29 the preceding create-and-replace fixture passed all eight checks
 (`NTFS_PREPARED_STATUS=0`). The ordinary-token run passed its five checks,
 including refusal before creating the NTFS target (`NTFS_PREPARED_STATUS=9`).
 
+On 2026-12-03 the existing-file fixture passed six checks with an ordinary
+token (`NTFS_PREPARED_STATUS=9`) and ten in a manual elevated PowerShell run
+(`NTFS_PREPARED_STATUS=0`). The elevated token had `SeSecurityPrivilege`
+assigned and initially disabled. The run verified the published bytes and
+decryption with the original key, refusal with an occupied lock or a stale
+snapshot, and removal of the synthetic INI and lock with no stage left.
+Windows product CLI acceptance remains open.
+
 A native terminal reader accepts an interactive terminal only, disables
 echo while reading and restores the prior mode. It is linked into the Linux
 update command and the terminal probes. The Windows reader is exercised by

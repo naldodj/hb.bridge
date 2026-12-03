@@ -234,8 +234,13 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   casos de terminal com root e com `nobody`. Em 2026-12-03, passaram
   51 verificações da suíte Windows e as seis da fixture integrada com
   token comum. As duas operações NTFS recusaram antes de criar
-  artefatos. A rodada autorizada permanece pendente.
-  A publicação no executável Windows e o aceite com as identidades e os
+  artefatos. A rodada manual elevada com `SeSecurityPrivilege` atribuído
+  passou nas dez verificações (`NTFS_PREPARED_STATUS=0`). Reabriu o INI
+  publicado, decifrou a nova credencial com a chave original, recusou o lock
+  ocupado e o snapshot obsoleto e removeu os arquivos sintéticos.
+  O próximo passo é validar as regras de aceitação e a leitura limitada
+  de um INI protegido existente para o executável Windows. A integração
+  da publicação ao comando Windows e o aceite com as identidades e os
   sistemas de arquivos da implantação permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
   Unicode, concorrência, limpeza e sanitização; homologar SQL real com segredos

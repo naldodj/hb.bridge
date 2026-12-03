@@ -224,8 +224,14 @@ its own acceptance. See [credential review](docs/credentials.md).
   checks and all four terminal cases as root and as `nobody`. On
   2026-12-03 the Windows suite passed 51 focused checks and all six
   ordinary-token checks of the composed fixture. Both NTFS operations
-  refused before creating artifacts. The authorized run remains pending.
-  Windows product publication and acceptance under deployment identities
+  refused before creating artifacts. The manual elevated run with
+  `SeSecurityPrivilege` assigned passed all ten checks
+  (`NTFS_PREPARED_STATUS=0`). It reopened the published INI, decrypted the
+  replacement with the original key, refused the occupied lock and stale
+  snapshot, and removed the synthetic files.
+  The next step is to validate the Windows product's eligibility checks
+  and bounded read for an existing protected INI. Integrating publication
+  into the Windows command and accepting it under deployment identities
   and filesystems remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
   concurrent calls, cleanup and redaction; run real SQL acceptance with synthetic

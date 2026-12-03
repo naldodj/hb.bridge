@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-03 08:58 UTC naldodj (Record NTFS publication acceptance for an existing synthetic INI)
+  ; Record six ordinary-token checks and ten elevated checks covering
+    authenticated reload, lock and stale snapshot refusal, and cleanup.
+
 2026-12-03 08:48 UTC naldodj (Exercise publishing to an existing synthetic NTFS INI)
   + Connect the bounded snapshot to authenticated preparation and
     a lock-protected replacement of the existing fixture.
