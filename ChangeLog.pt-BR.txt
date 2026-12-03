@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-03 08:58 UTC naldodj (Registrar o aceite da publicação em INI sintético existente no NTFS)
+  ; Registrar seis verificações com token comum e dez com token elevado,
+    incluindo releitura autenticada, recusas por lock e snapshot e limpeza.
+
 2026-12-03 08:48 UTC naldodj (Testar a publicação em INI sintético já existente no NTFS)
   + Integrar a leitura limitada à preparação autenticada e à troca
     do arquivo existente sob lock.
