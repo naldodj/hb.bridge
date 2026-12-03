@@ -5,8 +5,8 @@ PROCEDURE HBBridgeCredentialStreamProbeMain( cPathHex, cMode, cOtherSDDL, cFlag 
     LOCAL cStage
     LOCAL nCode, nStatus
 
-    IF cPathHex == "--snapshot"
-        SnapshotProbe( cMode, cOtherSDDL )
+    IF cPathHex == "--snapshot" .OR. cPathHex == "--snapshot-ini"
+        SnapshotProbe( cMode, cOtherSDDL, cPathHex == "--snapshot-ini" )
     ELSEIF cMode == "descriptor-fixture"
         OutStd( HBBridgeCredentialDescriptorFixture( cPathHex, cOtherSDDL, Val( cFlag ) ) + hb_eol() )
     ELSEIF cMode == "audit-fixture" .OR. cMode == "audit-replace-fixture"
@@ -24,12 +24,16 @@ PROCEDURE HBBridgeCredentialStreamProbeMain( cPathHex, cMode, cOtherSDDL, cFlag 
     ENDIF
 RETURN
 
-STATIC PROCEDURE SnapshotProbe( cPathHex, cExpectedPath )
-    LOCAL cExpected, cSnapshot, cStage
+STATIC PROCEDURE SnapshotProbe( cPathHex, cExpectedPath, lAdmission )
+    LOCAL cExpected, cPath, cSnapshot, cStage
     LOCAL nBytes := -1, nHandle, nMatch := -1, nStatus, nWin32
 
-    cSnapshot := HBBridgeCredentialNTFSSnapshot( hb_HexToStr( hb_DefaultValue( cPathHex, "" ) ), ;
-        @nStatus, @cStage, @nWin32 )
+    cPath := hb_HexToStr( hb_DefaultValue( cPathHex, "" ) )
+    IF lAdmission
+        cSnapshot := HBBridgeCredentialNTFSINISnapshot( cPath, @nStatus, @cStage, @nWin32 )
+    ELSE
+        cSnapshot := HBBridgeCredentialNTFSSnapshot( cPath, @nStatus, @cStage, @nWin32 )
+    ENDIF
     IF HB_ISSTRING( cSnapshot ) .AND. nStatus == 0
         nBytes := hb_BLen( cSnapshot )
         IF HB_ISSTRING( cExpectedPath )

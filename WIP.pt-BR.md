@@ -238,10 +238,15 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   passou nas dez verificações (`NTFS_PREPARED_STATUS=0`). Reabriu o INI
   publicado, decifrou a nova credencial com a chave original, recusou o lock
   ocupado e o snapshot obsoleto e removeu os arquivos sintéticos.
-  O próximo passo é validar as regras de aceitação e a leitura limitada
-  de um INI protegido existente para o executável Windows. A integração
-  da publicação ao comando Windows e o aceite com as identidades e os
-  sistemas de arquivos da implantação permanecem pendentes.
+  Uma entrada de teste separada agora aceita caminhos absolutos comuns
+  de INI em unidades locais com atribuição direta e confere o nome
+  resolvido no próprio identificador do NTFS antes de ler. Em 2026-12-03,
+  passaram as 14 verificações com token comum, incluindo a recusa de
+  caminhos inválidos, de um ancestral com ponto de reanálise e da falta
+  do privilégio de auditoria. Uma verificação separada recusou uma
+  unidade criada com `SUBST`. A leitura elevada da fixture com caminho
+  comum, a integração ao comando Windows e o aceite na implantação
+  permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
   Unicode, concorrência, limpeza e sanitização; homologar SQL real com segredos
   sintéticos quando possível no Windows, além de build, execução e identidade

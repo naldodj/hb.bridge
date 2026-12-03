@@ -37,6 +37,10 @@ read-only cases. Run that mode with an identity already assigned
 `SeSecurityPrivilege`. With a standard token, the test checks refusal
 before returning any bytes.
 
+Add `--admission` to exercise the candidate Windows path checks with an
+ordinary INI name in the disposable test directory. Combine it with
+`--require-audit` to require the bounded read as well as the path refusals.
+
 `pwsh ./scripts/test-credentials-terminal.ps1` builds the standalone terminal
 probe and verifies that redirected input is refused without a prompt. On Linux
 it also runs synthetic pseudoterminal tests. On Windows, add `-WindowsConsole`

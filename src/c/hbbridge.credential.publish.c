@@ -1139,24 +1139,11 @@ static HB_BOOL HBBridgeAuditLeave( HB_AUDIT_TOKEN * scope, HB_AUDIT_DIAGNOSTIC *
     return ok;
 }
 
-/* The caller owns a stable test directory tree. Attribute checks reject
- * existing reparse ancestors; they do not lock a hostile namespace. */
-static int HBBridgeSnapshotFixturePath( WCHAR * path, HB_AUDIT_DIAGNOSTIC * detail )
+/* Attribute checks reject observed reparse ancestors in a stable tree. */
+static int HBBridgeSnapshotAncestors( WCHAR * path, HB_AUDIT_DIAGNOSTIC * detail )
 {
-    WCHAR root[] = L"A:\\";
-    WCHAR * part, * slash;
+    WCHAR * part = path + 3, * slash;
     DWORD attributes;
-    if( ! path || ! HBBridgeDrivePath( path ) || wcslen( path ) >= MAX_PATH ) return HB_PUBLISH_INVALID;
-    for( part = path + 2; *part; ++part ) if( *part == L'/' ) *part = L'\\';
-    slash = wcsrchr( path, L'\\' );
-    if( slash <= path + 2 || wcscmp( slash + 1, L"hbbridge-ntfs-snapshot.ini" ) != 0 ) return HB_PUBLISH_INVALID;
-    root[ 0 ] = path[ 0 ];
-    if( GetDriveTypeW( root ) != DRIVE_FIXED )
-    {
-        HBBridgeAuditDiagnostic( detail, "snapshot.drive", 0 );
-        return HB_PUBLISH_UNSUPPORTED;
-    }
-    part = path + 3;
     while( ( slash = wcschr( part, L'\\' ) ) != NULL )
     {
         if( slash == part || slash[ -1 ] == L'.' || slash[ -1 ] == L' ' ) return HB_PUBLISH_INVALID;
@@ -1176,6 +1163,90 @@ static int HBBridgeSnapshotFixturePath( WCHAR * path, HB_AUDIT_DIAGNOSTIC * deta
         part = slash + 1;
     }
     return HB_PUBLISH_OK;
+}
+
+static int HBBridgeSnapshotFixturePath( WCHAR * path, HB_AUDIT_DIAGNOSTIC * detail )
+{
+    WCHAR root[] = L"A:\\";
+    WCHAR * part, * slash;
+    if( ! path || ! HBBridgeDrivePath( path ) || wcslen( path ) >= MAX_PATH ) return HB_PUBLISH_INVALID;
+    for( part = path + 2; *part; ++part ) if( *part == L'/' ) *part = L'\\';
+    slash = wcsrchr( path, L'\\' );
+    if( slash <= path + 2 || wcscmp( slash + 1, L"hbbridge-ntfs-snapshot.ini" ) != 0 ) return HB_PUBLISH_INVALID;
+    root[ 0 ] = path[ 0 ];
+    if( GetDriveTypeW( root ) != DRIVE_FIXED )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.drive", 0 );
+        return HB_PUBLISH_UNSUPPORTED;
+    }
+    return HBBridgeSnapshotAncestors( path, detail );
+}
+
+static HB_BOOL HBBridgeSnapshotDeviceName( const WCHAR * part, const WCHAR * end )
+{
+    const WCHAR * stem = part;
+    size_t length;
+    while( stem < end && *stem != L'.' ) ++stem;
+    while( stem > part && stem[ -1 ] == L' ' ) --stem;
+    length = ( size_t ) ( stem - part );
+    if( length == 3 )
+        return CompareStringOrdinal( part, 3, L"CON", 3, TRUE ) == CSTR_EQUAL ||
+            CompareStringOrdinal( part, 3, L"PRN", 3, TRUE ) == CSTR_EQUAL ||
+            CompareStringOrdinal( part, 3, L"AUX", 3, TRUE ) == CSTR_EQUAL ||
+            CompareStringOrdinal( part, 3, L"NUL", 3, TRUE ) == CSTR_EQUAL;
+    if( length == 4 && ( ( part[ 3 ] >= L'0' && part[ 3 ] <= L'9' ) ||
+        part[ 3 ] == 0x00B9 || part[ 3 ] == 0x00B2 || part[ 3 ] == 0x00B3 ) )
+        return CompareStringOrdinal( part, 3, L"COM", 3, TRUE ) == CSTR_EQUAL ||
+            CompareStringOrdinal( part, 3, L"LPT", 3, TRUE ) == CSTR_EQUAL;
+    return ( length == 6 && CompareStringOrdinal( part, 6, L"CONIN$", 6, TRUE ) == CSTR_EQUAL ) ||
+        ( length == 7 && CompareStringOrdinal( part, 7, L"CONOUT$", 7, TRUE ) == CSTR_EQUAL );
+}
+
+static int HBBridgeSnapshotINIPath( WCHAR * path, HB_AUDIT_DIAGNOSTIC * detail )
+{
+    const WCHAR devicePrefix[] = L"\\Device\\";
+    const size_t prefixLength = sizeof( devicePrefix ) / sizeof( devicePrefix[ 0 ] ) - 1;
+    WCHAR drive[] = L"A:", root[] = L"A:\\", mapping[ 1024 ];
+    const WCHAR * part, * end;
+    size_t length;
+
+    if( ! path || ! HBBridgeDrivePath( path ) || path[ 2 ] != L'\\' ) return HB_PUBLISH_INVALID;
+    length = wcslen( path );
+    if( length < 8 || length >= MAX_PATH || CompareStringOrdinal( path + length - 4, 4,
+        L".ini", 4, TRUE ) != CSTR_EQUAL ) return HB_PUBLISH_INVALID;
+    part = path + 3;
+    for( end = part; ; ++end )
+    {
+        if( *end == L'\\' || *end == L'\0' )
+        {
+            if( end == part || end[ -1 ] == L'.' || end[ -1 ] == L' ' ||
+                HBBridgeSnapshotDeviceName( part, end ) ) return HB_PUBLISH_INVALID;
+            if( *end == L'\0' ) break;
+            part = end + 1;
+        }
+        else if( *end < 32 || wcschr( L"<>:\"/|?*", *end ) ) return HB_PUBLISH_INVALID;
+    }
+    if( end - part <= 4 ) return HB_PUBLISH_INVALID;
+
+    drive[ 0 ] = root[ 0 ] = path[ 0 ];
+    if( GetDriveTypeW( root ) != DRIVE_FIXED )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.drive", 0 );
+        return HB_PUBLISH_UNSUPPORTED;
+    }
+    if( ! QueryDosDeviceW( drive, mapping, sizeof( mapping ) / sizeof( mapping[ 0 ] ) ) )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.driveMapping", GetLastError() );
+        return HB_PUBLISH_IO;
+    }
+    /* The first mapping is current. A drive substitution maps to another path. */
+    if( wcsncmp( mapping, devicePrefix, prefixLength ) != 0 ||
+        ! mapping[ prefixLength ] || wcschr( mapping + prefixLength, L'\\' ) )
+    {
+        HBBridgeAuditDiagnostic( detail, "snapshot.driveAlias", 0 );
+        return HB_PUBLISH_UNSUPPORTED;
+    }
+    return HBBridgeSnapshotAncestors( path, detail );
 }
 
 typedef struct
@@ -1213,7 +1284,8 @@ static int HBBridgeSnapshotMetadata( HANDLE file, HB_SNAPSHOT_META * meta, HB_AU
 
 /* Capture bytes only from the handle inspected on both sides of the read.
  * The caller transfers ownership to Harbour after releasing the token. */
-static int HBBridgeReadNTFSSnapshot( WCHAR * path, char ** contents, DWORD * length, HB_AUDIT_DIAGNOSTIC * detail )
+static int HBBridgeReadNTFSSnapshot( const WCHAR * path, HB_BOOL verifyPath, char ** contents, DWORD * length,
+    HB_AUDIT_DIAGNOSTIC * detail )
 {
     HB_SNAPSHOT_META before = { 0 }, after = { 0 };
     WCHAR filesystem[ 32 ];
@@ -1245,6 +1317,21 @@ static int HBBridgeReadNTFSSnapshot( WCHAR * path, char ** contents, DWORD * len
     }
     status = HBBridgeSnapshotMetadata( file, &before, detail );
     if( status != HB_PUBLISH_OK ) goto cleanup;
+    if( verifyPath )
+    {
+        WCHAR resolved[ MAX_PATH + 4 ];
+        const DWORD capacity = sizeof( resolved ) / sizeof( resolved[ 0 ] );
+        DWORD size = GetFinalPathNameByHandleW( file, resolved, capacity, FILE_NAME_NORMALIZED | VOLUME_NAME_DOS );
+        status = HB_PUBLISH_IO;
+        HB_AUDIT_REQUIRE( size != 0, "snapshot.finalPath", GetLastError() );
+        if( size >= capacity || size <= 4 || wmemcmp( resolved, L"\\\\?\\", 4 ) != 0 ||
+            CompareStringOrdinal( path, -1, resolved + 4, -1, TRUE ) != CSTR_EQUAL )
+        {
+            HBBridgeAuditDiagnostic( detail, "snapshot.pathAlias", 0 );
+            status = HB_PUBLISH_UNSAFE;
+            goto cleanup;
+        }
+    }
     *length = before.info.nFileSizeLow;
     *contents = ( char * ) hb_xgrab( *length + 1 );
     status = HB_PUBLISH_IO;
@@ -1287,7 +1374,7 @@ cleanup:
     return status;
 }
 
-HB_FUNC( HBBRIDGECREDENTIALNTFSSNAPSHOT )
+static void HBBridgeNTFSSnapshot( HB_BOOL verifyPath )
 {
     HB_AUDIT_DIAGNOSTIC detail = { "snapshot.path", 0, { 0 } };
     HB_AUDIT_TOKEN scope = { 0 };
@@ -1296,9 +1383,9 @@ HB_FUNC( HBBRIDGECREDENTIALNTFSSNAPSHOT )
     DWORD length = 0;
     int status = HB_PUBLISH_INVALID;
     if( hb_pcount() == 4 && HB_ISBYREF( 2 ) && HB_ISBYREF( 3 ) && HB_ISBYREF( 4 ) )
-        status = HBBridgeSnapshotFixturePath( path, &detail );
+        status = verifyPath ? HBBridgeSnapshotINIPath( path, &detail ) : HBBridgeSnapshotFixturePath( path, &detail );
     if( status == HB_PUBLISH_OK ) status = HBBridgeAuditEnter( &scope, &detail );
-    if( status == HB_PUBLISH_OK ) status = HBBridgeReadNTFSSnapshot( path, &contents, &length, &detail );
+    if( status == HB_PUBLISH_OK ) status = HBBridgeReadNTFSSnapshot( path, verifyPath, &contents, &length, &detail );
     if( ! HBBridgeAuditLeave( &scope, &detail ) ) status = HB_PUBLISH_IO;
     if( path ) hb_xfree( path );
     hb_storni( status, 2 );
@@ -1310,6 +1397,16 @@ HB_FUNC( HBBRIDGECREDENTIALNTFSSNAPSHOT )
         if( contents ) { SecureZeroMemory( contents, length + 1 ); hb_xfree( contents ); }
         hb_ret();
     }
+}
+
+HB_FUNC( HBBRIDGECREDENTIALNTFSSNAPSHOT )
+{
+    HBBridgeNTFSSnapshot( HB_FALSE );
+}
+
+HB_FUNC( HBBRIDGECREDENTIALNTFSINISNAPSHOT )
+{
+    HBBridgeNTFSSnapshot( HB_TRUE );
 }
 
 /* Both entry points require the same stable, caller-owned tree as the snapshot.
