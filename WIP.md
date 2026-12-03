@@ -229,10 +229,14 @@ its own acceptance. See [credential review](docs/credentials.md).
   (`NTFS_PREPARED_STATUS=0`). It reopened the published INI, decrypted the
   replacement with the original key, refused the occupied lock and stale
   snapshot, and removed the synthetic files.
-  The next step is to validate the Windows product's eligibility checks
-  and bounded read for an existing protected INI. Integrating publication
-  into the Windows command and accepting it under deployment identities
-  and filesystems remain open.
+  A separate Windows test entry now admits ordinary absolute INI paths
+  on directly mapped local drives and checks the resolved name on the
+  NTFS file handle before reading. On 2026-12-03, all 14 checks with a
+  standard token passed, including refusal of invalid paths, a reparse
+  ancestor and missing audit privilege. A separate check refused a
+  substituted drive. The elevated read of the ordinary-path fixture,
+  integration into the Windows command and deployment acceptance remain
+  open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
   concurrent calls, cleanup and redaction; run real SQL acceptance with synthetic
   secrets where possible on Windows, plus Linux build/runtime and service identity

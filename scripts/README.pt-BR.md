@@ -37,6 +37,10 @@ Acrescente `--require-audit` para exigir todos os casos de leitura.
 Execute esse modo com uma identidade que já tenha `SeSecurityPrivilege`.
 Com um token comum, a prova verifica a recusa sem retorno de bytes.
 
+Acrescente `--admission` para testar a validação de caminho no Windows
+com um nome comum de INI no diretório descartável. Combine com
+`--require-audit` para exigir também a leitura limitada.
+
 `pwsh ./scripts/test-credentials-terminal.ps1` compila o teste independente de
 terminal e verifica que entrada redirecionada é recusada sem prompt. No Linux,
 também executa testes sintéticos com pseudoterminal. No Windows, acrescente

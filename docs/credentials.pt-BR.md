@@ -647,6 +647,19 @@ recusa com lock ocupado ou snapshot obsoleto e a remoção do INI sintético
 e do lock sem deixar arquivo temporário. O aceite do comando no executável
 Windows permanece pendente.
 
+Uma entrada de teste separada, `--snapshot-ini`, confere a admissão de
+um INI existente com caminho absoluto comum em UTF-8. Exige uma letra
+atribuída diretamente a um volume fixo local, recusa atalhos de caminho
+e ancestrais com pontos de reanálise e confere se o identificador aberto
+em NTFS resolve para o caminho informado. A rotina de leitura existente
+aplica o limite de 1 MiB e confere os metadados e o fim exato do arquivo.
+A prova imprime apenas status, tamanho e, opcionalmente, igualdade com
+os bytes sintéticos esperados. Os testes usam uma árvore de diretórios
+controlada e estável. A prova é exclusiva do build de teste Windows.
+[Regras de caminho do Win32](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) ·
+[Nome resolvido pelo identificador](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew) ·
+[Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
+
 Um leitor nativo aceita somente terminal interativo, desativa o eco durante
 a leitura e restaura o modo anterior. Ele integra o comando de atualização
 no Linux e as provas de terminal. O leitor Windows é exercitado na prova

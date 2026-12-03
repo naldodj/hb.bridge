@@ -629,6 +629,19 @@ decryption with the original key, refusal with an occupied lock or a stale
 snapshot, and removal of the synthetic INI and lock with no stage left.
 Windows product CLI acceptance remains open.
 
+A separate test entry, `--snapshot-ini`, checks eligibility for an existing
+INI with an ordinary UTF-8 absolute path. It requires a drive letter mapped
+directly to a local fixed volume, rejects namespace aliases and reparse
+ancestors, and checks that the opened NTFS handle resolves to the supplied
+path. The eligible file is read by the existing 1 MiB snapshot routine.
+It verifies metadata and exact EOF. The probe prints only status, byte
+count and optional equality with expected synthetic bytes. The directory
+tree is controlled and stable for these tests. The probe is confined to
+the Windows test build.
+[Win32 path rules](https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file) ·
+[Resolved handle names](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfinalpathnamebyhandlew) ·
+[Validation scripts](../scripts/README.md#credential-feasibility-probes).
+
 A native terminal reader accepts an interactive terminal only, disables
 echo while reading and restores the prior mode. It is linked into the Linux
 update command and the terminal probes. The Windows reader is exercised by
