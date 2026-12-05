@@ -5,12 +5,13 @@ param(
     [string] $ZigPath,
     [switch] $TerminalUpdate,
     [switch] $RequireNtfsPreparedFixture,
-    [switch] $ProductUpdate
+    [switch] $ProductUpdate,
+    [switch] $RequireNtfsIniPublicationFixture
 )
 
 $ErrorActionPreference = 'Stop'
-if ($RequireNtfsPreparedFixture -and -not $IsWindows) {
-    throw 'The authenticated NTFS publication fixture requires Windows.'
+if (($RequireNtfsPreparedFixture -or $RequireNtfsIniPublicationFixture) -and -not $IsWindows) {
+    throw 'The authenticated NTFS publication fixtures require Windows.'
 }
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -41,19 +42,36 @@ try {
     & $executable
     if ($LASTEXITCODE -ne 0) { throw 'Protected SQL credential checks failed.' }
     if ($IsWindows) {
-        $ntfsFixtureRoot = Join-Path $runRoot 'ntfs-prepared'
-        [IO.Directory]::CreateDirectory($ntfsFixtureRoot) | Out-Null
-        Set-Location -LiteralPath $ntfsFixtureRoot
-        $ntfsOutput = & $executable '--ntfs-prepared-fixture' 2>&1
-        $ntfsExit = $LASTEXITCODE
-        $ntfsOutput | Write-Host
-        $ntfsStatus = @($ntfsOutput | Where-Object { $_ -cmatch '^NTFS_PREPARED_STATUS=[09]$' })
-        if ($ntfsExit -ne 0 -or $ntfsStatus.Count -ne 1 -or
-            @(Get-ChildItem -LiteralPath $ntfsFixtureRoot -Force).Count -ne 0) {
-            throw 'The authenticated NTFS publication fixture failed.'
-        }
-        if ($RequireNtfsPreparedFixture -and $ntfsStatus[0] -ceq 'NTFS_PREPARED_STATUS=9') {
-            throw 'Run the fixture with an identity already assigned SeSecurityPrivilege.'
+        $ntfsFixtures = @(
+            @{
+                Directory = 'ntfs-prepared'
+                Mode = '--ntfs-prepared-fixture'
+                Status = 'NTFS_PREPARED_STATUS'
+                RequirePublication = $RequireNtfsPreparedFixture
+            }
+            @{
+                Directory = 'ntfs-ini-publication'
+                Mode = '--ntfs-ini-publication-fixture'
+                Status = 'NTFS_INI_PUBLICATION_STATUS'
+                RequirePublication = $RequireNtfsIniPublicationFixture
+            }
+        )
+        foreach ($ntfsFixture in $ntfsFixtures) {
+            $ntfsFixtureRoot = Join-Path $runRoot $ntfsFixture.Directory
+            [IO.Directory]::CreateDirectory($ntfsFixtureRoot) | Out-Null
+            Set-Location -LiteralPath $ntfsFixtureRoot
+            $ntfsOutput = & $executable $ntfsFixture.Mode 2>&1
+            $ntfsExit = $LASTEXITCODE
+            $ntfsOutput | Write-Host
+            $statusPattern = '^' + $ntfsFixture.Status + '=[09]$'
+            $ntfsStatus = @($ntfsOutput | Where-Object { $_ -cmatch $statusPattern })
+            if ($ntfsExit -ne 0 -or $ntfsStatus.Count -ne 1 -or
+                @(Get-ChildItem -LiteralPath $ntfsFixtureRoot -Force).Count -ne 0) {
+                throw "The NTFS fixture $($ntfsFixture.Mode) failed."
+            }
+            if ($ntfsFixture.RequirePublication -and $ntfsStatus[0] -ceq ($ntfsFixture.Status + '=9')) {
+                throw "Run $($ntfsFixture.Mode) with an identity already assigned SeSecurityPrivilege."
+            }
         }
     }
     if ($TerminalUpdate) {

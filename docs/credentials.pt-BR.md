@@ -667,6 +667,27 @@ já aberto com acesso de escrita ou exclusão e a leitura de um INI com
 ACE de auditoria protegida. A evidência cobre a entrada de teste de
 somente leitura em uma árvore de diretórios controlada no NTFS.
 
+A fixture de publicação NTFS com caminho comum usa as mesmas regras de
+caminho. Antes de criar o lock, o publicador confere o caminho resolvido,
+os fluxos, os bytes esperados e o descritor de segurança do arquivo
+original. A fixture exige DACL e SACL protegidas e não nulas, com tipos
+de ACE de acesso e auditoria compatíveis. A rotina de substituição mantém
+o lock exclusivo no mesmo diretório, reconfere o destino e o descritor
+antes da renomeação e reabre o arquivo para verificar os bytes publicados
+e o descritor. A fixture confere a preservação dos bytes originais diante
+de lock ocupado ou inválido, temporário preexistente, dados obsoletos ou
+descritor incompatível. A árvore é controlada pelo teste. Uma renomeação
+externa ao protocolo pode ocorrer entre a última conferência e a troca.
+[Regras de compartilhamento](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew) ·
+[Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
+
+Em 2026-12-05, a fixture de publicação com caminho comum passou em 11
+verificações com token comum (`NTFS_INI_PUBLICATION_STATUS=9`) e em 20
+na rodada manual elevada (`NTFS_INI_PUBLICATION_STATUS=0`). Também
+passaram as dez verificações da publicação NTFS anterior. A prova
+reabriu os novos bytes, decifrou a credencial com a chave original e
+deixou vazios os dois diretórios das fixtures.
+
 Um leitor nativo aceita somente terminal interativo, desativa o eco durante
 a leitura e restaura o modo anterior. Ele integra o comando de atualização
 no Linux e as provas de terminal. O leitor Windows é exercitado na prova

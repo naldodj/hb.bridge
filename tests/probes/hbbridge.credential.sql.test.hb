@@ -8,11 +8,11 @@ PROCEDURE HBBridgeCredentialSQLTest( cMode )
     LOCAL cUpdatePrefix := "--credential-update-fixture="
 
     LOCAL lFixtureOK
-
-    LOCAL nFailures := 0, nChecks := 0
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
+    LOCAL lINIPath
     LOCAL nPreparedStatus := -1
 #endif
+    LOCAL nFailures := 0, nChecks := 0
 
     hb_cdpSelect( "UTF8EX" )
     IF PCount() == 0
@@ -31,14 +31,16 @@ PROCEDURE HBBridgeCredentialSQLTest( cMode )
         ErrorLevel( iif( lFixtureOK, 0, 1 ) )
         RETURN
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
-    ELSEIF PCount() == 1 .AND. cMode == "--ntfs-prepared-fixture"
+    ELSEIF PCount() == 1 .AND. ( cMode == "--ntfs-prepared-fixture" .OR. cMode == "--ntfs-ini-publication-fixture" )
+        lINIPath := cMode == "--ntfs-ini-publication-fixture"
+        cCase := iif( lINIPath, "NTFS_INI_PUBLICATION_STATUS=", "NTFS_PREPARED_STATUS=" )
         BEGIN SEQUENCE WITH __BreakBlock()
-            HBBridgeCredentialPublishIntegrationTests( @nFailures, @nChecks, NIL, @nPreparedStatus )
+            HBBridgeCredentialPublishIntegrationTests( @nFailures, @nChecks, NIL, @nPreparedStatus, lINIPath )
         RECOVER
             M1Assert( .F., "NTFS prepared fixture completed", @nFailures, @nChecks )
         END SEQUENCE
         IF nFailures == 0 .AND. ( nPreparedStatus == 0 .OR. nPreparedStatus == 9 )
-            OutStd( "NTFS_PREPARED_STATUS=" + hb_ntos( nPreparedStatus ) + hb_eol() )
+            OutStd( cCase + hb_ntos( nPreparedStatus ) + hb_eol() )
         ELSEIF nFailures == 0
             M1Assert( .F., "NTFS prepared fixture returned an expected status", @nFailures, @nChecks )
         ENDIF
