@@ -247,11 +247,20 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   unidade criada com `SUBST`. A rodada manual elevada passou nas 28
   verificações com um caminho comum de INI em Unicode. Confirmou os
   bytes exatos, o limite de 1 MiB, os conflitos de compartilhamento
-  e uma ACE de auditoria protegida. A próxima prova aplica ao publicador
-  as mesmas verificações de caminho, confere o destino e o lock antes da
-  renomeação e cobre as condições do descritor de segurança exigidas
-  na substituição. A integração ao comando Windows e o aceite na
-  implantação permanecem pendentes.
+  e uma ACE de auditoria protegida. A fixture de publicação com caminho
+  comum aplica as mesmas verificações à substituição. Confere o destino,
+  o descritor de segurança e o lock exclusivo antes da renomeação. Em
+  2026-12-05, passaram as 11 verificações integradas com token Windows
+  comum, incluindo a recusa antes da criação de arquivos na ausência do
+  privilégio de auditoria. A rodada manual elevada passou nas 20
+  verificações (`NTFS_INI_PUBLICATION_STATUS=0`) e nas dez do publicador
+  anterior. Confirmou a releitura autenticada e as recusas por snapshot
+  obsoleto, segurança incompatível, lock ocupado ou inválido e temporário
+  preexistente. Os dois diretórios ficaram vazios. A prova independente
+  do publicador Linux passou nas 43 verificações no WSL.
+  O próximo passo é integrar o comando Windows com as restrições de
+  arquivo e segurança testadas e validá-lo no console do executável.
+  O aceite na implantação permanece pendente.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
   Unicode, concorrência, limpeza e sanitização; homologar SQL real com segredos
   sintéticos quando possível no Windows, além de build, execução e identidade

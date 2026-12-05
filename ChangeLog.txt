@@ -5,6 +5,13 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-05 18:12 UTC naldodj (Exercise ordinary NTFS INI publication)
+  + Check the resolved target, supported security descriptor and lock
+    in the ordinary-path replacement fixture.
+  + Cover refusal with incompatible security and preexisting neighbors.
+  ; Record 11 passing checks with a standard token and 20 with the scoped
+    audit privilege.
+
 2026-12-03 21:41 UTC naldodj (Record elevated acceptance of ordinary NTFS INI snapshots)
   ; Record 28 passing checks for paths, bounded binary reads, sharing
     and a protected audit ACE.

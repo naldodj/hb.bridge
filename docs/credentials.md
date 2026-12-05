@@ -648,6 +648,26 @@ INI path, exact length at 1 MiB, read refusal with write or delete access
 already open, and reading an INI with a protected audit ACE. The evidence
 covers the read-only test entry on a controlled NTFS directory tree.
 
+The ordinary-path NTFS publication fixture uses the same path rules. Before
+creating the lock, the publisher verifies the original file's resolved path,
+streams, expected bytes and eligible security descriptor. This fixture
+requires protected, non-null DACL and SACL values with supported access and
+audit ACE types. The existing replacement routine holds the exclusive sibling
+lock, compares the target and its security descriptor again before rename,
+then reopens and verifies the published bytes and security descriptor. The
+fixture checks that an occupied lock, a malformed lock, an existing stage,
+stale input or an ineligible descriptor preserves the original bytes.
+The tree remains controlled by the test. A non-cooperating rename can still
+race with the final check.
+[Sharing rules](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-createfilew) ·
+[Validation scripts](../scripts/README.md#credential-feasibility-probes).
+
+On 2026-12-05 the ordinary-path publication fixture passed 11 checks with
+a standard token (`NTFS_INI_PUBLICATION_STATUS=9`) and 20 in a manual
+elevated run (`NTFS_INI_PUBLICATION_STATUS=0`). The latter also passed all
+ten legacy NTFS publication checks. The test reopened the new bytes,
+decrypted with the original key and left both fixture directories empty.
+
 A native terminal reader accepts an interactive terminal only, disables
 echo while reading and restores the prior mode. It is linked into the Linux
 update command and the terminal probes. The Windows reader is exercised by

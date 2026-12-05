@@ -87,6 +87,10 @@ publication and reopening of the prepared INI, run the same script on NTFS
 with `-RequireNtfsPreparedFixture` as an identity already assigned
 `SeSecurityPrivilege`.
 
+The same suite runs the ordinary-path publication fixture in a separate
+disposable directory. Add `-RequireNtfsIniPublicationFixture` to require
+`NTFS_INI_PUBLICATION_STATUS=0` under the assigned audit privilege.
+
 Add `-TerminalUpdate` to exercise the isolated interactive update fixture.
 On Linux it uses Python 3 and a pseudoterminal with private fixtures under
 `/tmp`. On Windows it verifies refusal before a prompt or file creation.

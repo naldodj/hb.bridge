@@ -237,10 +237,19 @@ its own acceptance. See [credential review](docs/credentials.md).
   substituted drive. The manual elevated run passed all 28 checks with
   an ordinary Unicode INI path. It verified exact binary bytes, the
   1 MiB boundary, sharing conflicts and a protected audit ACE.
-  The next Windows test must apply the same path checks to the publisher,
-  verify the destination and lock before the rename, and cover the
-  security descriptor conditions required for replacement. Integration
-  into the Windows command and deployment acceptance remain open.
+  The ordinary-path publisher fixture applies the same path checks to
+  replacement. It verifies the destination, security descriptor and
+  exclusive lock before rename. On 2026-12-05, the standard Windows
+  token passed all 11 integrated checks, including refusal before file
+  creation when the audit privilege was unavailable. The manual elevated
+  run passed all 20 checks (`NTFS_INI_PUBLICATION_STATUS=0`) and the ten
+  legacy publication checks. It verified authenticated reload, refusal
+  with a stale snapshot, incompatible security, occupied or malformed
+  lock and an existing stage, and left both directories empty.
+  The Linux standalone publisher passed all 43 checks on WSL.
+  The next step is to integrate the Windows command with the tested
+  file and security constraints and exercise it in the product console.
+  Deployment acceptance remains open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
   concurrent calls, cleanup and redaction; run real SQL acceptance with synthetic
   secrets where possible on Windows, plus Linux build/runtime and service identity

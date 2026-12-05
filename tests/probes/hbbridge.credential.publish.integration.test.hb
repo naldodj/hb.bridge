@@ -10,7 +10,7 @@
 #define FIXTURE_INPUT   ( "  synthetic-" + hb_UTF8Chr( 233 ) + "-replacement  " )
 
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
-PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTerminalCase, nPreparedStatus )
+PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTerminalCase, nPreparedStatus, lINIPath )
 #else
 PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTerminalCase )
 #endif
@@ -96,8 +96,9 @@ PROCEDURE HBBridgeCredentialPublishIntegrationTests( nFailures, nChecks, cTermin
             M1Assert( ! lPublished .AND. nStatus == 2 .AND. hb_MemoRead( cConfigPath ) == cINI, ;
                 "unsupported publisher preserves the original INI", @nFailures, @nChecks )
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
-            IF PCount() == 4
-                nPreparedStatus := TestNTFSPrepared( cBase, cINI, cPlan, cProfile, cNew, @nFailures, @nChecks )
+            IF PCount() == 5
+                nPreparedStatus := TestNTFSPrepared( cBase, cConfigPath, cINI, cPlan, cProfile, cNew, ;
+                    lINIPath, @nFailures, @nChecks )
             ENDIF
 #endif
 #endif
@@ -182,25 +183,34 @@ FUNCTION HBBridgeCredentialUpdateFixture( cAction )
 RETURN lOK
 
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
-STATIC FUNCTION TestNTFSPrepared( cBase, cINI, cCandidate, cProfile, cNew, nFailures, nChecks )
-    LOCAL cTarget := HBBridgeAbsolutePath( "hbbridge-ntfs-snapshot.ini", cBase )
+STATIC FUNCTION TestNTFSPrepared( cBase, cConfigPath, cINI, cCandidate, cProfile, cNew, lINIPath, nFailures, nChecks )
+    LOCAL cName := iif( lINIPath, "hbbridge-ntfs-publication.ini", "hbbridge-ntfs-snapshot.ini" )
+    LOCAL cSeedPath := HBBridgeAbsolutePath( cName, cBase ), cCreatedPath := cSeedPath
+    LOCAL cTarget := iif( lINIPath, HBBridgeAbsolutePath( "protected-settings.ini", cBase ), cSeedPath )
     LOCAL cLockPath := cTarget + ".hbbridge.lock", cStagePath := cTarget + ".stage"
     LOCAL cError, cExpected, cObserved, cPlan, cStage
     LOCAL hConfig
     LOCAL lCreated := .F.
     LOCAL nCode, nLock, nSeedStatus := -1, nStatus
 
-    IF hb_FileExists( cTarget ) .OR. hb_FileExists( cStagePath ) .OR. hb_FileExists( cLockPath )
+    IF hb_FileExists( cSeedPath ) .OR. hb_FileExists( cTarget ) .OR. hb_FileExists( cStagePath ) .OR. ;
+        hb_FileExists( cLockPath )
         M1Assert( .F., "NTFS fixture paths are unused", @nFailures, @nChecks )
         RETURN nSeedStatus
     ENDIF
     BEGIN SEQUENCE WITH __BreakBlock()
-        nSeedStatus := HBBridgeCredentialNTFSSeed( cTarget, cINI, @lCreated, @cStage, @nCode )
+        IF lINIPath
+            TestNTFSINIArguments( cTarget, cConfigPath, cINI, cCandidate, @nFailures, @nChecks )
+            nSeedStatus := HBBridgeCredentialNTFSINISeed( cSeedPath, cINI, @lCreated, @cStage, @nCode )
+        ELSE
+            nSeedStatus := HBBridgeCredentialNTFSSeed( cTarget, cINI, @lCreated, @cStage, @nCode )
+        ENDIF
         IF nSeedStatus == 9
             M1Assert( ! lCreated .AND. cStage == "token.enablePrivilege" .AND. nCode == 1300 .AND. ;
-                ! hb_FileExists( cTarget ) .AND. ! hb_FileExists( cLockPath ) .AND. ! hb_FileExists( cStagePath ), ;
+                ! hb_FileExists( cSeedPath ) .AND. ! hb_FileExists( cTarget ) .AND. ;
+                ! hb_FileExists( cLockPath ) .AND. ! hb_FileExists( cStagePath ), ;
                 "missing audit privilege prevents fixture creation", @nFailures, @nChecks )
-            nStatus := HBBridgeCredentialNTFSPublish( cTarget, cINI, cCandidate, @cStage, @nCode )
+            nStatus := PublishNTFSFixture( lINIPath, cTarget, cINI, cCandidate, @cStage, @nCode )
             M1Assert( nStatus == 9 .AND. cStage == "token.enablePrivilege" .AND. nCode == 1300 .AND. ;
                 ! hb_FileExists( cTarget ) .AND. ! hb_FileExists( cLockPath ) .AND. ! hb_FileExists( cStagePath ), ;
                 "missing audit privilege refuses publication before creating any NTFS artifacts", ;
@@ -210,7 +220,21 @@ STATIC FUNCTION TestNTFSPrepared( cBase, cINI, cCandidate, cProfile, cNew, nFail
                 @nFailures, @nChecks )
             Break( NIL )
         ELSE
-            cExpected := HBBridgeCredentialNTFSSnapshot( cTarget, @nStatus, @cStage, @nCode )
+            IF lINIPath
+                IF FRename( cSeedPath, cTarget ) != 0
+                    M1Assert( .F., "NTFS fixture renames its seed to an ordinary INI", @nFailures, @nChecks )
+                    Break( NIL )
+                ENDIF
+                cCreatedPath := cTarget
+                nStatus := HBBridgeCredentialNTFSINIPublish( cConfigPath, cINI, cCandidate, @cStage, @nCode )
+                M1Assert( nStatus == 3 .AND. cStage == "publish.protectedACLs" .AND. ;
+                    hb_MemoRead( cConfigPath ) == cINI .AND. ! hb_FileExists( cConfigPath + ".hbbridge.lock" ) .AND. ;
+                    ! hb_FileExists( cConfigPath + ".stage" ), ;
+                    "default source security refuses publication before creating the sidecar", @nFailures, @nChecks )
+                TestNTFSINIObstruction( cTarget, cLockPath, cINI, cCandidate, 3, "publish.lockMarker", ;
+                    @nFailures, @nChecks )
+            ENDIF
+            cExpected := SnapshotNTFSFixture( lINIPath, cTarget, @nStatus, @cStage, @nCode )
             IF nStatus != 0 .OR. !( cExpected == cINI )
                 M1Assert( .F., "NTFS snapshot returns the seeded INI bytes", @nFailures, @nChecks )
                 Break( NIL )
@@ -221,13 +245,13 @@ STATIC FUNCTION TestNTFSPrepared( cBase, cINI, cCandidate, cProfile, cNew, nFail
                 M1Assert( .F., "NTFS snapshot authenticates and prepares the replacement", @nFailures, @nChecks )
                 Break( NIL )
             ENDIF
-            nStatus := HBBridgeCredentialNTFSPublish( cTarget, cExpected, cPlan, @cStage, @nCode )
+            nStatus := PublishNTFSFixture( lINIPath, cTarget, cExpected, cPlan, @cStage, @nCode )
             IF nStatus != 0 .OR. !( cStage == "complete" )
                 M1Assert( .F., "NTFS publication failed at " + cStage + " (Win32 " + hb_ntos( nCode ) + ")", ;
                     @nFailures, @nChecks )
                 Break( NIL )
             ENDIF
-            cObserved := HBBridgeCredentialNTFSSnapshot( cTarget, @nStatus, @cStage, @nCode )
+            cObserved := SnapshotNTFSFixture( lINIPath, cTarget, @nStatus, @cStage, @nCode )
             M1Assert( nStatus == 0 .AND. cObserved == cPlan .AND. hb_BAt( cNew, cPlan ) == 0 .AND. ;
                 PublishedMatches( cTarget, cProfile, cNew ), ;
                 "reopened NTFS INI matches the prepared bytes and decrypts to the new password", @nFailures, @nChecks )
@@ -237,15 +261,19 @@ STATIC FUNCTION TestNTFSPrepared( cBase, cINI, cCandidate, cProfile, cNew, nFail
                 Break( NIL )
             ENDIF
             BEGIN SEQUENCE
-                nStatus := HBBridgeCredentialNTFSPublish( cTarget, cPlan, cINI, @cStage, @nCode )
+                nStatus := PublishNTFSFixture( lINIPath, cTarget, cPlan, cINI, @cStage, @nCode )
                 M1Assert( nStatus == 5 .AND. hb_MemoRead( cTarget ) == cPlan .AND. ! hb_FileExists( cStagePath ), ;
                     "busy NTFS sidecar refuses a current update and preserves the published INI", @nFailures, @nChecks )
             ALWAYS
                 M1Assert( FClose( nLock ), "NTFS fixture releases the exclusive sidecar", @nFailures, @nChecks )
             END SEQUENCE
-            nStatus := HBBridgeCredentialNTFSPublish( cTarget, cExpected, cINI, @cStage, @nCode )
+            nStatus := PublishNTFSFixture( lINIPath, cTarget, cExpected, cINI, @cStage, @nCode )
             M1Assert( nStatus == 4 .AND. cStage == "publish.expectedBytes" .AND. hb_MemoRead( cTarget ) == cPlan, ;
                 "stale NTFS publication preserves the authenticated replacement", @nFailures, @nChecks )
+            IF lINIPath
+                TestNTFSINIObstruction( cTarget, cStagePath, cPlan, cINI, 6, "replace.createStage", ;
+                    @nFailures, @nChecks )
+            ENDIF
         ENDIF
     ALWAYS
         M1Assert( ! hb_FileExists( cStagePath ), "NTFS publication leaves no stage", @nFailures, @nChecks )
@@ -254,10 +282,69 @@ STATIC FUNCTION TestNTFSPrepared( cBase, cINI, cCandidate, cProfile, cNew, nFail
             M1Assert( FErase( cLockPath ) == 0, "NTFS fixture removes its sidecar", @nFailures, @nChecks )
         ENDIF
         IF lCreated
-            M1Assert( FErase( cTarget ) == 0, "NTFS fixture removes its INI", @nFailures, @nChecks )
+            M1Assert( FErase( cCreatedPath ) == 0, "NTFS fixture removes its INI", @nFailures, @nChecks )
         ENDIF
     END SEQUENCE
 RETURN nSeedStatus
+
+STATIC FUNCTION PublishNTFSFixture( lINIPath, cPath, cExpected, cCandidate, cStage, nCode )
+    IF lINIPath
+        RETURN HBBridgeCredentialNTFSINIPublish( cPath, cExpected, cCandidate, @cStage, @nCode )
+    ENDIF
+RETURN HBBridgeCredentialNTFSPublish( cPath, cExpected, cCandidate, @cStage, @nCode )
+
+STATIC FUNCTION SnapshotNTFSFixture( lINIPath, cPath, nStatus, cStage, nCode )
+    IF lINIPath
+        RETURN HBBridgeCredentialNTFSINISnapshot( cPath, @nStatus, @cStage, @nCode )
+    ENDIF
+RETURN HBBridgeCredentialNTFSSnapshot( cPath, @nStatus, @cStage, @nCode )
+
+STATIC PROCEDURE TestNTFSINIArguments( cTarget, cConfigPath, cINI, cCandidate, nFailures, nChecks )
+    LOCAL aInvalidPaths := { "hbbridge-ntfs-publication.ini", cTarget + ".txt", cTarget + ":synthetic.ini", ;
+        cTarget + Chr( 0 ) + ".ini" }
+    LOCAL cPath, cStage
+    LOCAL lCreated := .F.
+    LOCAL nCode, nStatus
+
+    FOR EACH cPath IN aInvalidPaths
+        nStatus := HBBridgeCredentialNTFSINIPublish( cPath, cINI, cCandidate, @cStage, @nCode )
+        M1Assert( nStatus == 1 .AND. cStage == "publish.arguments", ;
+            "invalid INI publication path fails before privilege acquisition", @nFailures, @nChecks )
+    NEXT
+    nStatus := HBBridgeCredentialNTFSINISeed( cConfigPath, cINI, @lCreated, @cStage, @nCode )
+    M1Assert( nStatus == 1 .AND. ! lCreated .AND. cStage == "fixture.arguments" .AND. ;
+        hb_MemoRead( cConfigPath ) == cINI, "seed refuses an ordinary non-fixture basename", @nFailures, @nChecks )
+RETURN
+
+STATIC PROCEDURE TestNTFSINIObstruction( cTarget, cObstruction, cExpected, cCandidate, nRefusal, cRefusalStage, ;
+    nFailures, nChecks )
+    LOCAL cMarker := "preexisting synthetic file", cStage
+    LOCAL lClosed, lWritten
+    LOCAL nCode, nFile, nStatus
+
+    nFile := hb_FCreate( cObstruction, HB_FA_RUSR + HB_FA_WUSR, FO_EXCL + FO_EXCLUSIVE )
+    IF nFile == F_ERROR
+        M1Assert( .F., "NTFS fixture creates its obstruction exclusively", @nFailures, @nChecks )
+        RETURN
+    ENDIF
+    BEGIN SEQUENCE
+        BEGIN SEQUENCE
+            lWritten := FWrite( nFile, cMarker ) == hb_BLen( cMarker )
+        ALWAYS
+            lClosed := FClose( nFile )
+        END SEQUENCE
+        IF lWritten .AND. lClosed
+            nStatus := HBBridgeCredentialNTFSINIPublish( cTarget, cExpected, cCandidate, @cStage, @nCode )
+            M1Assert( nStatus == nRefusal .AND. cStage == cRefusalStage .AND. ;
+                hb_MemoRead( cTarget ) == cExpected .AND. hb_MemoRead( cObstruction ) == cMarker, ;
+                "NTFS refusal at " + cRefusalStage + " preserves both files", @nFailures, @nChecks )
+        ELSE
+            M1Assert( .F., "NTFS fixture writes and closes its obstruction", @nFailures, @nChecks )
+        ENDIF
+    ALWAYS
+        M1Assert( FErase( cObstruction ) == 0, "NTFS fixture removes its obstruction", @nFailures, @nChecks )
+    END SEQUENCE
+RETURN
 #endif
 
 STATIC FUNCTION PublishedMatches( cConfigPath, cProfile, cExpected, cEnvelope )

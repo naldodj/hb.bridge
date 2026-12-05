@@ -88,6 +88,11 @@ exigir a publicação e a reabertura do INI preparado, execute o mesmo script
 em NTFS com `-RequireNtfsPreparedFixture` sob uma identidade que já tenha
 `SeSecurityPrivilege`.
 
+A mesma suíte executa em outro diretório descartável a fixture de
+publicação com um caminho comum de INI. Use
+`-RequireNtfsIniPublicationFixture` para exigir
+`NTFS_INI_PUBLICATION_STATUS=0` com o privilégio de auditoria atribuído.
+
 Acrescente `-TerminalUpdate` para executar a fixture isolada de atualização
 interativa. No Linux, ela usa Python 3 e um pseudoterminal, com arquivos de
 teste em diretório privativo sob `/tmp`. No Windows, verifica a recusa antes
