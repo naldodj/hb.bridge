@@ -77,8 +77,10 @@ Acrescente `-ProductUpdate` para compilar e testar o executável do hbBridge
 com um perfil descartável. Os casos de publicação no Linux usam Python 3 e
 um diretório de teste sob `/var/tmp` em um sistema de arquivos local da
 família ext. A identidade que executar a prova precisa conseguir inspecionar
-os atributos estendidos exigidos. O caso Windows verifica a recusa antes do
-prompt ou da criação de arquivos.
+os atributos estendidos exigidos. No Windows, a prova verifica a recusa
+sem o privilégio de auditoria e executa os casos de console quando ele
+está atribuído. Use `-RequireWindowsProductUpdate` para compilar o
+executável e exigir a suíte completa de console no Windows.
 
 No Windows, a suíte também exercita a leitura NTFS, a preparação
 autenticada e a publicação de um INI descartável já existente. Confere a

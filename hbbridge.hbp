@@ -2,7 +2,9 @@
 -oout/hbbridge
 src/hb/host/hbbridge.main.hb
 src/hb/host/hbbridge.credential.update.command.hb
-{linux}-cflag=-DHBBRIDGE_CREDENTIAL_UPDATE
-{linux}src/c/hbbridge.credential.terminal.c
-{linux}src/c/hbbridge.credential.publish.c
+{win|linux}-cflag=-DHBBRIDGE_CREDENTIAL_UPDATE
+{win|linux}src/c/hbbridge.credential.terminal.c
+{win|linux}src/c/hbbridge.credential.publish.c
+{win}-ladvapi32
+{win}-lshell32
 hbbridge.hbm

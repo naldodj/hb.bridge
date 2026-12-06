@@ -3,7 +3,7 @@
 FUNCTION HBBridgeCredentialUpdateCommand( aArgs, cMessage )
     LOCAL cArg, cConfig, cProfile
     LOCAL lMode := .F.
-#if defined( __PLATFORM__LINUX )
+#if defined( __PLATFORM__LINUX ) .OR. defined( __PLATFORM__WINDOWS )
     LOCAL nStatus
 #endif
 
@@ -33,6 +33,8 @@ FUNCTION HBBridgeCredentialUpdateCommand( aArgs, cMessage )
     IF hb_BLeft( cConfig, 1 ) != "/" .OR. "\" $ cConfig
         RETURN 1
     ENDIF
+#endif
+#if defined( __PLATFORM__LINUX ) .OR. defined( __PLATFORM__WINDOWS )
     BEGIN SEQUENCE WITH __BreakBlock()
         nStatus := CredentialUpdateFromTerminal( cConfig, cProfile )
     RECOVER
@@ -51,6 +53,9 @@ FUNCTION HBBridgeCredentialUpdateCommand( aArgs, cMessage )
         RETURN 2
     CASE nStatus == 9
         cMessage := "METADATA ACCESS UNAVAILABLE"
+    CASE nStatus == 10
+        cMessage := "PUBLISHED; verification incomplete"
+        RETURN 2
     ENDCASE
 #else
     IF ! ( hb_BLeft( cConfig, 1 ) == "/" .OR. hb_BLeft( cConfig, 2 ) == "\\" .OR. ;
@@ -62,7 +67,7 @@ FUNCTION HBBridgeCredentialUpdateCommand( aArgs, cMessage )
 #endif
 RETURN 1
 
-#if defined( __PLATFORM__LINUX )
+#if defined( __PLATFORM__LINUX ) .OR. defined( __PLATFORM__WINDOWS )
 STATIC FUNCTION CredentialUpdateFromTerminal( cConfig, cProfile )
     LOCAL cBase, cError, cExpected, cObserved, cPassword, cPlan
     LOCAL nStatus
@@ -79,7 +84,7 @@ STATIC FUNCTION CredentialUpdateFromTerminal( cConfig, cProfile )
     IF ! HB_ISSTRING( cObserved )
         RETURN nStatus
     ENDIF
-    cBase := hb_BLeft( cConfig, hb_BRAt( "/", cConfig ) )
+    cBase := hb_BLeft( cConfig, hb_BRAt( hb_ps(), cConfig ) )
     cPlan := HBBridgeCredentialPrepareCheckedUpdate( cExpected, cObserved, cBase, cProfile, cPassword, ;
         HBBridgeConfigDefaults(), @cError )
     cPassword := NIL

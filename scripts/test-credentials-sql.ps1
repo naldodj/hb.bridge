@@ -6,12 +6,16 @@ param(
     [switch] $TerminalUpdate,
     [switch] $RequireNtfsPreparedFixture,
     [switch] $ProductUpdate,
-    [switch] $RequireNtfsIniPublicationFixture
+    [switch] $RequireNtfsIniPublicationFixture,
+    [switch] $RequireWindowsProductUpdate
 )
 
 $ErrorActionPreference = 'Stop'
 if (($RequireNtfsPreparedFixture -or $RequireNtfsIniPublicationFixture) -and -not $IsWindows) {
     throw 'The authenticated NTFS publication fixtures require Windows.'
+}
+if ($RequireWindowsProductUpdate -and -not $IsWindows) {
+    throw 'The Windows credential update acceptance requires Windows.'
 }
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -92,7 +96,7 @@ try {
             Write-Host 'PASS: terminal update is refused on Windows without prompting or writing.'
         }
     }
-    if ($ProductUpdate) {
+    if ($ProductUpdate -or $RequireWindowsProductUpdate) {
         Set-Location -LiteralPath $projectRoot
         $productTarget = Join-Path $runRoot 'hbbridge-product'
         $productBuild = Join-Path $runRoot 'product-build'
@@ -100,8 +104,10 @@ try {
         & $toolchain.Hbmk2 "-comp=$($toolchain.Compiler)" hbbridge.hbp "-o$productTarget" "-workdir=$productBuild"
         if ($LASTEXITCODE -ne 0) { throw 'Credential update product build failed.' }
         $pythonName = if ($IsLinux) { 'python3' } else { 'python' }
-        & $pythonName (Join-Path $projectRoot 'tests/probes/hbbridge.credential.update.cli.py') `
-            ($productTarget + $toolchain.ExecutableExtension) $executable
+        $productTest = Join-Path $projectRoot 'tests/probes/hbbridge.credential.update.cli.py'
+        $productTestArguments = @(($productTarget + $toolchain.ExecutableExtension), $executable)
+        if ($RequireWindowsProductUpdate) { $productTestArguments += '--require-windows-audit' }
+        & $pythonName $productTest @productTestArguments
         if ($LASTEXITCODE -ne 0) { throw 'Credential update product checks failed.' }
     }
 } finally {

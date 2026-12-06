@@ -19,6 +19,7 @@ PROFILE = "--profile=mssql/example"
 CONFIG = "credential-update-cli.ini"
 KEY = "credential-update-cli.key"
 LOCK = CONFIG + ".hbbridge.lock"
+WINDOWS_CONFLICT_EDIT = b"# synthetic edit while prompting\r\n"
 TRUSTED_ATTRIBUTE = "trusted.hbbridge_acceptance"
 DISPLAY_CONTROLS = re.compile(rb"\x1b(?:\[[0-?]*[ -/]*[@-~]|\([0-9A-Za-z])")
 
@@ -51,6 +52,12 @@ def check_fixture(fixture, mode, directory):
     expected = b"CREDENTIAL_UPDATE_FIXTURE_" + mode.upper().encode("ascii") + b"_OK"
     if code != 0 or output.strip() != expected:
         raise AssertionError(f"synthetic profile fixture failed ({mode})")
+
+
+def check_invalid_arguments(product, args, directory):
+    expect(run(product, (*args, "--password=synthetic-argv-value"), directory), 1, b"FAIL")
+    expect(run(product, (*args, PROFILE), directory), 1, b"FAIL")
+    expect(run(product, (MODE, "--config=" + CONFIG, PROFILE), directory), 1, b"FAIL")
 
 
 def metadata(path):
@@ -90,9 +97,7 @@ def exercise_linux(product, fixture, root, refusal):
             if case == "admission-refusal":
                 expect(run(product, args, directory), 1, refusal)
             elif case == "invalid-arguments":
-                expect(run(product, (*args, "--password=synthetic-argv-value"), directory), 1, b"FAIL")
-                expect(run(product, (*args, PROFILE), directory), 1, b"FAIL")
-                expect(run(product, (MODE, "--config=" + CONFIG, PROFILE), directory), 1, b"FAIL")
+                check_invalid_arguments(product, args, directory)
             elif case == "redirect":
                 expect(run(product, args, directory, PASSWORD + b"\n"), 1, b"FAIL")
             elif case == "cancel":
@@ -136,30 +141,137 @@ def exercise_linux(product, fixture, root, refusal):
     return len(cases)
 
 
+def windows_console():
+    return runpy.run_path(str(Path(__file__).with_name("hbbridge.credential.terminal.winconsole.py")))
+
+
+def run_windows_worker(product, case):
+    target = Path(CONFIG).absolute()
+    args = (MODE, "--config=" + str(target), PROFILE)
+    os.environ["HARBOUR"] = "//GT:WIN"
+    os.environ["HB_GT"] = "WIN"
+    cancel = case == "cancel"
+    payload = None if cancel else PASSWORD.decode("utf-8")
+    on_prompt = None
+    if case == "conflict":
+        def edit_configuration():
+            with target.open("ab") as config:
+                config.write(WINDOWS_CONFLICT_EDIT)
+
+        on_prompt = edit_configuration
+    prompted = case not in ("ordinary", "admission-refusal")
+    code, transcript = windows_console()["interact"](product, args, payload, cancel, on_prompt, prompted)
+    status = {"ordinary": (1, "FAIL"), "admission-refusal": (1, "METADATA ACCESS UNAVAILABLE"),
+              "cancel": (1, "FAIL"),
+              "conflict": (1, "CONFIG CHANGED"), "publish": (0, "PASS")}
+    expected_exit, message = status[case]
+    # Match the entire screen, ignoring its padding, to catch partial echoes.
+    expected = ["Password:"] if prompted else []
+    expected.extend(["Credential", "update:", *message.split()])
+    if code != expected_exit or transcript.split() != expected:
+        raise AssertionError(f"unexpected product console outcome (exit {code})")
+
+
+def check_windows_console_case(run_isolated, product, case, directory):
+    result = run_isolated(str(Path(__file__).resolve()), "--windows-worker", product, case, cwd=directory)
+    if result.returncode or result.stdout or result.stderr:
+        raise AssertionError(f"Windows product {case} worker failed (exit {result.returncode})")
+
+
+def check_windows_ordinary_ini(run_isolated, product, fixture, root):
+    with tempfile.TemporaryDirectory(prefix="hbbridge-update-ordinary-", dir=root) as directory:
+        check_fixture(fixture, "setup", directory)
+        target = Path(directory, CONFIG)
+        key = Path(directory, KEY)
+        original = target.read_bytes(), key.read_bytes()
+        check_windows_console_case(run_isolated, product, "ordinary", directory)
+        if (target.read_bytes(), key.read_bytes()) != original:
+            raise AssertionError("unsafe Windows INI changed the configuration or key")
+        check_artifacts(directory)
+    print("PASS credential update Windows ordinary-ini-refusal")
+
+
+def exercise_windows(product, fixture, root, require_audit):
+    with tempfile.TemporaryDirectory(prefix="hbbridge-update-漢-", dir=root) as directory:
+        target = Path(directory, CONFIG)
+        args = (MODE, "--config=" + str(target), PROFILE)
+        check_invalid_arguments(product, args, directory)
+        if list(Path(directory).iterdir()):
+            raise AssertionError("invalid arguments created artifacts")
+        print("PASS credential update Windows invalid-arguments")
+        code, output = run(fixture, ["--credential-update-fixture=setup-windows"], directory)
+        if (code, output.strip()) == (9, b"CREDENTIAL_UPDATE_FIXTURE_AUDIT_UNAVAILABLE"):
+            if list(Path(directory).iterdir()):
+                raise AssertionError("unavailable audit access left fixture artifacts")
+            original = b"[synthetic]\r\nuntouched=yes\r\n"
+            target.write_bytes(original)
+            check_windows_console_case(windows_console()["run_isolated"], product, "admission-refusal", directory)
+            if target.read_bytes() != original or {item.name for item in Path(directory).iterdir()} != {CONFIG}:
+                raise AssertionError("unavailable audit access changed the INI or created artifacts")
+            print("PASS credential update Windows admission-refusal")
+            if require_audit:
+                raise AssertionError("the Windows product suite requires NTFS audit access")
+            return 2
+        if (code, output.strip()) != (0, b"CREDENTIAL_UPDATE_FIXTURE_SETUP-WINDOWS_OK"):
+            raise AssertionError("protected NTFS profile fixture failed")
+        check_artifacts(directory)
+        key = Path(directory, KEY)
+        original = target.read_bytes()
+        key_bytes = key.read_bytes()
+        expect(run(product, args, directory, PASSWORD + b"\n"), 1, b"FAIL")
+        if target.read_bytes() != original or key.read_bytes() != key_bytes:
+            raise AssertionError("redirected input changed the configuration or key")
+        check_artifacts(directory)
+        print("PASS credential update Windows redirect")
+
+        run_isolated = windows_console()["run_isolated"]
+        for case in ("cancel", "conflict", "publish"):
+            check_windows_console_case(run_isolated, product, case, directory)
+            if key.read_bytes() != key_bytes:
+                raise AssertionError("credential update changed the key bytes")
+            if case == "publish":
+                check_fixture(fixture, "verify", directory)
+                if target.read_bytes() == original:
+                    raise AssertionError("credential update did not replace the INI bytes")
+            else:
+                edit = WINDOWS_CONFLICT_EDIT if case == "conflict" else b""
+                if target.read_bytes() != original + edit:
+                    raise AssertionError("refused update changed the INI")
+                if edit:
+                    target.write_bytes(original)
+            check_artifacts(directory, locked=case == "publish")
+            print(f"PASS credential update Windows {case}")
+    check_windows_ordinary_ini(run_isolated, product, fixture, root)
+    return 6
+
+
 def main():
+    if sys.platform == "win32" and len(sys.argv) == 4 and sys.argv[1] == "--windows-worker":
+        run_windows_worker(sys.argv[2], sys.argv[3])
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("product")
     parser.add_argument("fixture")
-    parser.add_argument("--fixture-root", default="/var/tmp")
+    parser.add_argument("--fixture-root")
+    parser.add_argument("--require-windows-audit", action="store_true")
     refusal = parser.add_mutually_exclusive_group()
     refusal.add_argument("--expect-metadata-refusal", dest="refusal",
                          action="store_const", const=b"METADATA ACCESS UNAVAILABLE")
     refusal.add_argument("--expect-unsupported", dest="refusal",
                          action="store_const", const=b"UNSUPPORTED")
     args = parser.parse_args()
+    if args.require_windows_audit and sys.platform != "win32":
+        parser.error("--require-windows-audit requires Windows")
     product = str(Path(args.product).resolve(strict=True))
     fixture = str(Path(args.fixture).resolve(strict=True))
     if sys.platform.startswith("linux"):
-        root = Path(args.fixture_root).resolve(strict=True)
+        root = Path(args.fixture_root or "/var/tmp").resolve(strict=True)
         checks = exercise_linux(product, fixture, root, args.refusal)
     elif sys.platform == "win32":
-        with tempfile.TemporaryDirectory(prefix="hbbridge-update-cli-") as directory:
-            target = Path(directory, CONFIG)
-            expect(run(product, (MODE, "--config=" + str(target), PROFILE), directory), 1, b"UNSUPPORTED")
-            if list(Path(directory).iterdir()):
-                raise AssertionError("unsupported command created files")
-        print("PASS credential update Windows refusal")
-        checks = 1
+        if args.refusal:
+            parser.error("--expect-metadata-refusal and --expect-unsupported require Linux")
+        root = Path(args.fixture_root).resolve(strict=True) if args.fixture_root else None
+        checks = exercise_windows(product, fixture, root, args.require_windows_audit)
     else:
         raise SystemExit("The product credential update test requires Linux or Windows")
     print(f"Credential update CLI checks: {checks}; failures: 0")

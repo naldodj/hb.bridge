@@ -12,6 +12,10 @@ Released to Public Domain.
 #include "inkey.ch"
 #include "hbinkey.ch"
 
+#if defined( __PLATFORM__WINDOWS )
+REQUEST HB_GT_CGI
+#endif
+
 PROCEDURE Main( ... )
 
     LOCAL aArgs := hb_AParams()
@@ -24,6 +28,9 @@ PROCEDURE Main( ... )
     LOCAL nInkeyOption:=hb_bitOr( INKEY_ALL, HB_INKEY_GTEVENT )
 
     IF AScan( aArgs, {| cArg | hb_BLeft( cArg, 19 ) == "--credential-update" } ) > 0
+#if defined( __PLATFORM__WINDOWS )
+        aArgs := HBBridgeCredentialWindowsArgs()
+#endif
         nExit := HBBridgeCredentialUpdateCommand( aArgs, @cError )
         IF nExit == 0
             OutStd( "Credential update: " + cError + cHBEOL )

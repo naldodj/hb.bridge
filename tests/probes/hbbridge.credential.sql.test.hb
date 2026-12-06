@@ -18,15 +18,26 @@ PROCEDURE HBBridgeCredentialSQLTest( cMode )
     IF PCount() == 0
         HBBridgeCredentialConfigTests( @nFailures, @nChecks )
         HBBridgeCredentialPublishIntegrationTests( @nFailures, @nChecks )
-    ELSEIF PCount() == 1 .AND. ( cMode == cUpdatePrefix + "setup" .OR. cMode == cUpdatePrefix + "verify" )
+    ELSEIF PCount() == 1 .AND. ( cMode == cUpdatePrefix + "setup" .OR. cMode == cUpdatePrefix + "verify" .OR. ;
+        cMode == cUpdatePrefix + "setup-windows" )
         cCase := SubStr( cMode, Len( cUpdatePrefix ) + 1 )
         BEGIN SEQUENCE WITH __BreakBlock()
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+            lFixtureOK := HBBridgeCredentialUpdateFixture( cCase, @nPreparedStatus )
+#else
             lFixtureOK := HBBridgeCredentialUpdateFixture( cCase )
+#endif
         RECOVER
             lFixtureOK := .F.
         END SEQUENCE
         IF lFixtureOK
             OutStd( "CREDENTIAL_UPDATE_FIXTURE_" + Upper( cCase ) + "_OK" + hb_eol() )
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+        ELSEIF nPreparedStatus == 9
+            OutStd( "CREDENTIAL_UPDATE_FIXTURE_AUDIT_UNAVAILABLE" + hb_eol() )
+            ErrorLevel( 9 )
+            RETURN
+#endif
         ENDIF
         ErrorLevel( iif( lFixtureOK, 0, 1 ) )
         RETURN
