@@ -35,6 +35,7 @@ PROCEDURE HTTPTests( nFailures, nChecks )
     cUnicodeJSON := '{"text":"' + cUnicode + '"}'
 
     HTTPEncodingTests( @nFailures, @nChecks )
+    HTTPParserBoundaryTests( @nFailures, @nChecks )
 
     HTTPAssert( ! hConfig[ "httpEnabled" ] .AND. hConfig[ "httpHost" ] == "127.0.0.1" .AND. ;
         hConfig[ "httpPort" ] == 8080 .AND. Empty( hConfig[ "httpPassword" ] ), ;
@@ -50,7 +51,7 @@ PROCEDURE HTTPTests( nFailures, nChecks )
     hConfig[ "httpPort" ] := hConfig[ "netioPort" ]
     HTTPAssert( ! HBBridgeConfigValid( hConfig, @cError ), ;
         "HTTP configuration detects endpoint port collisions", @nFailures, @nChecks )
-    hConfig[ "httpPort" ] := HTTPFreePort()
+    hConfig[ "httpPort" ] := HBBridgeHTTPTestFreePort()
     hConfig[ "httpHost" ] := "0.0.0.0"
     HTTPAssert( HBBridgeConfigValid( hConfig, @cError ), ;
         "HTTP permits an explicit wildcard bind for deployment", @nFailures, @nChecks )
@@ -78,8 +79,8 @@ PROCEDURE HTTPTests( nFailures, nChecks )
     hConfig[ "protheusHost" ] := "127.0.0.1"
     hConfig[ "protheusPort" ] := 0
     hConfig[ "netioHost" ] := "127.0.0.1"
-    hConfig[ "netioPort" ] := HTTPFreePort()
-    hConfig[ "adminPort" ] := HTTPFreePort()
+    hConfig[ "netioPort" ] := HBBridgeHTTPTestFreePort()
+    hConfig[ "adminPort" ] := HBBridgeHTTPTestFreePort()
     hConfig[ "netioRoot" ] := HBBridgeAbsolutePath( "http-netio-data", hb_cwd() )
     hConfig[ "netioPassword" ] := "http-native-test-only"
     hConfig[ "sqlProfiles" ] := { "memory/HTTP" => { "driver" => "sqlite", "database" => ":memory:" }, ;
@@ -336,6 +337,40 @@ PROCEDURE HTTPTests( nFailures, nChecks )
     hb_cdpSelect( cPreviousCodepage )
 RETURN
 
+STATIC PROCEDURE HTTPParserBoundaryTests( nFailures, nChecks )
+    LOCAL cEnd := Chr( 13 ) + Chr( 10 ) + Chr( 13 ) + Chr( 10 )
+    LOCAL cRequest
+    LOCAL hServer, hCookie, hGet
+    LOCAL nLength
+
+    hServer := {=>}
+    hCookie := {=>}
+    hGet := {=>}
+    cRequest := "POST /test HTTP/1.1" + Chr( 13 ) + Chr( 10 ) + ;
+        "Content-Length: 00000000000000000001" + cEnd + "x"
+    nLength := ParseRequestHeaderC( @cRequest, cEnd, hServer, hCookie, hGet )
+    HTTPAssert( nLength == 1 .AND. cRequest == "x", ;
+        "HTTP parser accepts leading zeroes and preserves the request body", @nFailures, @nChecks )
+
+    hServer := {=>}
+    hCookie := {=>}
+    hGet := {=>}
+    cRequest := "POST /test HTTP/1.1" + Chr( 13 ) + Chr( 10 ) + ;
+        "Content-Length: 9223372036854775808" + cEnd + "x"
+    nLength := ParseRequestHeaderC( @cRequest, cEnd, hServer, hCookie, hGet )
+    HTTPAssert( nLength == NIL, "HTTP parser rejects a Content-Length above the signed integer limit", ;
+        @nFailures, @nChecks )
+
+    hServer := {=>}
+    hCookie := {=>}
+    hGet := {=>}
+    cRequest := "POST /test HTTP/1.1" + Chr( 13 ) + Chr( 10 ) + ;
+        "Content-Length: " + Replicate( "9", 200 ) + cEnd + "x"
+    nLength := ParseRequestHeaderC( @cRequest, cEnd, hServer, hCookie, hGet )
+    HTTPAssert( nLength == NIL, "HTTP parser rejects oversized Content-Length digit sequences", ;
+        @nFailures, @nChecks )
+RETURN
+
 STATIC PROCEDURE M6HTTPSQLFailures( nPort, cAuthorization, nFailures, nChecks )
 
     LOCAL cName, cBody
@@ -357,7 +392,7 @@ STATIC PROCEDURE M6HTTPSQLFailures( nPort, cAuthorization, nFailures, nChecks )
         cBody := hb_jsonEncode( { "service" => "RPCRDD.Query", "params" => hCase[ "params" ] } )
         hResponse := HBBridgeHTTPTestRequest( nPort, "POST", "/api/v1/rpc", cBody, cAuthorization )
         hResult := hResponse[ "json" ]
-        HTTPAssert( hResponse[ "status" ] == 500 .AND. M6HTTPSQLSafeFailure( hResult, hCase ), ;
+        HTTPAssert( hResponse[ "status" ] == 500 .AND. HBBridgeTestSQLSafeFailure( hResult, hCase ), ;
             "HTTP RPC SQL failure has a safe envelope without partial data: " + cName, @nFailures, @nChecks )
         hResponse := HBBridgeHTTPTestRequest( nPort, "POST", "/api/v1/rpc", ;
             hb_jsonEncode( { "service" => "RPCRDD.Query", "params" => hRecovery } ), cAuthorization )
@@ -366,7 +401,7 @@ STATIC PROCEDURE M6HTTPSQLFailures( nPort, cAuthorization, nFailures, nChecks )
         hResponse := HBBridgeHTTPTestRequest( nPort, "POST", "/api/v1/services/RPCRDD.Query", ;
             hb_jsonEncode( hCase[ "params" ] ), cAuthorization )
         HTTPAssert( hResponse[ "status" ] == 500 .AND. ;
-            M6HTTPSQLSafeFailure( hResponse[ "json" ], hCase ), ;
+            HBBridgeTestSQLSafeFailure( hResponse[ "json" ], hCase ), ;
             "HTTP REST SQL failure matches the RPC envelope: " + cName, @nFailures, @nChecks )
         hResponse := HBBridgeHTTPTestRequest( nPort, "POST", "/api/v1/services/RPCRDD.Query", ;
             hb_jsonEncode( hRecovery ), cAuthorization )
@@ -376,7 +411,7 @@ STATIC PROCEDURE M6HTTPSQLFailures( nPort, cAuthorization, nFailures, nChecks )
 
 RETURN
 
-STATIC FUNCTION M6HTTPSQLSafeFailure( hResult, hCase )
+FUNCTION HBBridgeTestSQLSafeFailure( hResult, hCase )
     IF ! HB_ISHASH( hResult )
         RETURN .F.
     ENDIF
@@ -423,7 +458,7 @@ STATIC PROCEDURE HTTPAssert( lCondition, cMessage, nFailures, nChecks )
     ENDIF
 RETURN
 
-STATIC FUNCTION HTTPFreePort()
+FUNCTION HBBridgeHTTPTestFreePort()
     LOCAL hSocket := hb_socketOpen()
 
     LOCAL nPort

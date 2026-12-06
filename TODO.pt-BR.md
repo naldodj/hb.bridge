@@ -499,6 +499,9 @@ Multiplexação e retomada permanecem indisponíveis até seus testes específic
   mantendo as capacidades técnicas do runtime e das APIs.
 - [ ] Negociar limites por bloco/conexão e capacidades nos dois sentidos,
   respeitando `MAXSTRINGSIZE`, campos de protocolo e orçamento de memória.
+- [ ] Comparar o reaproveitamento do buffer de recepção TCP e tamanhos fixos de
+  `ReadChunkBytes` antes de avaliar um modo opcional baseado em memória.
+  [Proposta de teste](docs/tcp-buffer-sizing.pt-BR.md).
 - [ ] Inventariar limites de runtime, arquitetura, campos dos protocolos e APIs
   Harbour/NETIO/TLPP/conectores; evitar promessas de tamanhos infinitos.
 - [x] Documentar limites NETIO presentes nos fontes examinados: senha de 64 bytes,
@@ -778,12 +781,12 @@ locais/remotos em blocos, com integridade binária, erros e liberação verifica
   TCP/HTTP, com origem em temporária preenchida e pertencente ao Protheus. O
   dashboard de origem cadastrada foi aceito separadamente; a conciliação das
   regras históricas e indicadores segue futura. Veja o [pacote 003](docs/validation/package-003.pt-BR.md).
-- [ ] Quando houver movimentos adequados, validar visualmente as evidências de
-  transferência da SRE no exemplo opcional de turnover por TCP e HTTP; conciliar
-  regras históricas e cobertura separadamente. A fixture controlada passou, mas
-  a SRE de desenvolvimento estava vazia. Essa validação específica da aplicação
-  não é requisito de serviço genérico do hbBridge. Veja a
-  [reconciliação](docs/turnover-reconciliation.pt-BR.md).
+- [x] Validar visualmente as evidências de transferência da SRE no exemplo
+  opcional de turnover por TCP e HTTP para o movimento observado. Veja o
+  [pacote 003](docs/validation/package-003.pt-BR.md).
+- [ ] Conciliar regras históricas de transferência e cobertura das evidências
+  para outros movimentos. Esse trabalho específico da aplicação não é requisito
+  de serviço genérico do hbBridge. Veja a [reconciliação](docs/turnover-reconciliation.pt-BR.md).
 - [ ] Estender os exemplos nativos baseados no dicionário com campos específicos
   e JOINs por TCP/HTTP gzip. Definir esquema/mapa de origem por alias de saída
   único, origem SX3 correta e campos calculados explícitos; testar ordenação/
@@ -832,7 +835,8 @@ novas extensões entram conforme a necessidade e os resultados medidos.
 - [x] Integrar `ADDON.Execute` ao registro comum para Protheus e Harbour,
   com parâmetros `module` e `params`.
 - [ ] Evoluir a identificação de módulos de caminho de arquivo para nome/versão
-  registrado, com contrato e testes próprios.
+  registrado, com contrato e testes próprios. Veja a [análise de publicação e
+  execução nativa](docs/addon-publication.pt-BR.md).
 - [ ] Reutilizar compilação `.prg`/`.hb` e execução `.hrb`; validar
   `HBNETIOSRV_RPCMAIN` nos módulos usados no modo `-rpc=<arquivo>` do hbnetio.
 - [ ] Definir metadados de módulos, dependências, tipos, permissões e erros;
@@ -845,9 +849,10 @@ novas extensões entram conforme a necessidade e os resultados medidos.
 - [ ] Documentar separadamente Zig como toolchain e como linguagem das extensões.
 - [ ] Formalizar ABI C versionada: ponteiro + tamanho, propriedade/liberação,
   erros, alinhamento, concorrência e ciclo de vida dos resultados.
-- [ ] Manter bibliotecas vinculadas no build inicial. Avaliar DLL apenas quando
-  atualização independente justificar ABI e ciclo de carga próprios, evitando
+- [ ] Manter bibliotecas vinculadas no build inicial. Avaliar bibliotecas dinâmicas
+  quando atualização independente justificar ABI e ciclo de carga próprios, evitando
   duplicação incompatível do runtime Harbour; processo separado exige caso de isolamento.
+  Qualquer execução adotada de addon nativo deve ser validada no Windows e no Linux.
 - [ ] Evoluir o adaptador demonstrativo de string terminada em zero para suportar
   binários e buffers grandes, integrando resultados ao contrato de streams.
 - [ ] Definir acesso à VM Harbour a partir de código nativo e evitar compartilhar
@@ -941,6 +946,9 @@ homologação operacional do conjunto.
   confiáveis e rotação; validar interoperabilidade com `tJWT` (17.3.0.19+ documentado).
 - [ ] Definir emissão/renovação de credenciais, autorização por serviço/tenant e
   revalidação em conexões persistentes; proibir tokens e segredos nos logs.
+  Avaliar identidade por cliente, mTLS ou tokens curtos com escopo e TOTP
+  interativo opcional sem exportar segredos de destino; NETIO exige desenho
+  próprio de gateway/protocolo. Veja [autenticação de clientes](docs/credentials.pt-BR.md#autenticação-futura-de-clientes-e-credenciais-no-servidor).
 - [ ] Testar assinatura/chave inválida, audiência errada, expiração, tenant não
   autorizado e certificado inválido. JWT assinado exige transporte protegido;
   decodificar claims não equivale a autenticar a chamada.

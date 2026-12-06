@@ -12,6 +12,10 @@ Released to Public Domain.
 #include "inkey.ch"
 #include "hbinkey.ch"
 
+#if defined( __PLATFORM__WINDOWS )
+REQUEST HB_GT_CGI
+#endif
+
 PROCEDURE Main( ... )
 
     LOCAL aArgs := hb_AParams()
@@ -20,9 +24,40 @@ PROCEDURE Main( ... )
 
     LOCAL hConfig, hHost, hStatus
 
-    LOCAL nKey
+    LOCAL nKey, nExit
     LOCAL nInkeyOption:=hb_bitOr( INKEY_ALL, HB_INKEY_GTEVENT )
 
+    IF AScan( aArgs, {| cArg | hb_BLeft( cArg, 19 ) == "--credential-update" } ) > 0
+#if defined( __PLATFORM__WINDOWS )
+        aArgs := HBBridgeCredentialWindowsArgs()
+#endif
+        nExit := HBBridgeCredentialUpdateCommand( aArgs, @cError )
+        IF nExit == 0
+            OutStd( "Credential update: " + cError + cHBEOL )
+        ELSE
+            OutErr( "Credential update: " + cError + cHBEOL )
+        ENDIF
+        ErrorLevel( nExit )
+        RETURN
+    ENDIF
+    IF AScan( aArgs, {| cArg | cArg == "--credential-create-key" } ) > 0
+        IF HBBridgeCredentialKeyCommand( aArgs )
+            OutStd( "Credential key creation: PASS" + cHBEOL )
+        ELSE
+            OutErr( "Credential key creation: FAIL" + cHBEOL )
+            ErrorLevel( 1 )
+        ENDIF
+        RETURN
+    ENDIF
+    IF AScan( aArgs, {| cArg | cArg == "--credential-test" } ) > 0
+        IF HBBridgeCredentialTestCommand( aArgs )
+            OutStd( "Credential connection test: PASS" + cHBEOL )
+        ELSE
+            OutErr( "Credential connection test: FAIL" + cHBEOL )
+            ErrorLevel( 1 )
+        ENDIF
+        RETURN
+    ENDIF
     IF AScan( aArgs, {| cArg | cArg == "--help" .OR. cArg == "-h" } ) > 0
         OutStd( HBBridgeConfigHelp() )
         RETURN

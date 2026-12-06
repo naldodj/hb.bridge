@@ -2,6 +2,138 @@
 
 [Português](README.pt-BR.md)
 
+## Credential feasibility probes
+
+`python tests/probes/hbbridge.credential.atomic.probe.py <existing-directory>`
+probes local replacement and a cooperative cross-process lock using only
+synthetic files. On Windows, add `--protected` for a protected-DACL fixture.
+The test reports observed security-metadata changes; it does not implement or
+certify production file updates, extended ACL preservation or crash durability.
+
+On Windows, compile the isolated metadata probe with the prepared Harbour
+toolchain and run its Python fixtures on NTFS:
+
+```powershell
+$probe = Join-Path (Get-Location) 'tmp/hbbridge-credential-stream-probe'
+hbmk2 tests/probes/hbbridge.credential.stream.probe.hbp -cflag=-DHBBRIDGE_PUBLISH_TEST "-o$probe"
+python tests/probes/hbbridge.credential.stream.test.py "$probe.exe"
+```
+
+The test distinguishes unsupported metadata, a sharing conflict and a missing
+SACL privilege. Add `--require-audit` to the Python command when running
+as an identity already assigned `SeSecurityPrivilege`. This test uses a
+disposable audit SACL and limits privilege activation to the probe thread.
+Use `--require-audit-replace` to exercise the NTFS replacement fixture under
+the same assigned right.
+
+Use the same executable for the bounded NTFS snapshot test:
+
+```powershell
+python tests/probes/hbbridge.credential.snapshot.ntfs.test.py "$probe.exe"
+```
+
+Add `--require-audit` to the snapshot command to require the complete
+read-only cases. Run that mode with an identity already assigned
+`SeSecurityPrivilege`. With a standard token, the test checks refusal
+before returning any bytes.
+
+Add `--admission` to exercise the candidate Windows path checks with an
+ordinary INI name in the disposable test directory. Combine it with
+`--require-audit` to require the bounded read as well as the path refusals.
+
+`pwsh ./scripts/test-credentials-terminal.ps1` builds the standalone terminal
+probe and verifies that redirected input is refused without a prompt. On Linux
+it also runs synthetic pseudoterminal tests. On Windows, add `-WindowsConsole`
+to exercise synthetic input, echo suppression and mode restoration in a
+dedicated Win32 console using Python 3. The `-Interactive` option adds a manual
+test using the printed synthetic value. The probe uses the standalone test
+executable.
+
+Run `pwsh ./scripts/test-credentials-serialization.ps1` for Harbour binary
+serialization and `pwsh ./scripts/test-credentials-crypto.ps1` for Zig 0.16
+authenticated encryption and secure entropy. Both use synthetic data; they do
+not implement credential storage. Pass `-CompileOnlyTarget x86_64-linux-gnu`
+to the Zig probe to compile for Linux without executing it.
+Run `pwsh ./scripts/test-credentials-abi.ps1` to compile and execute the
+synthetic Harbour/C/Zig integration probe, including secure OS entropy from
+the linked Zig library. For native checks, run all three scripts after
+`pwsh ./scripts/bootstrap.ps1` on Windows or Linux. The ABI build in `tmp/`
+is disposable.
+
+`pwsh ./scripts/test-credentials-key-publication.ps1` builds a test-only hook,
+interrupts synthetic key creation before publication and checks that the final
+path stays absent and the staged key is private. It tests recovery after the
+interrupted process exits, and simulates cleanup failure on a collision and,
+on Unix, after publication. The synthetic files are removed when it finishes.
+
+`pwsh ./scripts/test-credentials-permissions.ps1` checks that encryption and
+decryption reject a synthetic key with broad permissions, then work again after
+restoring restricted permissions. On Windows it also checks DACL inheritance.
+
+`pwsh ./scripts/test-credentials-sql.ps1` exercises the protected SQL profile,
+INI/JSON parsing, context binding, failure handling and redaction with synthetic
+values and a nonexistent DSN. It does not connect to an actual database.
+Add `-ProductUpdate` to build and test the hbBridge executable with a
+disposable profile. The Linux publication cases use Python 3 and a local
+ext-family test directory under `/var/tmp`, where the executing identity
+must be able to inspect the required extended attributes. On Windows it
+checks refusal without the audit privilege and runs the console cases when
+the privilege is assigned. Use `-RequireWindowsProductUpdate` to build the
+product and require the complete Windows console suite.
+
+On Windows, the suite also exercises NTFS snapshot, authenticated
+preparation and publication of a disposable existing INI. It checks an
+occupied lock and a stale snapshot. With a standard token, it
+accepts a verified refusal when the audit privilege is missing. To require
+publication and reopening of the prepared INI, run the same script on NTFS
+with `-RequireNtfsPreparedFixture` as an identity already assigned
+`SeSecurityPrivilege`.
+
+The same suite runs the ordinary-path publication fixture in a separate
+disposable directory. Add `-RequireNtfsIniPublicationFixture` to require
+`NTFS_INI_PUBLICATION_STATUS=0` under the assigned audit privilege.
+
+Add `-TerminalUpdate` to exercise the isolated interactive update fixture.
+On Linux it uses Python 3 and a pseudoterminal with private fixtures under
+`/tmp`. On Windows it verifies refusal before a prompt or file creation.
+
+On Linux, the standalone publication and snapshot probe uses synthetic
+files on the selected local filesystem. It needs Harbour, Python 3 and
+the ability to set `nodump` on the fixture. From the repository root:
+
+```sh
+probe_dir=$(mktemp -d /tmp/hbbridge-publish-XXXXXXXX)
+hbmk2 tests/probes/hbbridge.credential.publish.probe.hbp -cflag=-DHBBRIDGE_PUBLISH_TEST "-o$probe_dir/publish-probe" "-workdir=$probe_dir"
+python3 tests/probes/hbbridge.credential.publish.test.py "$probe_dir/publish-probe" "$probe_dir"
+```
+
+The probe project enables `HBBRIDGE_PUBLISH_PROBE` for synthetic fixtures,
+including tmpfs. The compile option above enables fault injection in that
+probe. The product build uses its separate, restricted metadata policy.
+
+The standalone `tests/probes/hbbridge.credential.ini.probe.hbp` can be built
+with Harbour's `hbmk2` on Windows or Linux without SQL or Zig dependencies. It
+checks the in-memory INI update planner with synthetic values; it neither writes
+configuration files nor authenticates an encrypted envelope.
+
+For the cross-platform provider fixture, create an empty directory and run
+`pwsh ./scripts/test-credentials-portability.ps1 -Mode Create -FixtureDirectory <path>`
+on the source platform. Transfer only the two **synthetic** files into a private
+directory on the destination, set its key permissions for the destination
+identity, and run the same script with `-Mode Verify`. Repeat in the opposite
+direction. The caller owns and removes the fixture files; this is a test, not a
+credential migration utility. Bootstrap the managed toolchain on each platform.
+
+`pwsh ./scripts/test-hbbridge-mssql-credential.ps1 -Config <private.ini> -Profile <alias>`
+tests a structured plaintext SQL-authentication profile against MSSQL. It creates
+an encrypted temporary JSON profile and a private key, runs `SELECT 1` through
+the normal query path, and removes both files. It never writes the plaintext
+password to the fixture or prints it. The original configuration is unchanged.
+Pass `-TestExecutable <hbbridge-executable>` to also exercise the local
+`--credential-test` command with the temporary protected profile, verify that
+its captured output does not contain the password or envelope, and test key
+creation and refusal to overwrite a synthetic key.
+
 ## Wiki portal
 
 The root READMEs present the project and first run. Technical guides stay in
@@ -134,13 +266,22 @@ cache service or Linux. See [lifetime, scope and future work](../docs/evolution.
 ./scripts/test-hbbridge.ps1
 ```
 
+Use `./scripts/test-hbbridge.ps1 -CredentialTransport` to exercise protected
+SQL credential failures over the native TCP and HTTP listeners on loopback.
+The focused run uses synthetic data, checks the public error and subsequent
+Echo on both transports, and scans the captured output for credential
+markers. The fixture checks that the ODBC connection path remains unused.
+
 Bootstrap verifies the Zig archive checksum and the Git revisions in
 [dependencies.json](../config/dependencies.json). A completed receipt avoids
-unnecessary rebuilds. `-ForceBuild` rebuilds Harbour; `-SkipHarbourBuild` only
-resolves sources/Zig. Windows builds through hb_compile; Linux uses its
-compatibility preparer plus native make/GCC. Linux requires PowerShell 7,
-Git, make/GCC/binutils and unixODBC development headers. SQL Server ODBC
-runtime drivers and licensed TOTVS resources are installed separately.
+unnecessary rebuilds. `-ForceBuild` rebuilds the selected Harbour profile.
+`-SkipHarbourBuild` resolves sources and Zig. Windows uses the hb_compile
+runner. Linux uses its compatibility preparer and GNU make with managed Zig
+by default. The Linux GCC profile is available through `-Compiler gcc` and
+`HBBRIDGE_HARBOUR_COMPILER=gcc` for subsequent scripts. See the
+[Linux compiler selection](../docs/dependencies.md#linux-compiler-selection)
+for prerequisites and commands. SQL Server ODBC runtime drivers and licensed
+TOTVS resources are installed separately.
 
 HTTP preparation is part of bootstrap: native hbhttpd/hbtcpio and the
 checksum-verified project patch are built with `prepare-http.ps1`. Direct
@@ -154,6 +295,15 @@ isolated output alongside a running installation:
 ```powershell
 ./scripts/build-hbbridge.ps1 -OutputDirectory tmp/candidate
 ```
+
+Use `./scripts/build-hbbridge.ps1 -DebugSymbols` for a separate debug build in
+`out/debug`. It passes `-debug` before the project file and enables Harbour debug
+information with `-b`; normal builds retain the non-debug linker setting. Use
+`-OutputDirectory` to select another location. On Windows keep the generated PDB
+with its matching executable. Prebuilt dependencies and the Zig library are not
+automatically rebuilt with the same debugging settings. For direct `hbmk2`
+invocation, put `-debug -prgflag=-b` before `hbbridge.hbp`: project filters are
+evaluated in input order. Use separate directories to avoid stale symbols.
 
 `-HbCompileRoot` and `-ZigPath` are explicit advanced overrides. Managed
 locations are the default. `toolchain.ps1` resolves hbrun/hbmk2/Zig/compiler

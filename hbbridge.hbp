@@ -1,4 +1,10 @@
 # Product executable; the MVP example runs this same binary.
 -oout/hbbridge
 src/hb/host/hbbridge.main.hb
+src/hb/host/hbbridge.credential.update.command.hb
+{win|linux}-cflag=-DHBBRIDGE_CREDENTIAL_UPDATE
+{win|linux}src/c/hbbridge.credential.terminal.c
+{win|linux}src/c/hbbridge.credential.publish.c
+{win}-ladvapi32
+{win}-lshell32
 hbbridge.hbm

@@ -321,6 +321,8 @@ leaks; resume/multiplexing require their own tests.
   evolve HBBRIDGE/1 without confusing JSON and transmitted lengths.
 - [x] Read whole compressed response rather than decompress each Receive;
   normal varied Echo accepted, failure scenarios still pending.
+- [ ] Compare TCP receive-buffer reuse and fixed `ReadChunkBytes` sizes before
+  evaluating an opt-in memory-based policy. [Test proposal](docs/tcp-buffer-sizing.md).
 - [ ] Inventory runtime/architecture/protocol/API capacities, logical volume,
   per-value/message limits, copies/expansion and installation memory policy.
 - [x] Document NETIO64byte credential,8192open files/connection and certain
@@ -549,11 +551,11 @@ and Oracle require their own evidence.
   visually over TCP/HTTP with a filled Protheus-owned temporary table. The
   registered-source dashboard was accepted separately; historical rule and
   measure reconciliation remains future work. See [package 003](docs/validation/package-003.md).
-- [ ] When suitable movements are available, visually validate the optional
-  turnover example's SRE transfer evidence over TCP and HTTP; reconcile historical
-  rules and coverage separately. The controlled fixture passed, while the
-  development SRE was empty. Do not treat this application-specific validation
-  as a generic hbBridge service requirement. See [reconciliation](docs/turnover-reconciliation.md).
+- [x] Visually validate the optional turnover example's SRE transfer evidence over
+  TCP and HTTP for the observed movement. See [package 003](docs/validation/package-003.md).
+- [ ] Reconcile turnover's historical transfer rules and evidence coverage for
+  other movements. This application-specific work is not a generic hbBridge
+  service requirement. See [reconciliation](docs/turnover-reconciliation.md).
 - [ ] Extend dictionary-backed native examples with selected fields and JOINs
   over TCP/gzip HTTP. Define schema/source mappings per unique output alias,
   correct SX3 origins and explicit computed fields; test one-to-many ordering/
@@ -597,7 +599,8 @@ and Oracle require their own evidence.
 
 - [x] ADDON.Execute shared module/params contract for both clients.
 - [ ] Registered module name/version rather than path; native PRG/HB/HRB reuse
-  and HBNETIOSRV_RPCMAIN review for upstream -rpc=file modules.
+  and HBNETIOSRV_RPCMAIN review for upstream -rpc=file modules. See the
+  [publication and native-execution review](docs/addon-publication.md).
 - [ ] Module metadata/dependencies/types/permissions/errors, canonical allowed
   directories, publication/trust and isolation of symbols/statics between
   simultaneously active HRBs. Native reload may retain STATIC values.
@@ -605,8 +608,9 @@ and Oracle require their own evidence.
   only where justified. Business inputs remain explicit caller parameters.
 - [ ] Distinguish Zig toolchain from extension language; versioned C ABI
   pointer+length/ownership/free/errors/alignment/threading/result lifetime.
-- [ ] Static libraries first; DLLs only for justified independent update/ABI
-  lifecycle, avoiding duplicate incompatible Harbour runtimes.
+- [ ] Static libraries first; dynamic libraries only for justified independent
+  update/ABI lifecycle, avoiding duplicate incompatible Harbour runtimes. Any
+  adopted native-addon execution must be validated on both Windows and Linux.
 - [ ] Replace demonstration NUL-string ABI with binary/large buffers/streams,
   VM entry rules and synchronized resource ownership; integrate hb_vf/hb_file
   buffers where needed.
@@ -680,6 +684,9 @@ and Oracle require their own evidence.
 - [ ] Identity/token renewal, service/explicit-tenant authorization and persistent
   revalidation; invalid key/signature/audience/expiry/context/certificate tests,
   no secrets/tokens in logs. ERP context remains caller-resolved.
+  Evaluate per-client identities, mTLS or scoped short-lived tokens and optional
+  interactive TOTP without exporting backend secrets; NETIO requires its own
+  gateway/protocol design. See [client authentication](docs/credentials.md#future-client-authentication-and-server-side-credentials).
 - [ ] Portable authenticated encrypted INI secret/key-provider contract, external
   keys, local CLI set/delete/test and optional encryption-key replacement,
   later shared-core GUI; tamper/wrong
