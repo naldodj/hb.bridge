@@ -69,7 +69,7 @@ its own acceptance. See [credential review](docs/credentials.md).
   markers, Echo recovered after each failure and ODBC remained untouched.
   The full Harbour suite passed 920 checks on Windows. Service-identity
   and live Linux MSSQL acceptance remain open.
-- [ ] C04: provide a local credential utility with non-echoed input, no secrets in
+- [x] C04: provide a local credential utility with non-echoed input, no secrets in
   command-line arguments, atomic updates and documented key permissions, backup,
   manual update and migration. No automatic database password rotation.
   Provide an explicit connection test using the saved profile and credential,
@@ -254,12 +254,23 @@ its own acceptance. See [credential review](docs/credentials.md).
   checks with a standard token passed, including refusal before the
   prompt in a private console with inherited GT settings. The SQL suite
   passed 51 checks and both NTFS refusal fixtures passed all 6 and 11
-  checks. The WSL publisher regression passed 43 checks. The elevated
-  product console run and deployment acceptance remain open.
+  checks. The WSL publisher regression passed 43 checks. The manual
+  elevated product run passed all six checks, including publication and
+  authenticated reload, invalid arguments, redirected input, cancellation,
+  a concurrent INI edit and refusal of an ineligible descriptor.
+  The console checks verified echo suppression and mode restoration.
+  C04 is accepted for the recorded local Windows and Linux scopes.
+  Deployment identity and filesystem acceptance continue in C05.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
   concurrent calls, cleanup and redaction; run real SQL acceptance with synthetic
   secrets where possible on Windows, plus Linux build/runtime and service identity
   acceptance. Record tested environments and explicitly retain uncovered scopes.
+  On 2026-12-06, 48 Windows provider checks passed, including unrelated key
+  rejection, Unicode paths across codepages and concurrent key creation.
+  All 23 Windows loopback checks passed for missing keys and modified tags
+  over TCP and HTTP, including redaction, recovery and bypassing ODBC.
+  Transport coverage for an unrelated key and concurrent protected-profile
+  requests, deployment identities and live Linux MSSQL remain open.
 - [ ] C06: update bilingual configuration, deployment, dependency and security
   guides, acceptance evidence and ChangeLogs. Document migration and rollback;
   preserve the current protected-file workflow until replacement is accepted.

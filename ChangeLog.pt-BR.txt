@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-06 10:21 UTC naldodj (Registrar o aceite do editor local de credenciais no Windows)
+  ; Registrar seis verificações elevadas do executável e concluir C04 no escopo testado.
+  + Documentar migração manual e recuperação de um perfil protegido existente.
+
 2026-12-06 10:14 UTC naldodj (Adicionar o comando restrito de atualização de credenciais no Windows)
   + Integrar o leitor e o publicador de INI protegido em NTFS ao
     executável Windows e verificar as condições antes do prompt.

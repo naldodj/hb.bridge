@@ -644,8 +644,8 @@ em PowerShell elevado (`NTFS_PREPARED_STATUS=0`). O token elevado tinha
 `SeSecurityPrivilege` atribuído e inicialmente desativado. A rodada
 confirmou os bytes publicados e a decifragem com a chave original, a
 recusa com lock ocupado ou snapshot obsoleto e a remoção do INI sintético
-e do lock sem deixar arquivo temporário. O aceite do comando no executável
-Windows permanece pendente.
+e do lock sem deixar arquivo temporário. Esse aceite cobre a fixture
+sintética do publicador.
 
 Uma entrada de teste separada, `--snapshot-ini`, confere a admissão de
 um INI existente com caminho absoluto comum em UTF-8. Exige uma letra
@@ -813,6 +813,13 @@ o login SQL com o perfil salvo.
 [Informações de segurança do Windows](https://learn.microsoft.com/en-us/windows/win32/secauthz/security-information) ·
 [Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
 
+Em 2026-12-06, a rodada elevada do executável Windows passou nos seis
+cenários sintéticos. Confirmou a releitura autenticada após a atualização,
+a recusa de argumentos inválidos e de INI incompatível, a recusa de
+entrada redirecionada, o cancelamento e a detecção de edição concorrente.
+As provas em console privativo verificaram supressão do eco, restauração
+do modo e saída sanitizada.
+
 As demais operações locais podem usar os mesmos serviços de configuração e
 credenciais do host para importar chave, adicionar ou excluir credencial e
 trocar opcionalmente a chave mestra de criptografia. Atualizar
@@ -826,14 +833,8 @@ o fluxo DBMonitor, sem depender do armazenamento DBAccess nem decifrar suas
 senhas. Autenticação, autorização e auditoria remotas ficam em outra etapa;
 o primeiro editor é local.
 
-O teste de conexão resolverá o perfil e a credencial salvos, executará uma
-consulta inofensiva e liberará a conexão, retornando sucesso ou erro sanitizado
-sem iniciar listeners, expor segredos ou alterar dados. Ele ainda precisa ser
-implementado e validado junto à integração SQL.
-
 Faça backup de texto cifrado e chaves com controles de acesso separados.
-Copiar só o INI não deve transferir senhas utilizáveis; migração exige
-importação/exportação explícita de chave. Um processo comprometido com acesso
+Um processo comprometido com acesso
 à chave consegue decifrar seus segredos. Cifragem em repouso, permissões de
 arquivo e TLS ODBC tratam partes diferentes do problema.
 
@@ -848,10 +849,18 @@ sentidos entre Windows com Harbour gerenciado r2609292008 e Ubuntu WSL com
 Harbour global r2610242111. Ela valida formato e vínculo do contexto no provedor,
 não um utilitário de migração de INI nem uma conexão SQL real.
 
+Na migração manual, transfira o INI cifrado e a chave correspondente por
+canais protegidos separados. Prepare o acesso da identidade do serviço no
+destino, ajuste o caminho local da chave e os parâmetros da conexão SQL,
+e preserve os campos que vinculam o envelope ao seu contexto. Execute
+`--credential-test` no perfil migrado antes de trocar o serviço. Guarde
+a configuração e a chave originais até o aceite. Para reverter a troca,
+restaure esse par e teste o perfil salvo novamente.
+
 ### Recuperação após interrupção da criação da chave
 
-O procedimento se aplica ao provedor local experimental; o editor integrado de
-credenciais ainda não existe. Um arquivo `nome-da-chave.tmp.*` contém material
+O procedimento se aplica ao provedor de chave em arquivo local.
+Um arquivo `nome-da-chave.tmp.*` contém material
 de chave. Não exiba seu conteúdo, não o mova para diretório desprotegido nem o
 remova enquanto outro processo possa estar criando a chave.
 
@@ -867,7 +876,7 @@ remova enquanto outro processo possa estar criando a chave.
    autorizadas do sistema. Se for comprovadamente a primeira criação e não houver
    texto cifrado dependente, tente criar novamente; caso contrário, preserve a
    chave original.
-5. Verifique as permissões e, quando a integração SQL estiver disponível, teste
+5. Verifique as permissões e execute `--credential-test` para testar
    a conexão configurada. O protocolo ainda não garante a durabilidade dos metadados
    do diretório após perda de energia; valide o filesystem utilizado.
 
