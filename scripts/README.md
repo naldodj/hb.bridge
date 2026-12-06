@@ -76,8 +76,10 @@ values and a nonexistent DSN. It does not connect to an actual database.
 Add `-ProductUpdate` to build and test the hbBridge executable with a
 disposable profile. The Linux publication cases use Python 3 and a local
 ext-family test directory under `/var/tmp`, where the executing identity
-must be able to inspect the required extended attributes. The Windows case
-verifies refusal before a prompt or file creation.
+must be able to inspect the required extended attributes. On Windows it
+checks refusal without the audit privilege and runs the console cases when
+the privilege is assigned. Use `-RequireWindowsProductUpdate` to build the
+product and require the complete Windows console suite.
 
 On Windows, the suite also exercises NTFS snapshot, authenticated
 preparation and publication of a disposable existing INI. It checks an

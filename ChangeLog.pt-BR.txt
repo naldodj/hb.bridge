@@ -6,6 +6,12 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-06 10:14 UTC naldodj (Adicionar o comando restrito de atualização de credenciais no Windows)
+  + Integrar o leitor e o publicador de INI protegido em NTFS ao
+    executável Windows e verificar as condições antes do prompt.
+  + Preservar o modo de entrada do console e aceitar caminhos Unicode.
+  + Acrescentar testes sintéticos no console Windows à suíte SQL focada.
+
 2026-12-05 18:12 UTC naldodj (Testar a publicação NTFS com caminho comum de INI)
   + Conferir o destino resolvido, o descritor de segurança compatível
     e o lock na fixture de substituição.

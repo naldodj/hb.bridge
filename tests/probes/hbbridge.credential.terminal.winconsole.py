@@ -115,9 +115,8 @@ def type_keys(handle, text):
             raise AssertionError("incomplete console input")
 
 
-def run_worker(executable, case):
+def interact(executable, args=(), payload=None, cancel=False, on_prompt=None, prompted=True):
     check_members({os.getpid()})
-    payload, expected_exit, marker = CASES[case]
     with io.FileIO("CONIN$", "r+b") as source, io.FileIO("CONOUT$", "r+b") as screen:
         in_handle = msvcrt.get_osfhandle(source.fileno())
         out_handle = msvcrt.get_osfhandle(screen.fileno())
@@ -126,9 +125,11 @@ def run_worker(executable, case):
         set_handler(None, False)
         set_mode(in_handle, input_mode(in_handle) | ECHO)
         original = input_mode(in_handle)
-        child = subprocess.Popen([executable], stdin=source, stdout=screen, stderr=screen)
+        child = subprocess.Popen([executable, *args], stdin=source, stdout=screen, stderr=screen)
         try:
             set_handler(None, True)
+            if not prompted:
+                return child.wait(timeout=12), screen_text(out_handle)
             deadline = time.monotonic() + 12
             while "Password: " not in screen_text(out_handle):
                 if child.poll() is not None or time.monotonic() >= deadline:
@@ -136,7 +137,9 @@ def run_worker(executable, case):
                 time.sleep(0.02)
             if input_mode(in_handle) & ECHO:
                 raise AssertionError("echo was enabled at the prompt")
-            if case == "cancel-partial":
+            if on_prompt is not None:
+                on_prompt()
+            if cancel and payload is not None:
                 type_keys(in_handle, payload)
                 count = W.DWORD()
                 while True:
@@ -146,26 +149,42 @@ def run_worker(executable, case):
                     if time.monotonic() >= deadline:
                         raise AssertionError("reader did not consume partial input")
                     time.sleep(0.02)
-            if case in ("cancel", "cancel-partial"):
+            if cancel:
                 check_members({os.getpid(), child.pid})
                 control_event(0, 0)  # CTRL_C_EVENT to this private console only
             else:
                 type_keys(in_handle, payload + "\r")
             code = child.wait(timeout=12)
             transcript = screen_text(out_handle)
-            if code != expected_exit or marker not in transcript:
-                raise AssertionError(f"unexpected probe outcome (exit {code})")
-            restored = input_mode(in_handle)
-            reported = "TERMINAL_MODE_RESTORED" in transcript
-            if not reported or restored != original:
-                raise AssertionError(f"console mode {original:#x} -> {restored:#x}, probe matched: {reported}")
-            # A full allowlist catches even one echoed character. Never print the screen.
-            if transcript.split() != ["Password:", "TERMINAL_MODE_RESTORED", marker]:
-                raise AssertionError("unexpected text in the private console")
+            if input_mode(in_handle) != original:
+                raise AssertionError("the console input mode was not restored")
+            return code, transcript
         finally:
             if child.poll() is None:
                 child.kill()
                 child.wait(timeout=5)
+
+
+def run_worker(executable, case):
+    payload, expected_exit, marker = CASES[case]
+    code, transcript = interact(executable, payload=payload,
+                                cancel=case in ("cancel", "cancel-partial"))
+    if code != expected_exit or marker not in transcript:
+        raise AssertionError(f"unexpected probe outcome (exit {code})")
+    # A full allowlist catches even one echoed character. Never print the screen.
+    if transcript.split() != ["Password:", "TERMINAL_MODE_RESTORED", marker]:
+        raise AssertionError("unexpected text in the private console")
+
+
+def run_isolated(script, *args, cwd=None):
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = subprocess.SW_HIDE
+    return subprocess.run(
+        [sys.executable, script, *args], cwd=cwd,
+        creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=startup,
+        stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=35,
+    )
 
 
 def main():
@@ -176,15 +195,8 @@ def main():
         raise SystemExit("Usage: terminal.winconsole.py <probe-executable>")
     executable = str(Path(sys.argv[1]).resolve(strict=True))
     script = str(Path(__file__).resolve())
-    startup = subprocess.STARTUPINFO()
-    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-    startup.wShowWindow = subprocess.SW_HIDE
     for case in CASES:
-        result = subprocess.run(
-            [sys.executable, script, "--worker", executable, case],
-            creationflags=subprocess.CREATE_NEW_CONSOLE, startupinfo=startup,
-            stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=35,
-        )
+        result = run_isolated(script, "--worker", executable, case)
         if result.returncode:
             raise SystemExit(f"Win32 console case {case} failed:\n{result.stderr}")
         print(f"PASS Win32 console {case}")

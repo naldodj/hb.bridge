@@ -129,22 +129,39 @@ RETURN "# synthetic fixture; retain this line" + cEOL + ;
     "[Key/" + FIXTURE_KEY_ID + "]" + cEOL + "Provider=file" + cEOL + "Location=" + cKeyFile + cEOL
 
 /* The acceptance driver owns the private directory across both invocations. */
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+FUNCTION HBBridgeCredentialUpdateFixture( cAction, nNtfsStatus )
+#else
 FUNCTION HBBridgeCredentialUpdateFixture( cAction )
+#endif
     LOCAL cBase := hb_cwd(), cKeyFile := "credential-update-cli.key"
     LOCAL cConfigPath := HBBridgeAbsolutePath( "credential-update-cli.ini", cBase )
     LOCAL cKeyPath := HBBridgeAbsolutePath( cKeyFile, cBase ), cEnvelope, cError, cINI
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+    LOCAL cSeedPath := HBBridgeAbsolutePath( "hbbridge-ntfs-publication.ini", cBase )
+    LOCAL cStage
+#endif
 
     LOCAL lClosed, lIniCreated := .F., lKeyCreated := .F., lOK := .F., lWritten
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+    LOCAL lProtectedINI := cAction == "setup-windows"
+    LOCAL lSeedCreated := .F.
+#else
+    LOCAL lProtectedINI := .F.
+#endif
 
     LOCAL nFile
-
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+    LOCAL nWin32
+#endif
     IF cAction == "verify"
         IF ! PublishedMatches( cConfigPath, FIXTURE_PROFILE, FIXTURE_INPUT, @cEnvelope )
             RETURN .F.
         ENDIF
         RETURN hb_MemoRead( cConfigPath ) == FixtureINI( cKeyFile, cEnvelope )
     ENDIF
-    IF !( cAction == "setup" ) .OR. hb_FileExists( cConfigPath + ".hbbridge.lock" )
+    IF ( cAction != "setup" .AND. ! lProtectedINI ) .OR. hb_FileExists( cConfigPath ) .OR. ;
+        hb_FileExists( cConfigPath + ".hbbridge.lock" )
         RETURN .F.
     ENDIF
     BEGIN SEQUENCE WITH __BreakBlock()
@@ -158,21 +175,37 @@ FUNCTION HBBridgeCredentialUpdateFixture( cAction )
             Break( NIL )
         ENDIF
         cINI := FixtureINI( cKeyFile, cEnvelope )
-        nFile := hb_FCreate( cConfigPath, HB_FA_RUSR + HB_FA_WUSR, FO_EXCL + FO_EXCLUSIVE )
-        IF nFile == F_ERROR
-            Break( NIL )
-        ENDIF
-        lIniCreated := .T.
-        BEGIN SEQUENCE
-            lWritten := FWrite( nFile, cINI ) == hb_BLen( cINI )
-        ALWAYS
-            lClosed := FClose( nFile )
-        END SEQUENCE
-        IF ! lWritten .OR. ! lClosed
-            Break( NIL )
+        IF lProtectedINI
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+            nNtfsStatus := HBBridgeCredentialNTFSINISeed( cSeedPath, cINI, @lSeedCreated, @cStage, @nWin32 )
+            IF nNtfsStatus != 0 .OR. ! lSeedCreated .OR. FRename( cSeedPath, cConfigPath ) != 0
+                Break( NIL )
+            ENDIF
+            lSeedCreated := .F.
+            lIniCreated := .T.
+#endif
+        ELSE
+            nFile := hb_FCreate( cConfigPath, HB_FA_RUSR + HB_FA_WUSR, FO_EXCL + FO_EXCLUSIVE )
+            IF nFile == F_ERROR
+                Break( NIL )
+            ENDIF
+            lIniCreated := .T.
+            BEGIN SEQUENCE
+                lWritten := FWrite( nFile, cINI ) == hb_BLen( cINI )
+            ALWAYS
+                lClosed := FClose( nFile )
+            END SEQUENCE
+            IF ! lWritten .OR. ! lClosed
+                Break( NIL )
+            ENDIF
         ENDIF
         lOK := PublishedMatches( cConfigPath, FIXTURE_PROFILE, FIXTURE_OLD )
     ALWAYS
+#ifdef HBBRIDGE_NTFS_PREPARED_TEST
+        IF lSeedCreated
+            FErase( cSeedPath )
+        ENDIF
+#endif
         IF ! lOK .AND. lIniCreated
             FErase( cConfigPath )
         ENDIF

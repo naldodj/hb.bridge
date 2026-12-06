@@ -689,9 +689,8 @@ reabriu os novos bytes, decifrou a credencial com a chave original e
 deixou vazios os dois diretórios das fixtures.
 
 Um leitor nativo aceita somente terminal interativo, desativa o eco durante
-a leitura e restaura o modo anterior. Ele integra o comando de atualização
-no Linux e as provas de terminal. O leitor Windows é exercitado na prova
-independente. O leitor aceita UTF-8 não vazio de
+a leitura e restaura o modo anterior. Os comandos locais de atualização
+e as provas independentes de terminal usam esse leitor. Ele aceita UTF-8 não vazio de
 até 4096 bytes, preserva espaços nas extremidades e tabulações e rejeita NUL
 e controles ASCII além de tabulação. Enter encerra a entrada e o conteúdo
 pendente do terminal é descartado antes de restaurar o eco. No Unix, backspace remove um
@@ -762,8 +761,7 @@ precisam passar nas verificações de caminho. O comando exige visibilidade
 dos atributos estendidos e recusa arquivos com metadados incompatíveis.
 Confere a visibilidade com um inode temporário sem nome no mesmo diretório
 e lê o INI com tamanho limitado. Sistemas de arquivos tmpfs, montagens do
-Windows e sistemas de arquivos de rede ficam fora desse escopo. No Windows,
-o comando retorna antes de solicitar entrada.
+Windows e sistemas de arquivos de rede ficam fora desse escopo.
 [Atributos estendidos do Linux](https://man7.org/linux/man-pages/man7/xattr.7.html) ·
 [Arquivos temporários sem nome](https://man7.org/linux/man-pages/man2/open.2.html).
 
@@ -784,6 +782,35 @@ renomeação. O teste sintético do produto usa
 `test-credentials-sql.ps1 -ProductUpdate`.
 [Sincronização de diretório](https://man7.org/linux/man-pages/man2/fsync.2.html) ·
 [Bloqueio cooperativo de arquivos](https://man7.org/linux/man-pages/man2/flock.2.html) ·
+[Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
+
+### Atualização local de senha no Windows
+
+```powershell
+.\hbbridge.exe --credential-update '--config=C:\hbbridge\hbbridge.ini' '--profile=mssql/example'
+```
+
+Use uma janela de manutenção com o serviço parado, uma árvore de
+diretórios controlada pelo operador e o mesmo procedimento de backup
+do Linux. O comando exige um INI existente de até 1 MiB em um volume
+NTFS local com letra atribuída diretamente. Confere o caminho e o
+descritor de segurança antes do prompt. O INI compatível tem um único
+link, um único fluxo de dados sem nome e DACL e SACL protegidas com
+ACEs explícitas de acesso e auditoria compatíveis. A substituição precisa
+reproduzir o proprietário, grupo e ACLs observados. O token do operador
+deve ter `SeSecurityPrivilege` atribuído. A operação ativa o privilégio
+apenas em um token privativo da thread.
+
+Mantenha `<arquivo>.hbbridge.lock` no lugar. O publicador reconfere o INI
+e o lock antes da troca. Todos os editores devem respeitar a janela de
+manutenção até a renomeação. O comando retorna `PASS` e código 0 após
+verificar a substituição. O código 1 indica recusa, incluindo
+`CONFIG CHANGED` e `METADATA ACCESS UNAVAILABLE`.
+`PUBLISHED; verification incomplete` com código 2 indica que a
+renomeação ocorreu e uma verificação posterior falhou. Inspecione o INI
+salvo antes de outra atualização. Use `--credential-test` para verificar
+o login SQL com o perfil salvo.
+[Informações de segurança do Windows](https://learn.microsoft.com/en-us/windows/win32/secauthz/security-information) ·
 [Scripts de validação](../scripts/README.pt-BR.md#provas-de-viabilidade-de-credenciais).
 
 As demais operações locais podem usar os mesmos serviços de configuração e

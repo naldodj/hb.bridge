@@ -11,6 +11,11 @@
 
 #if defined( HB_OS_WIN )
     #include <windows.h>
+    #if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+        #include "hbapiitm.h"
+        #include "hbinit.h"
+        #include <shellapi.h>
+    #endif
 #elif defined( HB_OS_UNIX )
     #include <errno.h>
     #include <poll.h>
@@ -28,6 +33,64 @@ static void HBBridgeTerminalWipe( void * buffer, size_t length )
 }
 
 #if defined( HB_OS_WIN )
+#if defined( HBBRIDGE_CREDENTIAL_UPDATE )
+/* Select the stream GT before Harbour initializes its keyboard driver.
+ * The normal host keeps its original GT for Inkey() and Ctrl+Q. */
+HB_CALL_ON_STARTUP_BEGIN( HBBridgeCredentialSelectGT )
+    int count = 0, index;
+    LPWSTR * args = CommandLineToArgvW( GetCommandLineW(), &count );
+    if( args )
+    {
+        for( index = 1; index < count; ++index )
+        {
+            if( wcsncmp( args[ index ], L"--credential-update", 19 ) == 0 )
+            {
+                /* This process needs a stream GT even with inherited GT settings. */
+                SetEnvironmentVariableW( L"HARBOUR", L"//GT:CGI" );
+                hb_vmSetDefaultGT( "CGI" );
+                break;
+            }
+        }
+        LocalFree( args );
+    }
+HB_CALL_ON_STARTUP_END( HBBridgeCredentialSelectGT )
+
+#if defined( HB_PRAGMA_STARTUP )
+    #pragma startup HBBridgeCredentialSelectGT
+#elif defined( HB_DATASEG_STARTUP )
+    #define HB_DATASEG_BODY HB_DATASEG_FUNC( HBBridgeCredentialSelectGT )
+    #include "hbiniseg.h"
+#endif
+
+/* Main's parameters have already passed through the default VM codepage.
+ * Decode the original arguments strictly, including UTF-16 surrogate pairs. */
+HB_FUNC( HBBRIDGECREDENTIALWINDOWSARGS )
+{
+    int count = 0, index;
+    LPWSTR * args = CommandLineToArgvW( GetCommandLineW(), &count );
+    if( args && count == 4 )
+    {
+        PHB_ITEM result = hb_itemArrayNew( count - 1 );
+        for( index = 1; index < count; ++index )
+        {
+            int size = WideCharToMultiByte( CP_UTF8, WC_ERR_INVALID_CHARS, args[ index ], -1, NULL, 0, NULL, NULL );
+            char * utf8;
+            if( size <= 0 ) break;
+            utf8 = ( char * ) hb_xgrab( size );
+            if( WideCharToMultiByte( CP_UTF8, WC_ERR_INVALID_CHARS, args[ index ], -1, utf8, size, NULL, NULL ) != size )
+            {
+                hb_xfree( utf8 );
+                break;
+            }
+            hb_arraySetCLPtr( result, index, utf8, size - 1 );
+        }
+        if( index == count ) hb_itemReturn( result );
+        hb_itemRelease( result );
+    }
+    if( args ) LocalFree( args );
+}
+#endif
+
 static volatile LONG s_terminalInterrupted = 0;
 
 static BOOL WINAPI HBBridgeTerminalControl( DWORD event )

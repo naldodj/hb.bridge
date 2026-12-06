@@ -258,9 +258,16 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   obsoleto, segurança incompatível, lock ocupado ou inválido e temporário
   preexistente. Os dois diretórios ficaram vazios. A prova independente
   do publicador Linux passou nas 43 verificações no WSL.
-  O próximo passo é integrar o comando Windows com as restrições de
-  arquivo e segurança testadas e validá-lo no console do executável.
-  O aceite na implantação permanece pendente.
+  O executável Windows integra o leitor e o publicador NTFS testados.
+  Confere o arquivo e o descritor antes do prompt, seleciona o GT de
+  fluxo para o comando de atualização e lê caminhos UTF-8 a partir dos
+  argumentos originais do Windows. Em 2026-12-06, passaram as duas
+  verificações do executável com token comum, incluindo a recusa antes
+  do prompt num console privativo com configuração de GT herdada. A suíte
+  SQL passou nas 51 verificações. As duas fixtures de recusa NTFS passaram
+  nas 6 e 11, e a regressão do publicador no WSL passou nas 43.
+  A rodada elevada no console do executável e o aceite na implantação
+  permanecem pendentes.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
   Unicode, concorrência, limpeza e sanitização; homologar SQL real com segredos
   sintéticos quando possível no Windows, além de build, execução e identidade

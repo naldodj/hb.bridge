@@ -247,9 +247,15 @@ its own acceptance. See [credential review](docs/credentials.md).
   with a stale snapshot, incompatible security, occupied or malformed
   lock and an existing stage, and left both directories empty.
   The Linux standalone publisher passed all 43 checks on WSL.
-  The next step is to integrate the Windows command with the tested
-  file and security constraints and exercise it in the product console.
-  Deployment acceptance remains open.
+  The Windows executable now integrates the tested NTFS reader and
+  publisher. It checks file and descriptor eligibility before prompting,
+  selects a stream GT only for the update command and reads UTF-8 paths
+  from the original Windows arguments. On 2026-12-06 both product
+  checks with a standard token passed, including refusal before the
+  prompt in a private console with inherited GT settings. The SQL suite
+  passed 51 checks and both NTFS refusal fixtures passed all 6 and 11
+  checks. The WSL publisher regression passed 43 checks. The elevated
+  product console run and deployment acceptance remain open.
 - [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
   concurrent calls, cleanup and redaction; run real SQL acceptance with synthetic
   secrets where possible on Windows, plus Linux build/runtime and service identity

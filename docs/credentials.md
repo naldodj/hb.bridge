@@ -669,9 +669,8 @@ ten legacy NTFS publication checks. The test reopened the new bytes,
 decrypted with the original key and left both fixture directories empty.
 
 A native terminal reader accepts an interactive terminal only, disables
-echo while reading and restores the prior mode. It is linked into the Linux
-update command and the terminal probes. The Windows reader is exercised by
-the standalone probe. The reader accepts
+echo while reading and restores the prior mode. The local update commands
+and the standalone probes use this reader. It accepts
 nonempty UTF-8 up to 4096 bytes, preserving edge spaces and tabs; it rejects NUL
 and ASCII controls other than tab. Enter ends input; pending terminal input is
 discarded before echo is restored. On Unix, backspace removes
@@ -741,7 +740,7 @@ requires visibility of the filesystem's extended attributes and rejects
 files with unsupported metadata. It tests attribute visibility with an
 unnamed temporary inode in the same directory and reads the INI through the
 bounded snapshot. Files on tmpfs, Windows-mounted or network filesystems
-are outside the supported scope. Windows refuses this command before input.
+are outside the supported scope.
 [Linux extended attributes](https://man7.org/linux/man-pages/man7/xattr.7.html) ·
 [Unnamed temporary files](https://man7.org/linux/man-pages/man2/open.2.html).
 
@@ -761,6 +760,33 @@ maintenance window, including the interval before the rename. The synthetic
 product test is available through `test-credentials-sql.ps1 -ProductUpdate`.
 [Directory synchronization](https://man7.org/linux/man-pages/man2/fsync.2.html) ·
 [Cooperative file locking](https://man7.org/linux/man-pages/man2/flock.2.html) ·
+[Validation scripts](../scripts/README.md#credential-feasibility-probes).
+
+### Local password update on Windows
+
+```powershell
+.\hbbridge.exe --credential-update '--config=C:\hbbridge\hbbridge.ini' '--profile=mssql/example'
+```
+
+Use an offline maintenance window, a directory tree controlled by the
+operator and the same backup procedure as on Linux. The command requires
+the existing INI to be on a directly mapped local NTFS drive and accepts
+up to 1 MiB. It checks the path and the file's security descriptor before
+prompting. The supported INI has one link, one unnamed data stream and
+protected DACL and SACL with supported explicit access and audit ACEs.
+The replacement must reproduce the observed owner, group and ACLs. The
+operator's token must be assigned `SeSecurityPrivilege`, which the
+operation enables only on a private thread token.
+
+Keep `<file>.hbbridge.lock` in place. The publisher rechecks the target
+and lock before replacing the INI. All writers must honor the maintenance
+window through the rename. The command reports `PASS` with exit code 0
+after verifying the replacement. Exit code 1 covers refusal, including
+`CONFIG CHANGED` and `METADATA ACCESS UNAVAILABLE`.
+`PUBLISHED; verification incomplete` with exit code 2 means the rename
+completed and a subsequent check failed. Inspect the saved INI before
+another update. Use `--credential-test` to check the saved SQL login.
+[Windows security information](https://learn.microsoft.com/en-us/windows/win32/secauthz/security-information) ·
 [Validation scripts](../scripts/README.md#credential-feasibility-probes).
 
 Remaining local operations can use the same credential and configuration
