@@ -71,7 +71,7 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   após cada falha e nenhuma conexão ODBC foi iniciada. A suíte completa
   Harbour passou em 920 verificações no Windows. Seguem pendentes a
   homologação com identidades de serviço e o MSSQL real no Linux.
-- [ ] C04: oferecer utilitário local com entrada sem eco, segredos fora de
+- [x] C04: oferecer utilitário local com entrada sem eco, segredos fora de
   argumentos, gravação atômica e orientações para permissões de chave, backup,
   atualização manual e migração. Sem rotação automática de senha do banco.
   Disponibilizar teste explícito de conexão com perfil e credencial salvos,
@@ -266,12 +266,24 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   do prompt num console privativo com configuração de GT herdada. A suíte
   SQL passou nas 51 verificações. As duas fixtures de recusa NTFS passaram
   nas 6 e 11, e a regressão do publicador no WSL passou nas 43.
-  A rodada elevada no console do executável e o aceite na implantação
-  permanecem pendentes.
+  A rodada elevada do executável passou nas seis verificações, incluindo
+  publicação com releitura autenticada, argumentos inválidos, entrada
+  redirecionada, cancelamento, edição concorrente do INI e recusa de
+  descritor incompatível. A prova conferiu a supressão do eco e a
+  restauração do modo do console. C04 foi aceito nos escopos locais
+  registrados em Windows e Linux. O aceite de identidades de serviço e
+  sistemas de arquivos da implantação segue no C05.
 - [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
   Unicode, concorrência, limpeza e sanitização; homologar SQL real com segredos
   sintéticos quando possível no Windows, além de build, execução e identidade
   de serviço no Linux. Registrar ambientes e escopos ainda não cobertos.
+  Em 2026-12-06, passaram as 48 verificações do provedor no Windows, incluindo
+  recusa de chave incorreta, caminhos Unicode entre codepages e criação
+  concorrente de chave. Passaram as 23 verificações Windows em loopback com
+  chave ausente e tag de autenticação adulterada por TCP e HTTP, incluindo
+  sanitização, recuperação e ausência de chamadas ODBC. Permanecem
+  pendentes chave incorreta e solicitações concorrentes de perfis protegidos
+  no transporte, identidades da implantação e MSSQL real no Linux.
 - [ ] C06: atualizar documentação bilíngue de configuração, instalação,
   dependências e segurança, evidências e ChangeLogs. Documentar migração e
   retorno à configuração anterior; preservar o uso atual de arquivo protegido

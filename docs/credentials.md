@@ -627,7 +627,7 @@ token (`NTFS_PREPARED_STATUS=9`) and ten in a manual elevated PowerShell run
 assigned and initially disabled. The run verified the published bytes and
 decryption with the original key, refusal with an occupied lock or a stale
 snapshot, and removal of the synthetic INI and lock with no stage left.
-Windows product CLI acceptance remains open.
+This evidence covers the synthetic publisher fixture.
 
 A separate test entry, `--snapshot-ini`, checks eligibility for an existing
 INI with an ordinary UTF-8 absolute path. It requires a drive letter mapped
@@ -789,6 +789,12 @@ another update. Use `--credential-test` to check the saved SQL login.
 [Windows security information](https://learn.microsoft.com/en-us/windows/win32/secauthz/security-information) ·
 [Validation scripts](../scripts/README.md#credential-feasibility-probes).
 
+On 2026-12-06, an elevated Windows run of the product passed all six
+synthetic cases. It verified authenticated reload after the update,
+rejection of invalid arguments and an ineligible INI, refusal of redirected
+input, cancellation and detection of a concurrent edit. The private console
+cases verified echo suppression, mode restoration and sanitized output.
+
 Remaining local operations can use the same credential and configuration
 services as the host to import a key, add or delete a credential and
 optionally replace the encryption master key. A credential update records a
@@ -802,15 +808,8 @@ the DBMonitor workflow without depending on DBAccess storage or decrypting
 its passwords. Authentication, authorization and audit of remote management
 belong to a later stage; the first editor is local.
 
-The connection test will resolve the saved profile and credential, run a
-harmless query and release the connection. It will report sanitized success or
-failure without starting listeners, exposing secrets or modifying database
-data. Implementation and acceptance belong to the SQL integration.
-
-Back up ciphertext and keys under separate access controls. Moving the INI
-alone must not transfer usable passwords; migration needs an explicit key
-import/export procedure. A key file available to the same compromised process
-cannot prevent that process from decrypting credentials. Encryption at rest,
+Back up ciphertext and keys under separate access controls. A compromised
+process with access to the key can decrypt its credentials. Encryption at rest,
 file permissions and ODBC TLS solve different parts of the problem.
 
 The version 1 envelope and its 32-byte key are designed to be portable across
@@ -824,10 +823,18 @@ Windows with managed Harbour r2609292008 and Ubuntu WSL with global Harbour
 r2610242111. It verifies the provider format and context binding, not an INI
 migration utility or a live SQL connection.
 
+For a manual migration, transfer the encrypted INI and its matching key
+through separately protected channels. Provision access for the destination
+service identity, update the local key path and SQL connection settings,
+and preserve the fields that bind the envelope to its context. Run
+`--credential-test` against the migrated profile before switching the
+service. Retain the original configuration and key until acceptance. To
+revert the switch, restore that pair and verify the saved profile again.
+
 ### Recovery after interrupted key creation
 
-The following applies to the experimental local provider; there is no integrated
-credential editor yet. A staged `key-name.tmp.*` file contains key material.
+These steps apply to the local file-key provider. A staged
+`key-name.tmp.*` file contains key material.
 Do not display its contents, move it to an unprotected directory or remove it
 while another process may still be creating the key.
 
@@ -843,7 +850,7 @@ while another process may still be creating the key.
    needed for recovery, remove that specific file with authorized filesystem
    tools. If this was a confirmed first creation with no dependent ciphertext,
    creation can then be retried; otherwise preserve the original key.
-5. Verify the key permissions and, once the SQL integration is available, test
+5. Verify the key permissions and use `--credential-test` to test
    the configured connection. The protocol does not yet guarantee directory
    metadata durability after power loss; validate the actual filesystem.
 
