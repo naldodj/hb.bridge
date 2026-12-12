@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-12 18:02 UTC naldodj (Record the protected MSSQL run in a transient systemd unit)
+  ; Record the read-only SQL test, private key ownership and denial
+    for an unrelated Linux account.
+
 2026-12-12 11:49 UTC naldodj (Exercise concurrent protected SQL credential failures)
   + Start a mixed TCP and HTTP cohort and verify each sanitized failure
     and matching Echo before shutting down the listeners.
