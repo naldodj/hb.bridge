@@ -40,15 +40,14 @@ Veja a [arquitetura e os limites das extensões](docs/architecture.pt-BR.md).
 | TCP Protheus | Cliente TLPP com contrato JSON/gzip `HBBRIDGE/1`. |
 | Harbour nativo | NETIO incorporado para RPC registrado e acesso nativo a arquivos remotos. |
 | HTTP/REST | Listener hbhttpd opcional, cliente HTTP TLPP, gzip e painel de status autenticado. |
-| SQL | Perfis MSSQL/ODBC e SQLite, parâmetros/resultados tipados e paginação no SGBD. |
+| SQL | Perfis MSSQL/ODBC e SQLite, parâmetros/resultados tipados, paginação no SGBD e proteção de credenciais MSSQL com chave em arquivo. |
 | Apresentação Protheus | Navegação de dataset, tabelas/browse nativos e metadados/exemplos SX3 resolvidos pelo chamador. |
 | Addons e medições | Execução de fontes/HRB Harbour e exemplos reproduzíveis de benchmark CLI/visual. |
 
-O projeto está em desenvolvimento ativo. Os [registros de homologação](docs/acceptance.pt-BR.md)
+O projeto está em desenvolvimento ativo. Os registros de homologação
 identificam versões, plataformas e limitações testadas. Instalação como
-serviço, armazenamento protegido de credenciais, transporte
-LOB geral e integração HBDAP permanecem futuros; veja [WIP](WIP.pt-BR.md) e
-[roadmap](TODO.pt-BR.md).
+serviço, transporte LOB geral e integração HBDAP permanecem futuros.
+[Registros de homologação](docs/acceptance.pt-BR.md) · [WIP](WIP.pt-BR.md) · [Roadmap](TODO.pt-BR.md)
 
 ## Primeira execução
 

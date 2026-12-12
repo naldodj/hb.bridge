@@ -2046,3 +2046,17 @@ and the separate manual and synthetic scopes, are recorded in the
 The native Harbour/C/Zig integration suite also passed 789 checks with zero
 failures. Package 002 is closed in these Windows/MSSQL scopes; other sharing
 combinations, unmatched ERP rows and other platforms remain unproven.
+
+## Package 004 / SQL credential acceptance through 2026-12-12
+
+| Check | Recorded result |
+| --- | --- |
+| C04 local credential utility | Accepted within the recorded Windows and Linux scopes. The elevated Windows product run passed all six checks, covering publication and authenticated reload, invalid arguments, redirected input, cancellation, a concurrent INI edit and refusal of an ineligible security descriptor. Console checks confirmed echo suppression and mode restoration. The standalone Linux publisher passed 43 WSL checks. |
+| C05 concurrent failures on TCP and HTTP | On 2026-12-12, three runs per platform passed all 50 checks on both Windows and Ubuntu WSL2. Six clients ran together, one per transport and fault, covering a missing key, a modified authentication tag and an unrelated valid key. Each client received a sanitized failure and its own Echo response. The fixtures cleaned up and ODBC stayed uninitialized. |
+| C05 live protected MSSQL | A native Ubuntu WSL2 build used Microsoft ODBC Driver 18 over mirrored loopback to SQL Server on Windows. The read-only protected profile passed under an unprivileged Linux account on 2026-12-12, following the root run on 2026-12-06. The checks exercised the local `--credential-test` command and `RPCRDD.Query` with `SELECT 1 AS ID`. The fixtures removed the encrypted profile and both temporary keys. |
+| C05 transient systemd unit | On 2026-12-12, the unit repeated the live MSSQL check under an unprivileged account. A key created by the product belonged to that account and had mode `0600`. A separate Linux identity could not read it in the private test directory. The unit and its artifacts were removed. |
+
+Acceptance under the actual deployed service identities and filesystems
+remains open in C05. The local credential workflow and its operating
+requirements are documented in [Credentials](credentials.md), with progress
+tracked in [WIP](../WIP.md).
