@@ -179,8 +179,9 @@ abrir a chave nem conectar ao banco; chave ausente ou incorreta e envelope
 inválido impedem a conexão. Portanto, `--config-info` não testa a credencial nem
 a conexão com o banco.
 
-A fixture isolada `-CredentialTransport` testa chave ausente e tag de
-autenticação adulterada em `RPCRDD.Query` pelos listeners TCP e HTTP em
+A fixture isolada `-CredentialTransport` testa chave ausente, tag de
+autenticação adulterada e uma chave de arquivo válida que não corresponde
+ao envelope em `RPCRDD.Query` pelos listeners TCP e HTTP em
 loopback. Ambos retornam o contrato sanitizado `CONNECTION_FAILED`. Um Echo
 é concluído após cada erro. A fixture verifica os dados de resposta e o
 estado de conexão ODBC. O executor procura marcadores de credenciais
@@ -737,8 +738,17 @@ Não inicia listeners nem aceita senha ou SQL na linha de comando. O resultado
 código 1. É um primeiro teste de conexão, não um editor de credenciais; exige
 perfil MSSQL protegido configurado e chave acessível. O ciclo SQL normal libera
 a concessão da conexão após a consulta. O pooling configurado segue a política
-do driver no processo até o encerramento do comando. O aceite com identidade
-de serviço e MSSQL no Linux permanece pendente.
+do driver no processo até o encerramento do comando.
+
+O executável nativo do Ubuntu WSL2 passou na prova MSSQL somente de
+leitura como root em 2026-12-06 e como conta Linux sem privilégios em
+2026-12-12. O Microsoft ODBC Driver 18 acessou o SQL Server no Windows
+pelo loopback da rede espelhada. A fixture usou um perfil cifrado
+descartável derivado do login de teste existente, verificou
+`--credential-test` e `RPCRDD.Query` no processo com `SELECT 1 AS ID`
+e removeu o perfil e as duas chaves temporárias. O aceite sob as
+identidades de serviço da implantação permanece pendente.
+[Rede do WSL](https://learn.microsoft.com/en-us/windows/wsl/networking).
 
 ### Atualização local de senha no Linux
 

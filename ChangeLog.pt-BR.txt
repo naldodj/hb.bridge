@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-12 11:42 UTC naldodj (Validar o acesso protegido ao SQL Server pelo Ubuntu WSL2)
+  ; Registrar a consulta somente de leitura com uma conta Linux sem privilégios.
+  + Exercitar uma chave de arquivo incorreta pelas rotas sintéticas TCP e HTTP.
+
 2026-12-06 10:21 UTC naldodj (Registrar o aceite do editor local de credenciais no Windows)
   ; Registrar seis verificações elevadas do executável e concluir C04 no escopo testado.
   + Documentar migração manual e recuperação de um perfil protegido existente.

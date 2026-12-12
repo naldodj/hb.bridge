@@ -2,13 +2,13 @@
 
 PROCEDURE HBBridgeCredentialTransportTests( nFailures, nChecks )
 
-    LOCAL aCases := { "missing", "altered" }
+    LOCAL aCases := { "missing", "altered", "wrong-key" }
 
-    LOCAL cCase, cError, cKey, cPath, cToken
+    LOCAL cCase, cError, cKey, cPath, cToken, cWrongKey
 
     LOCAL hConfig, hFile, hHTTP, hRegistry, hTCP
 
-    LOCAL lKeyCreated := .F., lPrepared := .T.
+    LOCAL lKeyCreated := .F., lPrepared := .T., lWrongKeyCreated := .F.
 
     LOCAL nHandle := hb_FTempCreateEx( @cPath, hb_cwd(), "HBWirePrivate", ".json" )
 
@@ -20,6 +20,7 @@ PROCEDURE HBBridgeCredentialTransportTests( nFailures, nChecks )
     ENDIF
     FClose( nHandle )
     cKey := cPath + ".HBWirePrivate.key"
+    cWrongKey := cPath + ".HBWirePrivate.other.key"
     cToken := "HBWirePrivate" + Left( hb_MD5( cPath ), 16 )
     BEGIN SEQUENCE WITH {|oError| Break( oError ) }
         lKeyCreated := HBBridgeCredentialCreateKey( cKey, @cError )
@@ -28,11 +29,16 @@ PROCEDURE HBBridgeCredentialTransportTests( nFailures, nChecks )
         IF ! lKeyCreated .OR. hb_FileExists( cKey + ".absent" )
             BREAK
         ENDIF
+        lWrongKeyCreated := HBBridgeCredentialCreateKey( cWrongKey, @cError )
+        M1Assert( lWrongKeyCreated, "credential transport creates an independent file key", @nFailures, @nChecks )
+        IF ! lWrongKeyCreated
+            BREAK
+        ENDIF
         hFile := { "sqlProfiles" => {=>}, "credentials" => {=>}, "credentialKeys" => {=>} }
         FOR EACH cCase IN aCases
-            lPrepared := WireProfile( hFile, cCase, cKey, cToken ) .AND. lPrepared
+            lPrepared := WireProfile( hFile, cCase, cKey, cWrongKey, cToken ) .AND. lPrepared
         NEXT
-        M1Assert( lPrepared, "original credentials authenticate before injecting both faults", @nFailures, @nChecks )
+        M1Assert( lPrepared, "original credentials authenticate before fault injection", @nFailures, @nChecks )
         IF ! lPrepared .OR. ! hb_MemoWrit( cPath, hb_jsonEncode( hFile ) )
             M1Assert( .F., "credential transport writes the fixture", @nFailures, @nChecks )
             BREAK
@@ -68,6 +74,9 @@ PROCEDURE HBBridgeCredentialTransportTests( nFailures, nChecks )
         IF HB_ISHASH( hTCP )
             M1Assert( HBBridgeServerStop( hTCP ), "credential TCP listener stops", @nFailures, @nChecks )
         ENDIF
+        IF lWrongKeyCreated
+            M1Assert( FErase( cWrongKey ) == 0, "credential transport removes independent key", @nFailures, @nChecks )
+        ENDIF
         IF lKeyCreated
             M1Assert( FErase( cKey ) == 0, "credential transport removes owned key", @nFailures, @nChecks )
         ENDIF
@@ -75,26 +84,31 @@ PROCEDURE HBBridgeCredentialTransportTests( nFailures, nChecks )
     END SEQUENCE
 RETURN
 
-STATIC FUNCTION WireProfile( hFile, cCase, cKey, cToken )
+STATIC FUNCTION WireProfile( hFile, cCase, cKey, cWrongKey, cToken )
 
     LOCAL cAlias := "wire/" + cCase, cBytes, cEnvelope, cError, cId := cToken + "ref" + cCase
     LOCAL cKeyId := cToken + "key" + cCase, cPassword := cToken + "pass" + cCase, cUser := cToken + "user" + cCase
+    LOCAL cKeyLocation := cKey
 
     cEnvelope := HBBridgeCredentialEncrypt( cKey, cAlias, cId, cKeyId, cUser, cPassword, @cError )
     IF ! HB_ISSTRING( cEnvelope ) .OR. ;
         ! ( HBBridgeCredentialDecrypt( cKey, cAlias, cId, cKeyId, cUser, cEnvelope, @cError ) == cPassword )
         RETURN .F.
     ENDIF
-    IF cCase == "altered"
+    DO CASE
+    CASE cCase == "missing"
+        cKeyLocation := cKey + ".absent"
+    CASE cCase == "wrong-key"
+        cKeyLocation := cWrongKey
+    CASE cCase == "altered"
         cBytes := hb_base64Decode( hb_BSubStr( cEnvelope, 8 ) )
         hb_BPoke( @cBytes, hb_BLen( cBytes ), hb_bitXor( hb_BCode( hb_BRight( cBytes, 1 ) ), 1 ) )
         cEnvelope := "enc:v1:" + hb_base64Encode( cBytes )
-    ENDIF
+    ENDCASE
     hFile[ "sqlProfiles" ][ cAlias ] := { "driver" => "mssql", "dsn" => Left( cToken, 24 ), ;
         "authentication" => "sql", "credential" => cId }
     hFile[ "credentials" ][ cId ] := { "user" => cUser, "password" => cEnvelope, "keyId" => cKeyId }
-    hFile[ "credentialKeys" ][ cKeyId ] := { "provider" => "file", ;
-        "location" => iif( cCase == "missing", cKey + ".absent", cKey ) }
+    hFile[ "credentialKeys" ][ cKeyId ] := { "provider" => "file", "location" => cKeyLocation }
 RETURN .T.
 
 STATIC PROCEDURE WireCase( cCase, nPort, hConfig, nFailures, nChecks )

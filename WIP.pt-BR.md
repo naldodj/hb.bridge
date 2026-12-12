@@ -47,8 +47,8 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   48 verificações no Windows e no WSL como root com Harbour global e Zig 0.16,
   incluindo acesso entre code pages. A prova valida o formato do provedor, não a migração do INI
   nem a autenticação SQL. Identidades reais de serviço e filesystems de
-  instalação ainda exigem aceite. O provedor está integrado ao SQL estruturado;
-  a edição interativa de credenciais ainda não foi implementada.
+  instalação ainda exigem aceite. O provedor está integrado ao SQL estruturado
+  e ao editor local aceito no C04.
 - [ ] C03: integrar o provedor a um perfil MSSQL com autenticação SQL e escape
   ODBC correto. Preservar autenticação integrada e configurações existentes;
   rejeitar combinações ambíguas e não expor segredos em diagnósticos, erros,
@@ -59,9 +59,9 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   de leitura passaram no Windows. Referências estruturadas em INI/JSON agora
   sobrevivem às normalizações e são resolvidas apenas na conexão; testes
   sintéticos cobrem escape, conflitos, chave ausente, envelope alterado e
-  sanitização. A suíte focada passou 24 verificações no Windows e no Ubuntu WSL
-  como root, com toolchain Harbour/Zig gerenciada e isolada; não houve teste
-  de servidor MSSQL no Linux. Uma prova Windows/MSSQL somente de leitura cifra em memória a
+  sanitização. A suíte sintética focada passou 24 verificações no Windows e
+  no Ubuntu WSL como root, com toolchain Harbour/Zig gerenciada e isolada.
+  Uma prova Windows/MSSQL somente de leitura cifra em memória a
   senha configurada, cria um perfil JSON protegido temporário e usa a consulta
   normal. A fixture isolada em loopback passou em 23 verificações por
   execução no Windows e no Ubuntu WSL, com chave ausente e tag adulterada
@@ -69,8 +69,9 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   `CONNECTION_FAILED` sanitizado, com status 500 no HTTP. Respostas e saída
   capturada não continham marcadores de credencial sintética, Echo respondeu
   após cada falha e nenhuma conexão ODBC foi iniciada. A suíte completa
-  Harbour passou em 920 verificações no Windows. Seguem pendentes a
-  homologação com identidades de serviço e o MSSQL real no Linux.
+  Harbour passou em 920 verificações no Windows. A conexão posterior com
+  SQL Server real a partir do Linux está registrada no C05. O aceite das
+  identidades de serviço da implantação permanece pendente.
 - [x] C04: oferecer utilitário local com entrada sem eco, segredos fora de
   argumentos, gravação atômica e orientações para permissões de chave, backup,
   atualização manual e migração. Sem rotação automática de senha do banco.
@@ -281,9 +282,19 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   recusa de chave incorreta, caminhos Unicode entre codepages e criação
   concorrente de chave. Passaram as 23 verificações Windows em loopback com
   chave ausente e tag de autenticação adulterada por TCP e HTTP, incluindo
-  sanitização, recuperação e ausência de chamadas ODBC. Permanecem
-  pendentes chave incorreta e solicitações concorrentes de perfis protegidos
-  no transporte, identidades da implantação e MSSQL real no Linux.
+  sanitização, recuperação e ausência de chamadas ODBC.
+  A suíte ampliada passou nas 31 verificações no Windows e no Ubuntu WSL2
+  em 2026-12-12. Ambos os transportes recusaram uma chave de arquivo válida
+  que não correspondia ao envelope, retornaram erro sanitizado e responderam
+  ao Echo após a falha.
+  O executável nativo do Ubuntu WSL2 usou o Microsoft ODBC Driver 18 para
+  acessar o SQL Server no Windows pelo loopback da rede espelhada. A prova
+  somente de leitura com perfil protegido passou como root em 2026-12-06
+  e com uma conta Linux sem privilégios em 2026-12-12. Ambas executaram
+  o comando de conexão do produto e `RPCRDD.Query` com `SELECT 1 AS ID`.
+  O perfil cifrado e as duas chaves temporárias foram removidos. Seguem
+  pendentes requisições concorrentes de perfis protegidos e o aceite das
+  identidades reais da implantação.
 - [ ] C06: atualizar documentação bilíngue de configuração, instalação,
   dependências e segurança, evidências e ChangeLogs. Documentar migração e
   retorno à configuração anterior; preservar o uso atual de arquivo protegido
