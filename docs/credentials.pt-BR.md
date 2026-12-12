@@ -760,8 +760,8 @@ fixture com uma identidade sem privilégios. A unidade usou
 diretório de teste e o INI de origem montado somente para leitura.
 Uma chave criada pelo produto tinha modo `0600` e pertencia à conta
 da unidade. Outra identidade teve a leitura recusada no diretório
-privativo. A unidade e os arquivos de teste foram removidos. O aceite
-sob as identidades de serviço da implantação permanece pendente.
+privativo. A unidade e os arquivos de teste foram removidos. O procedimento
+abaixo cobre a verificação com a conta de serviço escolhida na instalação.
 
 ### Atualização local de senha no Linux
 
@@ -904,6 +904,16 @@ remova enquanto outro processo possa estar criando a chave.
    do diretório após perda de energia; valide o filesystem utilizado.
 
 ### Homologação com a identidade de serviço da implantação
+
+Defina os locais do INI e da chave durante a instalação. Valide-os com um
+perfil descartável na estrutura de diretórios escolhida. Para o editor no
+Windows, use o caminho direto do INI em NTFS local. Se o caminho configurado
+passar por um link simbólico ou uma junção, informe explicitamente o caminho
+físico para a atualização offline. Para o editor Linux, use um diretório em
+um sistema de arquivos local compatível da família ext. Um diretório
+privativo sob `/var/lib/hbbridge` é uma opção para uma instalação persistente.
+No WSL, confira a montagem com `findmnt -T <diretório>`, pois pontos sob
+`/mnt` e diretórios temporários podem usar outros sistemas de arquivos.
 
 1. Registre a revisão do hbBridge, a conta, o gerenciador de serviços e os
    sistemas de arquivos do INI e da chave. Prepare um perfil protegido

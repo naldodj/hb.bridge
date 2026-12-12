@@ -2055,8 +2055,9 @@ combinations, unmatched ERP rows and other platforms remain unproven.
 | C05 concurrent failures on TCP and HTTP | On 2026-12-12, three runs per platform passed all 50 checks on both Windows and Ubuntu WSL2. Six clients ran together, one per transport and fault, covering a missing key, a modified authentication tag and an unrelated valid key. Each client received a sanitized failure and its own Echo response. The fixtures cleaned up and ODBC stayed uninitialized. |
 | C05 live protected MSSQL | A native Ubuntu WSL2 build used Microsoft ODBC Driver 18 over mirrored loopback to SQL Server on Windows. The read-only protected profile passed under an unprivileged Linux account on 2026-12-12, following the root run on 2026-12-06. The checks exercised the local `--credential-test` command and `RPCRDD.Query` with `SELECT 1 AS ID`. The fixtures removed the encrypted profile and both temporary keys. |
 | C05 transient systemd unit | On 2026-12-12, the unit repeated the live MSSQL check under an unprivileged account. A key created by the product belonged to that account and had mode `0600`. A separate Linux identity could not read it in the private test directory. The unit and its artifacts were removed. |
+| C05 Windows path on fixed NTFS | `C:\tmp` was a symbolic link to `F:\tmp`. With a disposable INI, the bounded editor read refused the symbolic ancestor. The direct path passed the path checks and reached the expected audit-privilege refusal under a standard token. The two product CLI checks passed. The earlier elevated run covers successful NTFS publication. |
+| C05 WSL native filesystem | The private fixture directory under `/var/tmp` was on ext4. The publisher passed 42 checks under an unprivileged account, and a separate account could not traverse the directory. The product editor passed all eight checks under the maintenance identity with elevated privileges. |
 
-Acceptance under the actual deployed service identities and filesystems
-remains open in C05. The local credential workflow and its operating
-requirements are documented in [Credentials](credentials.md), with progress
-tracked in [WIP](../WIP.md).
+Package 004 is accepted in the recorded reference environments. Each operator
+verifies the selected locations, permissions and service identity at
+installation time. See [Credentials](credentials.md) and [WIP](../WIP.md).

@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-12 18:17 UTC naldodj (Aceitar o armazenamento de credenciais nos ambientes de referência)
+  ; Registrar a prova do caminho direto e simbólico em NTFS e a validação
+    em ext4 nativo no WSL. Verificar caminhos e identidades por instalação.
+
 2026-12-12 18:06 UTC naldodj (Preparar o guia de homologação de credenciais na implantação)
   + Documentar os testes sob as identidades de serviço e manutenção e
     alinhar os guias de configuração, dependências, segurança e homologação.

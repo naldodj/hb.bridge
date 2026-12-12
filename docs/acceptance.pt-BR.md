@@ -2147,8 +2147,10 @@ permanecem sem comprovação.
 | Falhas concorrentes C05 via TCP e HTTP | Em 2026-12-12, três execuções por plataforma passaram nas 50 verificações no Windows e no Ubuntu WSL2. Seis clientes executaram em conjunto, um por transporte e tipo de falha, cobrindo chave ausente, tag de autenticação alterada e chave válida diferente da esperada. Cada cliente recebeu uma falha sanitizada e sua própria resposta de Echo. As fixtures foram removidas e o ODBC permaneceu sem inicialização. |
 | MSSQL real com credencial protegida em C05 | O build nativo no Ubuntu WSL2 usou o Microsoft ODBC Driver 18 por loopback espelhado para acessar o SQL Server no Windows. O perfil protegido, com consulta somente de leitura, passou sob conta Linux sem privilégios em 2026-12-12, após a execução como root em 2026-12-06. As verificações usaram o comando local `--credential-test` e `RPCRDD.Query` com `SELECT 1 AS ID`. As fixtures removeram o perfil cifrado e as duas chaves temporárias. |
 | Unidade transitória do systemd em C05 | Em 2026-12-12, a unidade repetiu a verificação real de MSSQL sob conta sem privilégios. Uma chave criada pelo produto pertencia a essa conta e tinha modo `0600`. Outra identidade Linux não conseguiu lê-la no diretório privado de teste. A unidade e seus artefatos foram removidos. |
+| Caminho Windows em NTFS local no C05 | `C:\tmp` era um link simbólico para `F:\tmp`. A leitura limitada do editor recusou o caminho pelo link com um INI descartável. O caminho direto passou pelas checagens do caminho e chegou à recusa esperada por falta do privilégio de auditoria no token comum. As duas verificações da CLI passaram. A rodada elevada anterior cobre a publicação bem-sucedida em NTFS. |
+| Sistema de arquivos nativo do WSL no C05 | O diretório privativo da fixture em `/var/tmp` estava em ext4. O publicador passou em 42 verificações sob conta sem privilégios. Outra conta teve o acesso ao diretório recusado. O editor do produto passou nas oito verificações sob a identidade de manutenção com privilégios. |
 
-O aceite com as identidades de serviço e os sistemas de arquivos efetivamente
-implantados permanece em aberto em C05. O procedimento local e seus requisitos
-operacionais constam no [guia de credenciais](credentials.pt-BR.md), e o andamento
-está registrado no [WIP](../WIP.pt-BR.md).
+O pacote 004 foi aceito nos ambientes de referência registrados. Cada operador
+verifica os locais, as permissões e a identidade de serviço escolhidos durante
+a instalação. Veja o [guia de credenciais](credentials.pt-BR.md) e o
+[WIP](../WIP.pt-BR.md).
