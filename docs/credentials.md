@@ -730,8 +730,16 @@ respectively. Microsoft ODBC Driver 18 reached the Windows SQL Server
 through mirrored loopback. The fixture used a disposable encrypted profile
 derived from the existing test login, verified `--credential-test` and
 in-process `RPCRDD.Query` with `SELECT 1 AS ID`, and removed the temporary
-profile and both keys. Acceptance under the deployed service identities
-remains open. [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking).
+profile and both keys. [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking).
+
+On 2026-12-12 a disposable systemd unit on WSL2 also ran the fixture
+under an unprivileged identity. The unit used `NoNewPrivileges` and
+`ProtectSystem=strict`, with writes confined to the test directory
+and the source INI mounted read-only. A product-created key had mode
+`0600` and the unit account as owner. A different identity could not
+read the key inside the private directory. The unit was collected and
+the test files were removed. Acceptance under the deployed service
+identities remains open.
 
 ### Local password update on Linux
 

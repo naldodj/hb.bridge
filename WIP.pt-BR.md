@@ -296,9 +296,14 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   somente de leitura com perfil protegido passou como root em 2026-12-06
   e com uma conta Linux sem privilégios em 2026-12-12. Ambas executaram
   o comando de conexão do produto e `RPCRDD.Query` com `SELECT 1 AS ID`.
-  O perfil cifrado e as duas chaves temporárias foram removidos. Segue
-  pendente o aceite com as identidades reais de serviço e os sistemas de
-  arquivos da implantação.
+  O perfil cifrado e as duas chaves temporárias foram removidos. Em
+  2026-12-12, uma unidade systemd transitória repetiu a consulta MSSQL
+  real com uma conta sem privilégios. Uma chave criada pelo produto
+  pertencia a essa conta e tinha modo `0600`. Uma segunda identidade
+  Linux teve o acesso de leitura recusado no diretório privativo de
+  teste. A unidade e os artefatos foram removidos. Segue pendente o
+  aceite com as identidades de serviço e os sistemas de arquivos da
+  implantação real.
 - [ ] C06: atualizar documentação bilíngue de configuração, instalação,
   dependências e segurança, evidências e ChangeLogs. Documentar migração e
   retorno à configuração anterior; preservar o uso atual de arquivo protegido

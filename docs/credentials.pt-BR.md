@@ -750,9 +750,17 @@ leitura como root em 2026-12-06 e como conta Linux sem privilégios em
 pelo loopback da rede espelhada. A fixture usou um perfil cifrado
 descartável derivado do login de teste existente, verificou
 `--credential-test` e `RPCRDD.Query` no processo com `SELECT 1 AS ID`
-e removeu o perfil e as duas chaves temporárias. O aceite sob as
-identidades de serviço da implantação permanece pendente.
+e removeu o perfil e as duas chaves temporárias.
 [Rede do WSL](https://learn.microsoft.com/en-us/windows/wsl/networking).
+
+Em 2026-12-12, uma unidade systemd descartável no WSL2 também rodou a
+fixture com uma identidade sem privilégios. A unidade usou
+`NoNewPrivileges` e `ProtectSystem=strict`, com escrita restrita ao
+diretório de teste e o INI de origem montado somente para leitura.
+Uma chave criada pelo produto tinha modo `0600` e pertencia à conta
+da unidade. Outra identidade teve a leitura recusada no diretório
+privativo. A unidade e os arquivos de teste foram removidos. O aceite
+sob as identidades de serviço da implantação permanece pendente.
 
 ### Atualização local de senha no Linux
 
