@@ -140,8 +140,9 @@ integrada continua disponível onde a instalação puder configurá-la.
 
 ## Contrato de credencial SQL estruturada
 
-O parser estrito de INI aceita as seções e campos a seguir. O envelope exibido
-é ilustrativo e não uma credencial utilizável; o editor local ainda está pendente.
+O parser estrito de INI aceita as seções e campos a seguir. O envelope
+exibido é ilustrativo. O [editor local](#utilitário-de-administração)
+atualiza credenciais protegidas existentes.
 
 ```ini
 [SQL/protheus]
@@ -902,6 +903,34 @@ remova enquanto outro processo possa estar criando a chave.
    a conexão configurada. O protocolo ainda não garante a durabilidade dos metadados
    do diretório após perda de energia; valide o filesystem utilizado.
 
+### Homologação com a identidade de serviço da implantação
+
+1. Registre a revisão do hbBridge, a conta, o gerenciador de serviços e os
+   sistemas de arquivos do INI e da chave. Prepare um perfil protegido
+   descartável no volume de destino, com um login autorizado a executar
+   uma consulta somente de leitura. Confirme o DSN ou os parâmetros ODBC
+   estruturados sob a conta de serviço.
+2. Confirme que a conta de serviço tem acesso ao INI e à chave no
+   contexto da implantação. No Windows, confira a DACL protegida da
+   chave e as entradas de acesso explícitas para as identidades
+   permitidas. No Linux, use modo `0600` para a chave e confirme que ela
+   pertence à conta prevista. Verifique a recusa de acesso aos arquivos
+   privados para outra conta sem privilégios e fora do serviço.
+3. Execute `--credential-test` para o perfil protegido sob a identidade
+   real do serviço, com a configuração de driver e as restrições de
+   acesso aos arquivos da implantação. Registre saída 0 e `PASS` para a
+   consulta somente de leitura. Mantenha na evidência apenas o resultado
+   e os metadados do ambiente.
+4. Se a instalação usar o editor local, verifique também a atualização
+   offline documentada, com a identidade de manutenção autorizada e
+   o INI descartável no mesmo volume. Confira as permissões após a
+   publicação e teste a conexão novamente com a identidade de serviço.
+   Em caso de erro, aplique o procedimento de atualização e recuperação
+   da plataforma.
+
+O [histórico de homologação de credenciais](acceptance.pt-BR.md) registra
+os ambientes validados.
+
 ## Homologação MSSQL atual
 
 Instale driver ODBC da arquitetura do servidor e configure DSN, ou os campos
@@ -971,8 +1000,6 @@ Protheus para MSSQL** e repetiram os **29 checks SQLite**, threads 660 e
 3192 respectivamente. Mais tarde no mesmo dia, execuções manuais passaram
 nos **13 checks HTTP de cada entrada**
 `U_HBBridgeHTTPTestMSSQL()` e `U_HBBridgeHTTPTestSQLite()`, threads 25976 e
-9916. Essas execuções manuais separadas no AppServer homologam as rotas TCP/HTTP
-exercitadas; autenticação integrada, identidades de serviço Windows/Linux,
-HTTPS, gerenciamento de credenciais cifradas e cenários ampliados de falha/tipos
-continuam pendentes. Veja [homologação](acceptance.pt-BR.md) para evidências
-atribuíveis e trabalho restante.
+9916. Essas execuções manuais separadas no AppServer homologam as rotas
+TCP/HTTP exercitadas. Veja [homologação](acceptance.pt-BR.md) para os
+resultados posteriores de credenciais e os casos de integração pendentes.

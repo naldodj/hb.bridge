@@ -91,6 +91,20 @@ Balanceamento sem afinidade só se aplica onde não exista tal dependência ou
 onde um mecanismo específico a resolva. Jobs duráveis precisam de armazenamento
 e recuperação próprios; transações/handles não sobrevivem por guardar seu ID.
 
+## Credenciais SQL em repouso
+
+Perfis MSSQL estruturados aceitam senha com criptografia autenticada e chave
+em arquivo separado no Windows e no Linux. O utilitário local permite criar
+uma chave, atualizar a senha em um INI elegível e testar o perfil protegido
+salvo. Siga os procedimentos de permissões da chave, migração e reversão.
+Consulte o [guia de credenciais](credentials.pt-BR.md) e o
+[aceite do pacote 004](acceptance.pt-BR.md#pacote-004--aceite-das-credenciais-sql-até-2026-12-12).
+
+O aceite ainda depende da validação sob as identidades de serviço e nos
+sistemas de arquivos implantados. A proteção dos canais e o armazenamento
+de credenciais do NETIO, da administração, do HTTP e do cliente AppServer
+têm critérios de aceite próprios.
+
 ## TLS e JWT
 
 A TOTVS documenta [TSSLClient](https://tdn.totvs.com/display/tec/Classe+TSSLClient)

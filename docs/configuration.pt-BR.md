@@ -464,9 +464,9 @@ com argumentos omitidos, Linux e falhas/relógio/tipos ampliados permanecem pend
 
 **Comportamento atual:** INI/JSON aceitam campos MSSQL estruturados com referência
 de credencial cifrada, usuário/senha em texto aberto ou string de conexão ODBC.
-O utilitário local e a interface gráfica de administração permanecem pendentes.
-Autenticação integrada usa a identidade do servidor. O AppServer usa somente
-SQLProfile para selecionar o perfil. Veja o [contrato de credenciais](credentials.pt-BR.md#contrato-de-credencial-sql-estruturada).
+A autenticação integrada usa a identidade do processo servidor. O AppServer
+usa `SQLProfile` para selecionar o perfil. O [contrato de credenciais](credentials.pt-BR.md#contrato-de-credencial-sql-estruturada)
+define as configurações do perfil protegido e da chave em arquivo.
 
 Essa separação do banco não elimina outros segredos cliente: `HTTPToken` no
 AppServer também está em texto aberto. O mesmo desenho de provedores deve
@@ -486,18 +486,23 @@ armazenaria com segurança a credencial instalada e permitiria sua leitura.
 OpenBao, mecanismo de segredos de banco, credenciais dinâmicas e plugin MSSQL
 não são pré-requisitos do provedor inicial nem do aceite MSSQL atual.
 
-Um utilitário local deve solicitar senhas com segurança, atualizar/remover/testar
-credenciais e compartilhar o núcleo de armazenamento/conexão com futura GUI.
-Identidade do serviço, permissões, suporte à troca opcional da chave mestra de
-criptografia, backup e restauração precisam de testes nos dois sistemas. Trocar
-a chave mestra cifra novamente a mesma senha SQL; renovar o token de
-autenticação OpenBao mantém
-acesso à mesma credencial armazenada. Nenhuma operação muda a senha no banco.
-Provisionamento inicial protegido da autenticação, validação CA/hostname,
-prazos do provedor e comportamento explícito de atualização/indisponibilidade
-continuam necessários no provedor OpenBao opcional. Futuras atualizações manuais
-e migração da credencial continuam previstas, sem alterar automaticamente
-credenciais externas ODBC/DBAccess. Credential Manager Windows é opcional,
-sem ser pré-requisito. Não extrair o formato interno de senha do DBAccess;
-configurar explicitamente a credencial própria do hbBridge. Veja o
-[desenho de credenciais](credentials.pt-BR.md) e o [TODO](../TODO.pt-BR.md).
+A CLI local cria uma chave externa em arquivo com
+`--credential-create-key --key=<caminho>` e testa um perfil MSSQL protegido
+existente com `--credential-test --config=<arquivo.ini-ou-json> --profile=<alias>`.
+Durante manutenção offline, `--credential-update --config=<caminho-absoluto-ini>
+--profile=<alias>` lê a nova senha no terminal local e substitui a senha cifrada
+existente no INI. Mudanças da senha no banco e atualizações do ODBC/DBAccess
+continuam sendo operações administrativas separadas. A atualização admite NTFS
+local com unidade mapeada diretamente no Windows e sistemas de arquivos locais
+compatíveis da família ext no Linux. Cada plataforma aplica verificações de
+caminho, metadados e permissões. Para validação da implantação sob a identidade
+do serviço, migração, reversão e recuperação de atualizações, consulte o
+[guia de credenciais](credentials.pt-BR.md).
+
+Inclusão e remoção de credenciais, troca opcional da chave mestra e interface
+gráfica de administração continuam previstas. O provedor OpenBao opcional ainda
+requer provisionamento inicial protegido da autenticação, validação da CA e do
+nome do host, prazos e comportamento definido para renovação e falhas. O
+Gerenciador de Credenciais do Windows é um candidato a provedor opcional.
+Configure explicitamente a credencial SQL própria do hbBridge no perfil.
+Veja o [TODO](../TODO.pt-BR.md).

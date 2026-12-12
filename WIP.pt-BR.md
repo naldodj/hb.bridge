@@ -308,6 +308,10 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   dependências e segurança, evidências e ChangeLogs. Documentar migração e
   retorno à configuração anterior; preservar o uso atual de arquivo protegido
   até a aceitação da alternativa.
+  Os guias já descrevem os comandos disponíveis, as restrições por
+  plataforma, a migração manual e a reversão. O guia de credenciais
+  registra o procedimento de homologação com as contas e os sistemas de
+  arquivos da implantação. Resta registrar os resultados dessa homologação.
 
 **Conclusão:** a entrega SQL e o utilitário funcionam nos escopos Windows/Linux
 registrados e nas falhas previstas, com checks reproduzíveis e sem segredos nas

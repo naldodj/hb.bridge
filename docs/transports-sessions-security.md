@@ -83,6 +83,19 @@ capability. Operations must reach resource owners. Load balancing without
 affinity only works where ownership dependencies are absent or deliberately
 resolved. Durable jobs require storage/recovery; storing a handle ID is insufficient.
 
+## SQL credentials at rest
+
+Structured MSSQL profiles support an authenticated encrypted password and a
+separate file key on Windows and Linux. The local utility supports key
+creation, password update for an eligible INI and testing the saved protected
+profile. Follow the procedures for key permissions, migration and rollback.
+See [Credentials](credentials.md) and [package 004 acceptance](acceptance.md#package-004--sql-credential-acceptance-through-2026-12-12).
+
+Acceptance still requires validation under the deployed service identities
+and filesystems. Channel protection and credential storage for NETIO,
+administration, HTTP and the AppServer client have separate acceptance
+criteria.
+
 ## TLS and JWT
 
 [TSSLClient](https://tdn.totvs.com/display/tec/Classe+TSSLClient), documented

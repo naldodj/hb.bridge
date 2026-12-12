@@ -143,7 +143,8 @@ the installation can configure it.
 ## Structured SQL credential contract
 
 The strict INI parser accepts the following sections and fields. The envelope
-shown is a placeholder, not a usable credential; the local editor is pending.
+shown is illustrative. The [local editor](#management-utility) updates
+existing protected credentials.
 
 ```ini
 [SQL/protheus]
@@ -876,6 +877,31 @@ while another process may still be creating the key.
    the configured connection. The protocol does not yet guarantee directory
    metadata durability after power loss; validate the actual filesystem.
 
+### Acceptance under the deployed service identity
+
+1. Record the hbBridge revision, service account, service manager and
+   filesystem for the INI and key. Prepare a disposable protected profile
+   on the target volume, with a login authorized for a read-only query.
+   Resolve its DSN or structured ODBC settings under the service account.
+2. Confirm that the service account can access the fixture INI and key
+   in the deployed service context. On Windows, check the key's protected
+   DACL and the explicit access entries for the permitted identities.
+   On Linux, use mode `0600` for the key and confirm that the intended
+   account owns it. Verify that an unrelated, unprivileged account is
+   denied access to the private files.
+3. Run `--credential-test` for the protected profile under the actual
+   service identity, using its driver configuration and filesystem
+   restrictions. Record exit code 0 and `PASS` for the read-only query.
+   Keep the test output limited to the outcome and environment metadata.
+4. If the installation uses the local editor, separately exercise the
+   documented offline update using the authorized maintenance identity
+   and the disposable INI on the same volume. Recheck permissions and
+   run the connection test again under the service identity. Apply
+   the platform's update and recovery procedure for any error.
+
+The [credentials acceptance record](acceptance.md) tracks the environments
+validated so far.
+
 ## Current MSSQL acceptance path
 
 Install an ODBC driver for the server architecture and configure a DSN, or
@@ -942,7 +968,6 @@ manual AppServer runs passed all **29 Protheus TCP checks for MSSQL** and
 repeated all **29 SQLite checks**, threads 660 and 3192 respectively. Later the same day,
 manual AppServer runs passed **13 HTTP checks each** through
 `U_HBBridgeHTTPTestMSSQL()` and `U_HBBridgeHTTPTestSQLite()`, threads 25976 and
-9916. These separate manual AppServer runs accept the exercised TCP/HTTP routes;
-integrated authentication, Windows/Linux service identities, HTTPS, encrypted
-credential management and broader failure/type cases remain pending. See
-[acceptance](acceptance.md) for attributable evidence and remaining work.
+9916. These separate manual AppServer runs accept the exercised TCP/HTTP
+routes. See [acceptance](acceptance.md) for later credential evidence and
+the remaining integration cases.

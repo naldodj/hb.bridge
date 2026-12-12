@@ -439,9 +439,9 @@ failure/clock/type scenarios remain pending.
 
 **Current behavior:** INI/JSON accept structured MSSQL fields with a protected
 credential reference, a plaintext username/password, or a raw ODBC connection
-string. The local credential utility and administration GUI remain pending.
-Integrated authentication uses the server process identity. AppServer carries
-only SQLProfile for selecting a database profile. See the [credential contract](credentials.md#structured-sql-credential-contract).
+string. Integrated authentication uses the server process identity. AppServer
+uses `SQLProfile` to select a database profile. The [credential contract](credentials.md#structured-sql-credential-contract)
+defines the protected profile and file-key settings.
 
 This database boundary does not eliminate other client secrets: AppServer's
 `HTTPToken` is currently plaintext too. The same provider design must cover
@@ -461,17 +461,21 @@ would securely store and provide read access to that installed credential.
 OpenBao, a database secrets engine, dynamic credentials and an MSSQL plugin
 are not prerequisites for the initial provider or current MSSQL acceptance.
 
-A local utility should prompt securely, update/remove/test credentials and
-share its storage/connection core with a future GUI. Service account ownership,
-file permissions, support for optional encryption master-key replacement,
-backup and restoration must be tested on both operating systems. Changing the
-master key re-encrypts the
-same SQL password; OpenBao authentication-token renewal maintains access to
-the same stored credential. Neither operation changes the database password.
-Protected authentication bootstrap, CA/hostname validation, provider deadlines
-and explicit refresh/unavailable-provider behavior remain necessary for the
-optional OpenBao provider. The design retains future manual credential updates
-and migration, without automatically changing external ODBC/DBAccess credentials.
-A Windows credential manager is optional, not a prerequisite.
-Do not extract DBAccess's internal password format; configure hbBridge's own
-credential explicitly. See [credential design](credentials.md) and [TODO](../TODO.md).
+The local CLI creates a new external file key with
+`--credential-create-key --key=<path>` and tests an existing protected MSSQL
+profile with `--credential-test --config=<file.ini-or-json> --profile=<alias>`.
+During offline maintenance, `--credential-update --config=<absolute-ini-path>
+--profile=<alias>` reads a replacement password from the local terminal and
+replaces the existing encrypted password in the INI. Database password changes
+and ODBC/DBAccess updates remain separate administrative operations. The update
+supports directly mapped local NTFS on Windows and supported local ext-family
+filesystems on Linux, with platform-specific path, file metadata and permission
+checks. For deployment validation under the service identity, migration,
+rollback and update recovery, see the [credential guide](credentials.md).
+
+Credential addition and removal, optional master-key replacement and an
+administration GUI remain future work. Optional OpenBao still requires protected
+authentication bootstrap, CA and hostname validation, provider deadlines and
+defined refresh and failure behavior. The Windows Credential Manager is an
+optional provider candidate. Configure hbBridge's SQL credential explicitly
+through its own profile. See the [TODO](../TODO.md).

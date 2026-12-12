@@ -189,11 +189,15 @@ use `-OutputDirectory tmp/candidate` to build alongside an active installation.
 
 SQLite comes from the selected Harbour contribs. MSSQL uses SQLMIX/SDDODBC,
 an ODBC driver manager and an SQL Server ODBC driver of the process architecture.
-A driver/DSN and credentials are installation-specific, not Git-managed build
-secrets. On Linux, unixODBC development files are required at build time and
-runtime driver packages at deployment. Configure Windows identity or Linux
-Kerberos for integrated authentication, or a private SQL login configuration.
-See [credential design](credentials.md) and [SQL example](../examples/sql/README.md).
+Driver and DSN setup and credentials belong to the installation. On Linux,
+unixODBC development files are required at build time. Install the ODBC driver
+manager and SQL Server driver for deployment. Read-only acceptance used
+Microsoft ODBC Driver 18 with a native Ubuntu WSL2 build connecting to SQL
+Server on Windows. Configure Windows identity or Linux Kerberos for integrated
+authentication, or a private SQL login configuration. Protected MSSQL profiles
+also require the configured file-provider key to be accessible to the hbBridge
+service identity. See the [credential guide](credentials.md) for deployment
+validation and migration and the [SQL example](../examples/sql/README.md).
 
 Protheus compilation requires a licensed AppServer, includes,
 environment and RPO. [build-totvs.cmd](../scripts/build-totvs.cmd) accepts paths

@@ -189,12 +189,16 @@ gera um candidato em paralelo à instalação ativa.
 ## Banco de dados e Protheus
 
 SQLite vem dos contribs selecionados. MSSQL usa SQLMIX/SDDODBC, gerenciador
-ODBC e driver SQL Server da arquitetura do processo. Driver/DSN e credenciais
-são dados de instalação, sem segredos no Git. No Linux, desenvolvimento
-unixODBC é necessário no build e drivers de runtime na implantação. Configure
-identidade Windows ou Kerberos Linux para autenticação integrada, ou login
-SQL privado. Veja [credenciais](credentials.pt-BR.md) e
-[exemplo SQL](../examples/sql/README.pt-BR.md).
+ODBC e driver SQL Server da arquitetura do processo. A configuração do driver
+e do DSN e as credenciais pertencem à instalação. No Linux, o build exige
+arquivos de desenvolvimento unixODBC. Instale o gerenciador ODBC e o driver SQL
+Server na implantação. O aceite somente de leitura usou o Microsoft ODBC Driver
+18 com o executável nativo do Ubuntu WSL2 acessando SQL Server no Windows.
+Configure a identidade Windows ou o Kerberos Linux para autenticação integrada,
+ou um login SQL privado. Perfis MSSQL protegidos também exigem que a identidade
+do serviço hbBridge tenha acesso à chave configurada em arquivo. Consulte o
+[guia de credenciais](credentials.pt-BR.md) para validação da implantação e
+migração e o [exemplo SQL](../examples/sql/README.pt-BR.md).
 
 Compilar Protheus exige AppServer licenciado, includes, ambiente e RPO da
 instalação. [build-totvs.cmd](../scripts/build-totvs.cmd) aceita argumentos ou

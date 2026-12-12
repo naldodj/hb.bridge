@@ -291,6 +291,10 @@ its own acceptance. See [credential review](docs/credentials.md).
 - [ ] C06: update bilingual configuration, deployment, dependency and security
   guides, acceptance evidence and ChangeLogs. Document migration and rollback;
   preserve the current protected-file workflow until replacement is accepted.
+  The guides now describe the shipped commands, platform constraints and
+  manual migration and rollback. The credential guide records the procedure
+  for acceptance under the deployed service accounts and filesystems.
+  Incorporating the deployment results remains open.
 
 **Completion:** the SQL slice and utility work in their recorded Windows/Linux
 scopes and failure cases, with reproducible checks and no secret leaks in examined

@@ -2138,3 +2138,17 @@ A suíte de integração nativa Harbour/C/Zig também passou 789 checks, sem fal
 O pacote 002 está encerrado nesses escopos Windows/MSSQL; outras combinações
 de compartilhamento, linhas ERP sem correspondência e plataformas diferentes
 permanecem sem comprovação.
+
+## Pacote 004 / Aceite das credenciais SQL até 2026-12-12
+
+| Verificação | Resultado registrado |
+| --- | --- |
+| Utilitário local de credenciais C04 | Aceito nos escopos registrados de Windows e Linux. A execução elevada do produto no Windows passou nas seis verificações, incluindo publicação e recarga autenticada, argumentos inválidos, entrada redirecionada, cancelamento, edição concorrente do INI e recusa de descritor de segurança inelegível. As verificações de console confirmaram a supressão de eco e a restauração do modo. O publicador isolado de Linux passou em 43 verificações no WSL. |
+| Falhas concorrentes C05 via TCP e HTTP | Em 2026-12-12, três execuções por plataforma passaram nas 50 verificações no Windows e no Ubuntu WSL2. Seis clientes executaram em conjunto, um por transporte e tipo de falha, cobrindo chave ausente, tag de autenticação alterada e chave válida diferente da esperada. Cada cliente recebeu uma falha sanitizada e sua própria resposta de Echo. As fixtures foram removidas e o ODBC permaneceu sem inicialização. |
+| MSSQL real com credencial protegida em C05 | O build nativo no Ubuntu WSL2 usou o Microsoft ODBC Driver 18 por loopback espelhado para acessar o SQL Server no Windows. O perfil protegido, com consulta somente de leitura, passou sob conta Linux sem privilégios em 2026-12-12, após a execução como root em 2026-12-06. As verificações usaram o comando local `--credential-test` e `RPCRDD.Query` com `SELECT 1 AS ID`. As fixtures removeram o perfil cifrado e as duas chaves temporárias. |
+| Unidade transitória do systemd em C05 | Em 2026-12-12, a unidade repetiu a verificação real de MSSQL sob conta sem privilégios. Uma chave criada pelo produto pertencia a essa conta e tinha modo `0600`. Outra identidade Linux não conseguiu lê-la no diretório privado de teste. A unidade e seus artefatos foram removidos. |
+
+O aceite com as identidades de serviço e os sistemas de arquivos efetivamente
+implantados permanece em aberto em C05. O procedimento local e seus requisitos
+operacionais constam no [guia de credenciais](credentials.pt-BR.md), e o andamento
+está registrado no [WIP](../WIP.pt-BR.md).
