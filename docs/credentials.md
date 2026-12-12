@@ -739,8 +739,8 @@ under an unprivileged identity. The unit used `NoNewPrivileges` and
 and the source INI mounted read-only. A product-created key had mode
 `0600` and the unit account as owner. A different identity could not
 read the key inside the private directory. The unit was collected and
-the test files were removed. Acceptance under the deployed service
-identities remains open.
+the test files were removed. The procedure below covers verification
+under the service identity chosen during installation.
 
 ### Local password update on Linux
 
@@ -878,6 +878,16 @@ while another process may still be creating the key.
    metadata durability after power loss; validate the actual filesystem.
 
 ### Acceptance under the deployed service identity
+
+Select the INI and key locations during installation. Validate them with a
+disposable profile in the chosen directory tree. For the Windows editor, use
+the direct local NTFS path to the INI. If the configured path passes through a
+symbolic link or junction, supply the physical path explicitly for the
+offline update. For the Linux editor, use a directory on a supported local
+ext-family filesystem. A private directory under `/var/lib/hbbridge` is one
+option for a persistent installation. In WSL, check the mount with
+`findmnt -T <directory>` because mount points under `/mnt` and temporary
+directories can use different filesystems.
 
 1. Record the hbBridge revision, service account, service manager and
    filesystem for the INI and key. Prepare a disposable protected profile

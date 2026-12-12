@@ -18,10 +18,10 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   serialização binária, cifragem autenticada, entropia segura do SO e ABI
   sintética Harbour/C/Zig com Harbour e Zig 0.16.0 fixados. O Windows Authz e
   unidades transitórias no Linux verificaram o modelo de acesso com dados
-  sintéticos. O C02 valida o provedor de produção e o C05 homologa as
-  identidades da instalação.
+  sintéticos. C02 e C05 registram a validação do provedor e dos ambientes
+  de referência.
   Veja o [desenho e as evidências C01](docs/credentials.pt-BR.md#c01-recursos-nativos-e-administração-local).
-- [ ] C02: implementar e testar o provedor local portátil e ciclo da chave;
+- [x] C02: implementar e testar o provedor local portátil e ciclo da chave;
   cifragem autenticada, nonce único, vínculo ao contexto, erros explícitos,
   sem chave mestra embutida e com vida útil reduzida do segredo. Impedir fallback
   silencioso e uso do texto cifrado como senha quando a resolução falhar.
@@ -33,8 +33,9 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   em cenários normais, concorrentes e de interrupção controlada nos dois sistemas.
   Uma interrupção pode deixar chave temporária restrita. No Windows e no WSL, a
   prova sintética remove o temporário após a saída do processo interrompido, cria uma
-  chave completa e confirma que novas tentativas não a substituem. Durabilidade
-  do filesystem e identidades de serviço permanecem abertas. Falhas de limpeza
+  chave completa e confirma que novas tentativas não a substituem. A garantia
+  de publicação da chave exclui a durabilidade dos metadados do diretório
+  após perda de energia. Falhas de limpeza
   simuladas preservaram uma chave existente no Windows e no WSL e, após a
   publicação no WSL, preservaram a chave final e a cópia temporária. O leitor
   agora rejeita permissões inseguras de chaves existentes: testes sintéticos
@@ -46,10 +47,10 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   independentemente da code page do Harbour; a suíte sintética do provedor passou
   48 verificações no Windows e no WSL como root com Harbour global e Zig 0.16,
   incluindo acesso entre code pages. A prova valida o formato do provedor, não a migração do INI
-  nem a autenticação SQL. Identidades reais de serviço e filesystems de
-  instalação ainda exigem aceite. O provedor está integrado ao SQL estruturado
-  e ao editor local aceito no C04.
-- [ ] C03: integrar o provedor a um perfil MSSQL com autenticação SQL e escape
+  nem a autenticação SQL. O provedor está integrado ao SQL estruturado e ao
+  editor local aceito no C04. Verifique o acesso sob as identidades escolhidas
+  durante a instalação.
+- [x] C03: integrar o provedor a um perfil MSSQL com autenticação SQL e escape
   ODBC correto. Preservar autenticação integrada e configurações existentes;
   rejeitar combinações ambíguas e não expor segredos em diagnósticos, erros,
   config-info, descoberta ou logs.
@@ -70,8 +71,8 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   capturada não continham marcadores de credencial sintética, Echo respondeu
   após cada falha e nenhuma conexão ODBC foi iniciada. A suíte completa
   Harbour passou em 920 verificações no Windows. A conexão posterior com
-  SQL Server real a partir do Linux está registrada no C05. O aceite das
-  identidades de serviço da implantação permanece pendente.
+  SQL Server real a partir do Linux está registrada no C05. A conta de serviço
+  é verificada pelo procedimento de instalação de credenciais.
 - [x] C04: oferecer utilitário local com entrada sem eco, segredos fora de
   argumentos, gravação atômica e orientações para permissões de chave, backup,
   atualização manual e migração. Sem rotação automática de senha do banco.
@@ -272,9 +273,9 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   redirecionada, cancelamento, edição concorrente do INI e recusa de
   descritor incompatível. A prova conferiu a supressão do eco e a
   restauração do modo do console. C04 foi aceito nos escopos locais
-  registrados em Windows e Linux. O aceite de identidades de serviço e
-  sistemas de arquivos da implantação segue no C05.
-- [ ] C05: testar adulteração, chave errada/ausente, provedor indisponível,
+  registrados em Windows e Linux. As verificações dos sistemas de arquivos de
+  referência constam no C05.
+- [x] C05: testar adulteração, chave errada/ausente, provedor indisponível,
   Unicode, concorrência, limpeza e sanitização; homologar SQL real com segredos
   sintéticos quando possível no Windows, além de build, execução e identidade
   de serviço no Linux. Registrar ambientes e escopos ainda não cobertos.
@@ -301,17 +302,22 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   real com uma conta sem privilégios. Uma chave criada pelo produto
   pertencia a essa conta e tinha modo `0600`. Uma segunda identidade
   Linux teve o acesso de leitura recusado no diretório privativo de
-  teste. A unidade e os artefatos foram removidos. Segue pendente o
-  aceite com as identidades de serviço e os sistemas de arquivos da
-  implantação real.
-- [ ] C06: atualizar documentação bilíngue de configuração, instalação,
+  teste. A unidade e os artefatos foram removidos. No Windows, a prova recusou
+  `C:\tmp` por conter um link simbólico. O caminho direto `F:\tmp` chegou à
+  checagem de auditoria e foi recusado como esperado sob o token comum. No
+  ext4 do WSL, passaram 42 verificações do publicador com conta sem privilégios
+  sob `/var/tmp` e oito do editor do produto com privilégios. O pacote aceita
+  os ambientes de referência registrados. Cada instalação deve validar os
+  caminhos e as identidades de serviço escolhidos.
+- [x] C06: atualizar documentação bilíngue de configuração, instalação,
   dependências e segurança, evidências e ChangeLogs. Documentar migração e
   retorno à configuração anterior; preservar o uso atual de arquivo protegido
   até a aceitação da alternativa.
   Os guias já descrevem os comandos disponíveis, as restrições por
   plataforma, a migração manual e a reversão. O guia de credenciais
   registra o procedimento de homologação com as contas e os sistemas de
-  arquivos da implantação. Resta registrar os resultados dessa homologação.
+  arquivos da implantação. O guia de homologação registra os resultados de
+  referência e aponta o procedimento para cada instalação.
 
 **Conclusão:** a entrega SQL e o utilitário funcionam nos escopos Windows/Linux
 registrados e nas falhas previstas, com checks reproduzíveis e sem segredos nas

@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-12 18:17 UTC naldodj (Accept credential storage in the reference environments)
+  ; Record Windows direct NTFS and symbolic path checks and WSL native ext4
+    validation. Verify selected paths and identities per installation.
+
 2026-12-12 18:06 UTC naldodj (Prepare the credential deployment acceptance guide)
   + Document tests under service and maintenance identities and reconcile
     the configuration, dependencies, security and acceptance guides.

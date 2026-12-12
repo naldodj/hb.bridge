@@ -20,7 +20,7 @@ its own acceptance. See [credential review](docs/credentials.md).
   service units validated the access model with synthetic data. Production
   provider validation remains in C02 and deployment identity acceptance in C05.
   See the [C01 design and evidence](docs/credentials.md#c01-native-building-blocks-and-local-administration).
-- [ ] C02: implement and test the portable local server provider and key lifecycle;
+- [x] C02: implement and test the portable local server provider and key lifecycle;
   authenticated encryption, unique nonces, context binding, explicit errors,
   no embedded master key and minimal secret lifetime. Prevent downgrade or
   treating ciphertext as a password when resolution fails.
@@ -32,7 +32,8 @@ its own acceptance. See [credential review](docs/credentials.md).
   controlled interruption tests on both platforms. A crash can leave a private
   staged key. Synthetic recovery tests on Windows and WSL remove the orphan after the
   interrupted process exits, creates a complete key and confirms retries do not
-  replace it. Filesystem durability and service identities remain open.
+  replace it. The key publication guarantee excludes directory metadata
+  durability after power loss.
   Simulated cleanup failures preserved an existing key on Windows and
   WSL, and preserved the published key and staged copy after publication on WSL.
   The reader now rejects unsafe existing-key permissions: synthetic Windows
@@ -44,10 +45,10 @@ its own acceptance. See [credential review](docs/credentials.md).
   the synthetic provider suite passed 48 checks on Windows and on WSL as root
   with global Harbour and Zig 0.16, including cross-codepage access.
   This checks the provider format, not INI migration or SQL authentication.
-  Actual separate service identities and deployment filesystems still need
-  acceptance. The provider is integrated with structured SQL and the local
-  credential editor accepted in C04.
-- [ ] C03: integrate the provider into one MSSQL SQL-authentication profile with
+  The provider is integrated with structured SQL and the local credential
+  editor accepted in C04. Verify access under the chosen identities during
+  installation.
+- [x] C03: integrate the provider into one MSSQL SQL-authentication profile with
   ODBC-safe escaping. Keep integrated authentication and existing configurations
   compatible; reject ambiguous plaintext/reference combinations and do not expose
   credentials through diagnostics, errors, config-info, discovery or logs.
@@ -69,7 +70,7 @@ its own acceptance. See [credential review](docs/credentials.md).
   markers, Echo recovered after each failure and ODBC remained untouched.
   The full Harbour suite passed 920 checks on Windows. A later live
   SQL Server connection from Linux is recorded under C05. Deployment
-  service-identity acceptance remains open.
+  service-identity checks follow the credential installation procedure.
 - [x] C04: provide a local credential utility with non-echoed input, no secrets in
   command-line arguments, atomic updates and documented key permissions, backup,
   manual update and migration. No automatic database password rotation.
@@ -261,8 +262,8 @@ its own acceptance. See [credential review](docs/credentials.md).
   a concurrent INI edit and refusal of an ineligible descriptor.
   The console checks verified echo suppression and mode restoration.
   C04 is accepted for the recorded local Windows and Linux scopes.
-  Deployment identity and filesystem acceptance continue in C05.
-- [ ] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
+  Reference filesystem checks are recorded in C05.
+- [x] C05: validate tampering, wrong/missing key, unavailable provider, Unicode,
   concurrent calls, cleanup and redaction; run real SQL acceptance with synthetic
   secrets where possible on Windows, plus Linux build/runtime and service identity
   acceptance. Record tested environments and explicitly retain uncovered scopes.
@@ -286,15 +287,21 @@ its own acceptance. See [credential review](docs/credentials.md).
   repeated the live MSSQL check under an unprivileged account. It verified
   that a product-created key was owned by that account with mode `0600`,
   and a separate Linux identity could not read it in the private test
-  directory. The unit and its artifacts were removed. Acceptance under
-  the actual deployed service identities and filesystems remains open.
-- [ ] C06: update bilingual configuration, deployment, dependency and security
+  directory. The unit and its artifacts were removed. The Windows path test
+  refused `C:\tmp` as a symbolic ancestor. Direct `F:\tmp` reached the audit
+  check and was refused as expected under the standard token. On WSL ext4,
+  42 publisher checks passed as an unprivileged user under `/var/tmp`, and
+  the privileged product update suite passed eight checks there. The package
+  accepts the recorded reference environments. Verify the selected paths and
+  service identities for each installation.
+- [x] C06: update bilingual configuration, deployment, dependency and security
   guides, acceptance evidence and ChangeLogs. Document migration and rollback;
   preserve the current protected-file workflow until replacement is accepted.
   The guides now describe the shipped commands, platform constraints and
   manual migration and rollback. The credential guide records the procedure
   for acceptance under the deployed service accounts and filesystems.
-  Incorporating the deployment results remains open.
+  The acceptance guide records the reference results and links to the
+  procedure for each installation.
 
 **Completion:** the SQL slice and utility work in their recorded Windows/Linux
 scopes and failure cases, with reproducible checks and no secret leaks in examined
