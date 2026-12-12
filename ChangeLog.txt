@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-12 11:42 UTC naldodj (Validate protected SQL Server access from Ubuntu WSL2)
+  ; Record the read-only SQL Server run from an unprivileged Linux account.
+  + Exercise an unrelated file key over the synthetic TCP and HTTP paths.
+
 2026-12-06 10:21 UTC naldodj (Accept the local Windows credential editor)
   ; Record six elevated product checks and close C04 in the tested scope.
   + Document manual migration and recovery for an existing protected profile.

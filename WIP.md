@@ -45,8 +45,8 @@ its own acceptance. See [credential review](docs/credentials.md).
   with global Harbour and Zig 0.16, including cross-codepage access.
   This checks the provider format, not INI migration or SQL authentication.
   Actual separate service identities and deployment filesystems still need
-  acceptance. The provider is integrated with structured SQL; interactive local
-  credential editing remains unfinished.
+  acceptance. The provider is integrated with structured SQL and the local
+  credential editor accepted in C04.
 - [ ] C03: integrate the provider into one MSSQL SQL-authentication profile with
   ODBC-safe escaping. Keep integrated authentication and existing configurations
   compatible; reject ambiguous plaintext/reference combinations and do not expose
@@ -57,8 +57,8 @@ its own acceptance. See [credential review](docs/credentials.md).
   MSSQL suite passed on Windows. Structured INI/JSON references now survive
   normalization and resolve only for connection attempts; synthetic tests cover
   escaping, conflicting forms, absent keys, altered envelopes and redaction.
-  The focused suite passed 24 checks on Windows and on Ubuntu WSL as root with
-  the isolated managed Harbour/Zig toolchain; no Linux MSSQL server was tested.
+  The focused synthetic suite passed 24 checks on Windows and on Ubuntu WSL as
+  root with the isolated managed Harbour/Zig toolchain.
   A read-only Windows/MSSQL probe encrypts the configured password in memory,
   builds a temporary protected JSON profile and uses the regular query path.
   The focused loopback fixture passed 23 checks per run on Windows and
@@ -67,8 +67,9 @@ its own acceptance. See [credential review](docs/credentials.md).
   returned the sanitized `CONNECTION_FAILED` result, and HTTP used status
   500. Responses and captured output contained no synthetic credential
   markers, Echo recovered after each failure and ODBC remained untouched.
-  The full Harbour suite passed 920 checks on Windows. Service-identity
-  and live Linux MSSQL acceptance remain open.
+  The full Harbour suite passed 920 checks on Windows. A later live
+  SQL Server connection from Linux is recorded under C05. Deployment
+  service-identity acceptance remains open.
 - [x] C04: provide a local credential utility with non-echoed input, no secrets in
   command-line arguments, atomic updates and documented key permissions, backup,
   manual update and migration. No automatic database password rotation.
@@ -269,8 +270,16 @@ its own acceptance. See [credential review](docs/credentials.md).
   rejection, Unicode paths across codepages and concurrent key creation.
   All 23 Windows loopback checks passed for missing keys and modified tags
   over TCP and HTTP, including redaction, recovery and bypassing ODBC.
-  Transport coverage for an unrelated key and concurrent protected-profile
-  requests, deployment identities and live Linux MSSQL remain open.
+  The expanded loopback suite passed 31 checks on Windows and Ubuntu WSL2
+  on 2026-12-12. Both transports refused an unrelated valid file key,
+  returned a sanitized error and answered Echo after the failure.
+  The native Ubuntu WSL2 build used the Microsoft ODBC Driver 18 to reach
+  SQL Server on Windows through mirrored loopback. The read-only protected
+  profile passed as root on 2026-12-06 and as an unprivileged Linux account
+  on 2026-12-12. Both runs exercised the product connection command and
+  `RPCRDD.Query` with `SELECT 1 AS ID`. The fixtures removed the encrypted
+  profile and both temporary keys. Concurrent protected-profile requests
+  and actual deployment identities remain open.
 - [ ] C06: update bilingual configuration, deployment, dependency and security
   guides, acceptance evidence and ChangeLogs. Document migration and rollback;
   preserve the current protected-file workflow until replacement is accepted.

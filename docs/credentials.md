@@ -181,9 +181,10 @@ opening the key or connecting; missing keys, malformed envelopes and wrong
 keys fail closed when a connection is attempted. `--config-info` is therefore
 not a credential or database connection test.
 
-The focused `-CredentialTransport` fixture exercises a missing key and an
-altered authentication tag through `RPCRDD.Query` on the TCP and HTTP
-loopback listeners. Both return the sanitized `CONNECTION_FAILED` contract.
+The focused `-CredentialTransport` fixture exercises a missing key, an
+altered authentication tag and an unrelated valid file key through
+`RPCRDD.Query` on the TCP and HTTP loopback listeners. Both return the
+sanitized `CONNECTION_FAILED` contract.
 An Echo succeeds after each failure. The fixture checks the response data
 and the ODBC connection state, and the runner checks the captured output
 for synthetic credential markers. [Validation scripts](../scripts/README.md).
@@ -717,7 +718,16 @@ result is `Credential connection test: PASS` with exit code 0, or a sanitized
 editor; it requires a configured protected MSSQL profile and an accessible key.
 The regular SQL connection lifecycle releases its lease after the query. Driver
 pooling, if configured, follows the SQL driver's process-wide policy until the
-command exits. Live service-identity and Linux/MSSQL acceptance remain open.
+command exits.
+
+On 2026-12-06 and 2026-12-12, the native Ubuntu WSL2 build passed the
+read-only MSSQL acceptance as root and as an unprivileged Linux account,
+respectively. Microsoft ODBC Driver 18 reached the Windows SQL Server
+through mirrored loopback. The fixture used a disposable encrypted profile
+derived from the existing test login, verified `--credential-test` and
+in-process `RPCRDD.Query` with `SELECT 1 AS ID`, and removed the temporary
+profile and both keys. Acceptance under the deployed service identities
+remains open. [WSL networking](https://learn.microsoft.com/en-us/windows/wsl/networking).
 
 ### Local password update on Linux
 
