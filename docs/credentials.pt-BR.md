@@ -185,7 +185,11 @@ ao envelope em `RPCRDD.Query` pelos listeners TCP e HTTP em
 loopback. Ambos retornam o contrato sanitizado `CONNECTION_FAILED`. Um Echo
 é concluído após cada erro. A fixture verifica os dados de resposta e o
 estado de conexão ODBC. O executor procura marcadores de credenciais
-sintéticas na saída capturada. [Scripts de validação](../scripts/README.pt-BR.md).
+sintéticas na saída capturada. Um sinal de partida comum libera seis
+clientes, um por transporte e cenário de falha. Cada cliente confere
+seu próprio identificador no Echo depois do erro sanitizado. A suíte
+aguarda todos os workers antes de parar os listeners e remover as fixtures.
+[Scripts de validação](../scripts/README.pt-BR.md).
 
 A versão 1 usa XChaCha20-Poly1305. O provedor lê uma chave binária de 32 bytes
 do caminho configurado fora do INI. O valor após `enc:v1:` usa Base64 padrão

@@ -287,14 +287,18 @@ aceites separados. Veja a [análise de credenciais](docs/credentials.pt-BR.md).
   em 2026-12-12. Ambos os transportes recusaram uma chave de arquivo válida
   que não correspondia ao envelope, retornaram erro sanitizado e responderam
   ao Echo após a falha.
+  A suíte seguinte liberou seis clientes juntos, um por transporte e
+  falha. Cada cliente verificou o erro sanitizado e seu próprio Echo.
+  As três rodadas por plataforma passaram nas 50 verificações, com
+  limpeza das fixtures e sem inicializar ODBC.
   O executável nativo do Ubuntu WSL2 usou o Microsoft ODBC Driver 18 para
   acessar o SQL Server no Windows pelo loopback da rede espelhada. A prova
   somente de leitura com perfil protegido passou como root em 2026-12-06
   e com uma conta Linux sem privilégios em 2026-12-12. Ambas executaram
   o comando de conexão do produto e `RPCRDD.Query` com `SELECT 1 AS ID`.
-  O perfil cifrado e as duas chaves temporárias foram removidos. Seguem
-  pendentes requisições concorrentes de perfis protegidos e o aceite das
-  identidades reais da implantação.
+  O perfil cifrado e as duas chaves temporárias foram removidos. Segue
+  pendente o aceite com as identidades reais de serviço e os sistemas de
+  arquivos da implantação.
 - [ ] C06: atualizar documentação bilíngue de configuração, instalação,
   dependências e segurança, evidências e ChangeLogs. Documentar migração e
   retorno à configuração anterior; preservar o uso atual de arquivo protegido

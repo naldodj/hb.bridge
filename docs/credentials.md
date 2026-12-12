@@ -187,7 +187,11 @@ altered authentication tag and an unrelated valid file key through
 sanitized `CONNECTION_FAILED` contract.
 An Echo succeeds after each failure. The fixture checks the response data
 and the ODBC connection state, and the runner checks the captured output
-for synthetic credential markers. [Validation scripts](../scripts/README.md).
+for synthetic credential markers. A shared start gate releases six
+clients, one per transport and fault scenario. Each client checks its
+own Echo ID after the sanitized failure. The suite joins all workers
+before stopping the listeners and deleting the fixtures.
+[Validation scripts](../scripts/README.md).
 
 Version 1 uses XChaCha20-Poly1305. The file provider reads a 32-byte binary key
 from the configured path outside the INI. The value after `enc:v1:` is padded

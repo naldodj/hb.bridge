@@ -273,13 +273,17 @@ its own acceptance. See [credential review](docs/credentials.md).
   The expanded loopback suite passed 31 checks on Windows and Ubuntu WSL2
   on 2026-12-12. Both transports refused an unrelated valid file key,
   returned a sanitized error and answered Echo after the failure.
+  A further run of the expanded suite released six clients together, one
+  per transport and fault. Each checked its sanitized failure and unique
+  Echo response. Three runs per platform passed all 50 checks, preserving
+  fixture cleanup and leaving ODBC uninitialized.
   The native Ubuntu WSL2 build used the Microsoft ODBC Driver 18 to reach
   SQL Server on Windows through mirrored loopback. The read-only protected
   profile passed as root on 2026-12-06 and as an unprivileged Linux account
   on 2026-12-12. Both runs exercised the product connection command and
   `RPCRDD.Query` with `SELECT 1 AS ID`. The fixtures removed the encrypted
-  profile and both temporary keys. Concurrent protected-profile requests
-  and actual deployment identities remain open.
+  profile and both temporary keys. Acceptance under the actual service
+  identities and deployment filesystems remains open.
 - [ ] C06: update bilingual configuration, deployment, dependency and security
   guides, acceptance evidence and ChangeLogs. Document migration and rollback;
   preserve the current protected-file workflow until replacement is accepted.

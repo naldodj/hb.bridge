@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-12 11:49 UTC naldodj (Exercise concurrent protected SQL credential failures)
+  + Start a mixed TCP and HTTP cohort and verify each sanitized failure
+    and matching Echo before shutting down the listeners.
+
 2026-12-12 11:42 UTC naldodj (Validate protected SQL Server access from Ubuntu WSL2)
   ; Record the read-only SQL Server run from an unprivileged Linux account.
   + Exercise an unrelated file key over the synthetic TCP and HTTP paths.
