@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-12 11:49 UTC naldodj (Testar falhas concorrentes de credenciais SQL protegidas)
+  + Liberar juntos os clientes TCP e HTTP e verificar cada erro
+    sanitizado e seu Echo antes de parar os listeners.
+
 2026-12-12 11:42 UTC naldodj (Validar o acesso protegido ao SQL Server pelo Ubuntu WSL2)
   ; Registrar a consulta somente de leitura com uma conta Linux sem privilégios.
   + Exercitar uma chave de arquivo incorreta pelas rotas sintéticas TCP e HTTP.
