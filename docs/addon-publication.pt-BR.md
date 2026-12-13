@@ -1,70 +1,75 @@
-# Publicação de addons e execução nativa: análise
+# Publicação e execução nativa de addons
 
-[English](addon-publication.md) · [Pacote atual de exemplos](addon-bundle.pt-BR.md) · [Roadmap](../TODO.pt-BR.md)
+[English](addon-publication.md) · [Pacote de exemplos](addon-bundle.pt-BR.md) · [Roadmap](../TODO.pt-BR.md)
 
-Este documento registra uma proposta e a análise de uma ideia de addon nativo.
-Ele não implementa registro de addons, descoberta, loader nativo ou nova política
-de autorização. Esses recursos exigem implementação e aceite posteriores. Regras
-de negócio podem residir em addons Harbour confiáveis; o host permanece genérico
-e o chamador fornece o contexto da aplicação explicitamente.
+## Publicar um HRB instalado
 
-## Comportamento atual
+Instale HRBs confiáveis sob `AddonRoot`. Reinicie o hbBridge para aplicar
+alterações no catálogo. Os addons executam com os privilégios do servidor.
 
-`ADDON.Execute` recebe `module` relativo e `params`. O servidor resolve o módulo
-sob `addonRoot`; hoje o caminho não é um registro individual de publicação. O
-[executor](../src/hb/addons/hbbridge.addon.hb) compila `.hb`/`.prg` quando
-necessário ou carrega um HRB com `HB_HRB_BIND_FORCELOCAL`, executa-o com JSON e
-contexto nativo e descarrega seu handle a cada chamada. O addon instalado é
-código confiável, com os privilégios do processo hbBridge.
-
-O pacote de exemplos possui um mapa de ações fixo no próprio HRB e sensível a
-maiúsculas. O mapa pertence ao exemplo; addons independentes não precisam usar
-as mesmas ações. `Service.List` divulga serviços, mas não é um catálogo de
-publicação de addons individuais. A permissão atual de canal `addon.execute`
-não representa autorização por usuário ou por addon.
-
-## Proposta de publicação e descoberta
-
-Um catálogo administrado no servidor pode associar nome lógico e versão a um
-módulo instalado e a um contrato explícito de entrada. Por exemplo, a estrutura
-abaixo é uma possibilidade futura e **ainda não é uma configuração suportada**:
+Compile o pacote de exemplos com `pwsh ./scripts/build-hbbridge-addons.ps1`.
+A seção a seguir publica a ação de turnover controlado:
 
 ```ini
 [Addon/turnover]
-Enabled=1
+Enabled=true
+Version=1
 Module=examples/hbbridgeaddons.hrb
 Contract=bundle-action-v1
-Action=turnoverReport
+Action=turnover
 ```
 
-Uma requisição futura informaria `turnover` e seus parâmetros. O servidor, e
-não o chamador, escolheria o módulo confiável e a ação configurada do pacote.
-HRBs independentes podem manter um contrato direto. Mapear uma ação não registra
-automaticamente funções arbitrárias no HRB: o contrato de entrada e suas ações
-suportadas ainda precisam ser definidos e validados. O pacote de exemplos atual
-continuaria precisando reconhecer as próprias ações.
-Para um addon nativo, a mesma identidade lógica e versão poderia apontar para uma
-`.dll` instalada no Windows ou uma `.so` no Linux; o servidor selecionaria o
-artefato da plataforma, sem receber o caminho binário do cliente.
+`AddonRoot` é relativo ao arquivo de configuração. `Module` é o caminho
+relativo de um `.hrb` sob essa raiz. Use um caminho direto, sem links
+simbólicos ou junções. O nome lógico começa com uma letra ASCII minúscula
+e contém até 64 letras ASCII minúsculas, dígitos, sublinhados ou hífens.
+`Version` é um inteiro positivo e tem padrão 1. `Enabled` tem padrão `true`.
 
-O catálogo proposto deve validar identificadores, entradas duplicadas, versões,
-ativação e caminhos permitidos, incluindo travessia e links do sistema de arquivos.
-As entradas devem apontar para artefatos instalados por administrador sob uma
-raiz permitida; o cliente não deve informar caminho ou símbolo para contornar a
-política de registro. Preservar os clientes atuais com `module` por um modo de
-compatibilidade explícito e definir migração e padrão antes de implementar; um
-registro acompanhado de caminhos irrestritos não impõe publicação. Inicialização,
-atualização e recarga ainda precisam de contrato.
+| Contrato | Parâmetros enviados ao HRB |
+| --- | --- |
+| `direct-v1` (padrão) | O valor de `params` da requisição. |
+| `bundle-action-v1` | Um objeto com a ação configurada no servidor e os `params` da requisição. |
 
-Um futuro endpoint de catálogo pode expor nome lógico, versão e ativação ao
-chamador autorizado, sem divulgar caminhos locais ou credenciais. Diferenciar
-**configurado/ativado**, **artefato presente** e **validado ou carregado**: uma
-entrada ou arquivo existente não comprova que a carga ou execução será bem-sucedida.
-Não executar regras de negócio como teste de descoberta. Restrições de canal e,
-quando implementadas, identidade autenticada e autorização por addon devem filtrar
-descoberta e execução de modo consistente. Menus do Protheus podem consumir o
-catálogo; permissões de usuários permanecem sob responsabilidade da aplicação e
-do modelo futuro de autorização do servidor.
+Informe `Action` apenas no contrato de pacote. A ação distingue maiúsculas de
+minúsculas, começa com uma letra ASCII e contém até 64 letras ASCII, dígitos,
+sublinhados ou hífens. O HRB define as ações que aceita. A configuração JSON
+usa `addonModuleMode` e o objeto `addonCatalog` indexado pelo nome lógico.
+Os campos de cada entrada são `module`, `version`, `enabled`, `contract`
+e `action`.
+
+## Descobrir e executar
+
+`ADDON.List` retorna as entradas habilitadas com `name`, `version`, `contract`
+e `available`. A disponibilidade indica que o servidor encontrou um arquivo
+legível e elegível. A carga e a execução são verificadas na própria chamada.
+A listagem omite caminhos e ações configuradas e não executa addons. Ambos os
+serviços usam a permissão de canal `addon.execute`. O menu do Protheus pode
+combinar os nomes e versões retornados com as permissões dos seus usuários.
+
+Envie `name`, `params` e, se necessário, a `version` do addon para
+`ADDON.Execute`. Em HTTP, envie o objeto interno no corpo de
+`POST /api/v1/services/ADDON.Execute` com o token de serviço configurado.
+
+```json
+{"service":"ADDON.Execute","params":{"name":"turnover","version":1,"params":{"profile":"sqlite_demo","sql":"<SELECT confiável da fixture>","bindings":{}}}}
+```
+
+Uma entrada desconhecida ou desabilitada retorna `ADDON_NOT_PUBLISHED`. Uma
+versão divergente retorna `ADDON_VERSION`. Um artefato ausente ou inelegível
+retorna `ADDON_UNAVAILABLE`. Consulte a [fixture de turnover](turnover-addon.pt-BR.md)
+para o contrato de parâmetros e SQL.
+
+## Migrar os chamadores atuais
+
+| `AddonModuleMode` em `[General]` | Chamadas legadas com `module` |
+| --- | --- |
+| `auto` (padrão) | Permitidas enquanto o catálogo está vazio. Entradas desabilitadas também contam. |
+| `catalog` | Recusadas com `ADDON_MODULE_DISABLED`. |
+| `legacy` | Permitidas junto das chamadas por nome durante a migração. |
+
+Publique os nomes, passe `name` e `params` nos clientes e escolha `catalog`
+quando todos usarem o registro. Chamadas legadas elegíveis preservam o
+contrato existente para módulos `.hb`, `.prg` e `.hrb`.
 
 ## Análise da ideia de addon nativo
 

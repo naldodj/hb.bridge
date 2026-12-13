@@ -2154,3 +2154,24 @@ O pacote 004 foi aceito nos ambientes de referência registrados. Cada operador
 verifica os locais, as permissões e a identidade de serviço escolhidos durante
 a instalação. Veja o [guia de credenciais](credentials.pt-BR.md) e o
 [WIP](../WIP.pt-BR.md).
+
+## Pacote 005 / Catálogo de addons em 2026-12-13
+
+A suíte nativa passou em 1.002 verificações no Windows e 1.006 no WSL2, sem
+falhas. A rodada Linux incluiu a recusa de links simbólicos para arquivo e diretório.
+
+A fixture controlada de turnover em SQLite descobriu e executou o nome
+publicado no INI via TCP e HTTP. Os dois transportes processaram três linhas e
+retornaram turnover de 50%. Em modo `auto` com catálogo preenchido, o HTTP recusou
+o seletor por módulo. Os testes de contrato cobrem configuração duplicada ou
+inválida, versões, campos da descoberta e entradas desabilitadas ou indisponíveis.
+
+Em uma instância isolada do hbBridge no Windows, a configuração de desenvolvimento
+publicou `turnover` e `turnover-report` em modo `legacy`. O comando somente para
+leitura `--credential-test` passou com chave externa e senha MSSQL cifrada.
+A chamada de turnover por nome retornou resultados equivalentes nos dois
+transportes no MSSQL real usando três linhas constantes. A descoberta HTTP
+exigiu o token Bearer de serviço. A administração web aceitou a credencial
+Basic separada e recusou o token Bearer. Uma junção no caminho tornou o
+artefato configurado indisponível nos dois transportes. Veja o
+[guia de publicação de addons](addon-publication.pt-BR.md).

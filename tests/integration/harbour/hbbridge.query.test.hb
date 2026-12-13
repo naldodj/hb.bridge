@@ -269,7 +269,15 @@ PROCEDURE M3SQLTests( nFailures, nChecks )
             "concurrent SQL call preserves result " + hThread:__enumKey(), @nFailures, @nChecks )
     NEXT
 
-    hConfig := HBBridgeConfig( {} )
+    hb_MemoWrit( "catalog-turnover.ini", "[Addon/turnover]" + hb_eol() + ;
+        "Module=hbbridgeaddons.hrb" + hb_eol() + "Contract=bundle-action-v1" + hb_eol() + ;
+        "Action=turnover" + hb_eol() )
+    hConfig := HBBridgeConfig( { "-config=catalog-turnover.ini" }, @cError )
+    FErase( "catalog-turnover.ini" )
+    M1Assert( hConfig != NIL, "host parses the turnover publication from INI: " + cError, @nFailures, @nChecks )
+    IF hConfig == NIL
+        RETURN
+    ENDIF
     hConfig[ "protheusHost" ] := "127.0.0.1"
     hConfig[ "protheusPort" ] := 0
     hConfig[ "netioHost" ] := "127.0.0.1"
@@ -281,6 +289,9 @@ PROCEDURE M3SQLTests( nFailures, nChecks )
     hConfig[ "netioTimeout" ] := 2000
     hConfig[ "netioRoot" ] := HBBridgeAbsolutePath( "sql-netio", hb_cwd() )
     hConfig[ "sqlProfiles" ] := hProfiles
+    hConfig[ "httpEnabled" ] := .T.
+    hConfig[ "httpPort" ] := HBBridgeHTTPTestFreePort()
+    hConfig[ "httpPassword" ] := "catalog-test-only"
     hHost := HBBridgeHostStart( hConfig, @cError )
     M1Assert( hHost != NIL, "SQL profiles enable the service in the real host: " + cError, @nFailures, @nChecks )
     IF hHost != NIL
@@ -304,8 +315,9 @@ PROCEDURE M3SQLTests( nFailures, nChecks )
                 hb_jsonEncode( hNative ) == hb_jsonEncode( hJSON ), ;
                 "native NETIO and Protheus TCP share paginated SQL results", @nFailures, @nChecks )
             M6SQLNetworkFailures( hHost, pConnection, @nFailures, @nChecks )
+            M6PublishedTurnover( hHost, hConfig, @nFailures, @nChecks )
             hResult := netio_FuncExec( pConnection, "HBBridge.Call", "Service.List" )
-            M1Assert( Len( hResult[ "services" ] ) == 9 .AND. ;
+            M1Assert( Len( hResult[ "services" ] ) == 10 .AND. ;
                 AScan( hResult[ "services" ], {| hService | hService[ "name" ] == "RPCRDD.Query" } ) > 0 .AND. ;
                 AScan( hResult[ "services" ], {| hService | hService[ "name" ] == "RPCRDD.QueryTyped" } ) > 0 .AND. ;
                 AScan( hResult[ "services" ], {| hService | hService[ "name" ] == "RPCRDD.Execute" } ) > 0 .AND. ;
@@ -324,6 +336,43 @@ PROCEDURE M3SQLTests( nFailures, nChecks )
             hb_gcAll( .T. )
         END SEQUENCE
     ENDIF
+
+RETURN
+
+STATIC PROCEDURE M6PublishedTurnover( hHost, hConfig, nFailures, nChecks )
+
+    LOCAL cAuth := "Bearer " + hConfig[ "httpPassword" ]
+    LOCAL cListPath := "/api/v1/services/ADDON.List", cExecutePath := "/api/v1/services/ADDON.Execute"
+
+    LOCAL hHTTP, hTCP, hParams, hCompany
+
+    LOCAL nTCP := hHost[ "listeners" ][ "protheus" ][ "port" ], nHTTP := hConfig[ "httpPort" ]
+
+    hHTTP := HBBridgeHTTPTestRequest( nHTTP, "POST", cListPath, "{}", cAuth )
+    hTCP := MTRequest( nTCP, '{"service":"ADDON.List"}' )
+    M1Assert( hHTTP[ "status" ] == 200 .AND. HB_ISHASH( hTCP ) .AND. ;
+        hb_jsonEncode( hTCP ) == hb_jsonEncode( hHTTP[ "json" ] ) .AND. ;
+        hTCP[ "success" ] .AND. Len( hTCP[ "addons" ] ) == 1 .AND. ;
+        hTCP[ "addons" ][ 1 ][ "name" ] == "turnover" .AND. hTCP[ "addons" ][ 1 ][ "available" ], ;
+        "published turnover is discoverable over TCP and HTTP", @nFailures, @nChecks )
+    hParams := { "name" => "turnover", "version" => 1, "params" => { "profile" => "sample", ;
+        "sql" => "SELECT DISTINCT PERIOD, COMPANY, BRANCH, COST_CENTER, JOB, EMPLOYEE, ACTIVE, " + ;
+            "ADMISSION, DISMISSAL FROM turnover_fixture WHERE COMPANY = ? ORDER BY EMPLOYEE", ;
+        "bindings" => { "1" => { "type" => "text", "isNull" => .F., "value" => "99" } } } }
+    hHTTP := HBBridgeHTTPTestRequest( nHTTP, "POST", cExecutePath, hb_jsonEncode( hParams ), cAuth )
+    hTCP := MTRequest( nTCP, hb_jsonEncode( { "service" => "ADDON.Execute", "params" => hParams } ) )
+    M1Assert( hHTTP[ "status" ] == 200 .AND. HB_ISHASH( hTCP ) .AND. hTCP[ "success" ] .AND. ;
+        hTCP[ "rowCount" ] == 3 .AND. hb_jsonEncode( hTCP ) == hb_jsonEncode( hHTTP[ "json" ] ), ;
+        "published turnover runs the same controlled SQL through TCP and HTTP", @nFailures, @nChecks )
+    IF HB_ISHASH( hTCP ) .AND. hTCP[ "success" ]
+        hCompany := hTCP[ "result" ][ "children" ][ "202610" ][ "children" ][ "99" ]
+        M1Assert( hCompany[ "active" ] == 3 .AND. hCompany[ "turnoverPercent" ] == 50, ;
+            "named turnover preserves controlled metrics", @nFailures, @nChecks )
+    ENDIF
+    hHTTP := HBBridgeHTTPTestRequest( nHTTP, "POST", cExecutePath, ;
+        '{"module":"hbbridgeaddons.hrb","params":{}}', cAuth )
+    M1Assert( HB_ISHASH( hHTTP[ "json" ] ) .AND. hHTTP[ "json" ][ "code" ] == "ADDON_MODULE_DISABLED", ;
+        "active catalog blocks module calls on the real HTTP endpoint", @nFailures, @nChecks )
 
 RETURN
 

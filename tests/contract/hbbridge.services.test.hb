@@ -39,7 +39,7 @@ PROCEDURE M1ServiceTests( nFailures, nChecks )
     aCatalog[ 1 ][ "name" ] := "modified"
     M1Assert( HBBridgeCatalog( hRegistry, hContext )[ 1 ][ "name" ] == "Health", ;
         "discovery returns independent public metadata", @nFailures, @nChecks )
-    M1Assert( ! hb_HHasKey( aCatalog[ 1 ], "handler" ) .AND. Len( aCatalog ) == 6, ;
+    M1Assert( ! hb_HHasKey( aCatalog[ 1 ], "handler" ) .AND. Len( aCatalog ) == 7, ;
         "discovery filters admin and handler internals", @nFailures, @nChecks )
     hSpec := { "name" => "Test.Fault", "version" => 1, "params" => "any", "result" => "any", ;
         "permission" => "service.call", "dependencies" => {}, "modes" => { "immediate" } }
@@ -98,4 +98,173 @@ PROCEDURE M1ServiceTests( nFailures, nChecks )
     NEXT
     hb_jsonDecode( DispatcherRequest( '{"service":"Health"} trailing', hRegistry, hContext ), @hResult )
     M1Assert( hResult[ "code" ] == "INVALID_JSON", "trailing JSON garbage rejected", @nFailures, @nChecks )
+    M1AddonCatalogServiceTests( @nFailures, @nChecks )
 RETURN
+
+STATIC PROCEDURE M1AddonCatalogServiceTests( nFailures, nChecks )
+
+    LOCAL cRoot := HBBridgeAbsolutePath( "config-test", hb_cwd() )
+    LOCAL cSource := hb_DirSepAdd( cRoot ) + "catalog.fixture.hb"
+    LOCAL cFile := hb_DirSepAdd( cRoot ) + "catalog.fixture.hrb"
+    LOCAL cMarker := hb_DirSepAdd( cRoot ) + "catalog.fixture.executed"
+    LOCAL cBody, cHRB, cMode, cName
+
+    LOCAL hCatalog, hContext, hRegistry, hReply, hEntry, hRequest, hLegacy
+
+    cBody := "FUNCTION CatalogFixture( cInput, hContext )" + hb_eol() + ;
+        "    LOCAL hInput" + hb_eol() + ;
+        "    hb_MemoWrit( hb_DirSepAdd( hContext[ 'addonRoot' ] ) + 'catalog.fixture.executed', 'ran' )" + hb_eol() + ;
+        "    hb_jsonDecode( cInput, @hInput )" + hb_eol() + ;
+        "RETURN hb_jsonEncode( { 'success' => .T., 'input' => hInput, 'transport' => hContext[ 'transport' ] } )"
+
+    BEGIN SEQUENCE WITH {| oError | Break( oError ) }
+        FErase( cMarker )
+        IF hb_MemoWrit( cSource, cBody )
+            cHRB := hb_compileBuf( hb_argv( 0 ), "-n2", "-w", "-es2", "-q0", cSource )
+        ENDIF
+        IF ! HB_ISSTRING( cHRB ) .OR. ! hb_MemoWrit( cFile, cHRB )
+            M1Assert( .F., "build addon catalog HRB fixture", @nFailures, @nChecks )
+            BREAK
+        ENDIF
+
+        hCatalog := { ;
+            "direct" => { "module" => "catalog.fixture.hrb", "version" => 1, "enabled" => .T., ;
+                "contract" => "direct-v1" }, ;
+            "bundle" => { "module" => "catalog.fixture.hrb", "version" => 2, "enabled" => .T., ;
+                "contract" => "bundle-action-v1", "action" => "published" }, ;
+            "disabled" => { "module" => "catalog.fixture.hrb", "version" => 1, "enabled" => .F., ;
+                "contract" => "direct-v1" }, ;
+            "missing" => { "module" => "catalog.fixture.missing.hrb", "version" => 1, "enabled" => .T., ;
+                "contract" => "direct-v1" } }
+        hContext := HBBridgeContext( "catalog-test", cRoot )
+        hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "auto" )
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hContext )
+        M1Assert( hReply[ "success" ] .AND. Len( hReply[ "addons" ] ) == 3 .AND. ! File( cMarker ), ;
+            "discovery lists only enabled entries without executing them", @nFailures, @nChecks )
+        IF hReply[ "success" ] .AND. HB_ISARRAY( hReply[ "addons" ] )
+            FOR EACH hEntry IN hReply[ "addons" ]
+                cName := hEntry[ "name" ]
+                M1Assert( hb_HHasKey( hCatalog, cName ) .AND. hCatalog[ cName ][ "enabled" ] .AND. ;
+                    Len( hEntry ) == 4 .AND. hEntry[ "version" ] == hCatalog[ cName ][ "version" ] .AND. ;
+                    hEntry[ "contract" ] == hCatalog[ cName ][ "contract" ] .AND. ;
+                    hEntry[ "available" ] == ( cName != "missing" ), ;
+                    "discovery exposes safe metadata and availability for " + cName, @nFailures, @nChecks )
+            NEXT
+        ENDIF
+
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, HBBridgeContext( "admin", cRoot, NIL, .T. ) )
+        M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "FORBIDDEN", ;
+            "discovery requires addon.execute permission", @nFailures, @nChecks )
+
+#if defined( __PLATFORM__LINUX )
+        M1AddonCatalogSymlinkTests( hContext, cFile, @nFailures, @nChecks )
+        M1Assert( ! File( cMarker ), "refused symlink artifacts never execute", @nFailures, @nChecks )
+#endif
+
+        hRequest := { "name" => "direct", "params" => { "value" => 42, "action" => "caller" } }
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
+        M1Assert( hReply[ "success" ] .AND. hReply[ "transport" ] == "catalog-test" .AND. ;
+            hReply[ "input" ][ "value" ] == 42 .AND. hReply[ "input" ][ "action" ] == "caller" .AND. File( cMarker ), ;
+            "direct contract receives caller JSON and native context", @nFailures, @nChecks )
+
+        hRequest[ "name" ] := "bundle"
+        hRequest[ "version" ] := 2
+        hb_jsonDecode( DispatcherRequest( hb_jsonEncode( { "service" => "ADDON.Execute", "params" => hRequest } ), ;
+            hRegistry, hContext ), @hReply )
+        M1Assert( hReply[ "success" ] .AND. hReply[ "input" ][ "action" ] == "published" .AND. ;
+            hReply[ "input" ][ "params" ][ "action" ] == "caller", ;
+            "TCP adapter preserves bundle params and applies the configured action", @nFailures, @nChecks )
+
+        hRequest[ "action" ] := "override"
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
+        M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "INVALID_PARAMS", ;
+            "named bundle request cannot supply a top-level action", @nFailures, @nChecks )
+        hb_HDel( hRequest, "action" )
+
+        hRequest[ "version" ] := 1
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
+        M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_VERSION", ;
+            "named execution rejects a mismatched addon version", @nFailures, @nChecks )
+        hb_HDel( hRequest, "version" )
+        FOR EACH cName IN { "disabled", "unknown" }
+            hRequest[ "name" ] := cName
+            hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
+            M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_NOT_PUBLISHED", ;
+                "named execution treats unpublished name uniformly: " + cName, @nFailures, @nChecks )
+        NEXT
+        hRequest[ "name" ] := "DIRECT"
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
+        M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "INVALID_PARAMS", ;
+            "named execution rejects noncanonical case", @nFailures, @nChecks )
+        hRequest[ "name" ] := "missing"
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
+        M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_UNAVAILABLE", ;
+            "published addon with a missing artifact is unavailable", @nFailures, @nChecks )
+
+        hLegacy := { "module" => "catalog.fixture.hrb", "params" => {=>} }
+        FOR EACH cMode IN { "auto", "catalog" }
+            hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, cMode )
+            hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hLegacy, hContext )
+            M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_MODULE_DISABLED", ;
+                "module request is blocked in " + cMode + " mode with entries", @nFailures, @nChecks )
+        NEXT
+        hRegistry := HBBridgeBuiltinRegistry( NIL, {=>}, "catalog" )
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hLegacy, hContext )
+        M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_MODULE_DISABLED", ;
+            "explicit catalog mode blocks modules with an empty catalog", @nFailures, @nChecks )
+        hReply := HBBridgeDispatch( HBBridgeBuiltinRegistry(), "ADDON.Execute", hLegacy, hContext )
+        M1Assert( hReply[ "success" ], "empty default catalog preserves legacy module execution", @nFailures, @nChecks )
+        hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "legacy" )
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hLegacy, hContext )
+        M1Assert( hReply[ "success" ], "explicit legacy mode permits module execution with entries", @nFailures, @nChecks )
+        hLegacy[ "name" ] := "direct"
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hLegacy, hContext )
+        M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "INVALID_PARAMS", ;
+            "mixed named and module request is rejected", @nFailures, @nChecks )
+    ALWAYS
+        FErase( cFile )
+        FErase( cSource )
+        FErase( cMarker )
+    END SEQUENCE
+
+RETURN
+
+#if defined( __PLATFORM__LINUX )
+STATIC PROCEDURE M1AddonCatalogSymlinkTests( hContext, cFile, nFailures, nChecks )
+
+    LOCAL cRoot := hb_DirSepAdd( hContext[ "addonRoot" ] )
+    LOCAL cFileLink := cRoot + "catalog.fixture.file-link.hrb"
+    LOCAL cDirLink := cRoot + "catalog.fixture.dir-link"
+    LOCAL cModule
+
+    LOCAL hCatalog, hRegistry, hReply
+
+    LOCAL lFileLinked := .F., lDirLinked := .F.
+
+    BEGIN SEQUENCE WITH {| oError | Break( oError ) }
+        lFileLinked := hb_FLinkSym( cFile, cFileLink ) == 0
+        lDirLinked := hb_FLinkSym( hContext[ "addonRoot" ], cDirLink ) == 0
+        M1Assert( lFileLinked .AND. lDirLinked, "create addon file and directory symlink fixtures", @nFailures, @nChecks )
+        FOR EACH cModule IN { "catalog.fixture.file-link.hrb", "catalog.fixture.dir-link/catalog.fixture.hrb" }
+            hCatalog := { "linked" => { "module" => cModule, "version" => 1, "enabled" => .T., ;
+                "contract" => "direct-v1" } }
+            hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog" )
+            hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hContext )
+            M1Assert( hReply[ "success" ] .AND. Len( hReply[ "addons" ] ) == 1 .AND. ;
+                ! hReply[ "addons" ][ 1 ][ "available" ], ;
+                "discovery marks symlink artifact unavailable: " + cModule, @nFailures, @nChecks )
+            hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", { "name" => "linked", "params" => NIL }, hContext )
+            M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_UNAVAILABLE", ;
+                "named execution refuses symlink artifact: " + cModule, @nFailures, @nChecks )
+        NEXT
+    ALWAYS
+        IF lFileLinked
+            FErase( cFileLink )
+        ENDIF
+        IF lDirLinked
+            FErase( cDirLink )
+        ENDIF
+    END SEQUENCE
+
+RETURN
+#endif

@@ -37,7 +37,8 @@ locais analisados; as chaves descrevem recursos próprios do hbBridge.
 
 | Seção | Chaves |
 | --- | --- |
-| `[General]` | `MaxWorkers`, `AddonRoot` |
+| `[General]` | `MaxWorkers`, `AddonRoot`, `AddonModuleMode` |
+| `[Addon/name]` | `Module`, `Enabled`, `Version`, `Contract`, `Action` do addon publicado |
 | `[Protheus]` | `Host`, `Port`, `MaxPayloadBytes`, `MaxWireBytes`, `ReadChunkBytes`, `TimeoutMs` |
 | `[NETIO]` | `Host`, `Port`, `Root`, `Password`, `TimeoutMs` |
 | `[Admin]` | `Host`, `Port`, `Password` |
@@ -46,6 +47,9 @@ locais analisados; as chaves descrevem recursos próprios do hbBridge.
 | `[SQL/profile_name]` | SQLite: `Driver`/`Database`; MSSQL: campos estruturados abaixo ou `Driver`/`ConnectionString` |
 | `[Credential/name]` | `User`, `KeyId`, `Password` cifrado para perfil SQL estruturado |
 | `[Key/name]` | `Provider=file`, `Location` para a chave binária separada |
+
+O catálogo define os nomes usados em `ADDON.Execute` e exibidos por
+`ADDON.List`. Veja a [publicação de addons](addon-publication.pt-BR.md).
 
 Exemplo mínimo para o teste SQLite:
 

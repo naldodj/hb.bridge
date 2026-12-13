@@ -125,6 +125,7 @@ PROCEDURE M1INIConfigTests( nFailures, nChecks )
     END SEQUENCE
 
     M1StructuredSQLConfigTests( @nFailures, @nChecks )
+    M1AddonCatalogConfigTests( @nFailures, @nChecks )
 
 RETURN
 
@@ -317,3 +318,88 @@ STATIC FUNCTION StructuredSQLTestINI( hProfile )
         cINI += hb_eol()
     NEXT
 RETURN cINI
+
+STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
+
+    LOCAL cPath := "config-test/addon-catalog.ini", cError, cBad
+    LOCAL cJSONPath := "config-test/addon-catalog.json", cJSONEntry := '{"module":"test.hrb"}'
+    LOCAL cEol := hb_eol(), cSection := "[Addon/test]" + cEol
+
+    LOCAL hConfig, hCatalog, hJSON
+
+    hb_MemoWrit( cPath, "[General]" + cEol + "AddonModuleMode=catalog" + cEol + ;
+        "[Addon/test]" + cEol + "Module=build/direct.hrb" + cEol + ;
+        "[addon/test-bundle]" + cEol + "Module=bundle.hrb" + cEol + ;
+        "Version=2" + cEol + "Enabled=false" + cEol + "Contract=bundle-action-v1" + cEol + "Action=fixture" )
+    hConfig := HBBridgeConfig( { "-config=" + cPath }, @cError )
+    M1Assert( hConfig != NIL .AND. hConfig[ "addonModuleMode" ] == "catalog" .AND. ;
+        Len( hConfig[ "addonCatalog" ] ) == 2, "INI loads named addon entries: " + cError, @nFailures, @nChecks )
+    IF hConfig != NIL
+        hCatalog := hConfig[ "addonCatalog" ]
+        M1Assert( hCatalog[ "test" ][ "module" ] == "build/direct.hrb" .AND. ;
+            hCatalog[ "test" ][ "version" ] == 1 .AND. hCatalog[ "test" ][ "enabled" ] .AND. ;
+            hCatalog[ "test" ][ "contract" ] == "direct-v1", ;
+            "INI addon defaults preserve the relative HRB path", @nFailures, @nChecks )
+        M1Assert( hCatalog[ "test-bundle" ][ "version" ] == 2 .AND. ! hCatalog[ "test-bundle" ][ "enabled" ] .AND. ;
+            hCatalog[ "test-bundle" ][ "contract" ] == "bundle-action-v1" .AND. ;
+            hCatalog[ "test-bundle" ][ "action" ] == "fixture", ;
+            "INI preserves the explicit bundle contract and action", @nFailures, @nChecks )
+    ENDIF
+
+    hb_MemoWrit( cJSONPath, '{"addonModuleMode":"catalog","addonCatalog":{' + ;
+        '"test":{"module":"build/direct.hrb"},' + ;
+        '"test-bundle":{"module":"bundle.hrb","version":2,"enabled":false,' + ;
+        '"contract":"bundle-action-v1","action":"fixture"}}}' )
+    hJSON := HBBridgeConfig( { "-config=" + cJSONPath }, @cError )
+    M1Assert( hConfig != NIL .AND. hJSON != NIL .AND. ;
+        hb_jsonEncode( hJSON ) == hb_jsonEncode( hConfig ), ;
+        "typed JSON and INI normalize to the same addon catalog: " + cError, @nFailures, @nChecks )
+
+    hb_MemoWrit( cPath, "[General]" + cEol + "AddonModuleMode=legacy" )
+    hConfig := HBBridgeConfig( { "-config=" + cPath }, @cError )
+    M1Assert( hConfig != NIL .AND. hConfig[ "addonModuleMode" ] == "legacy" .AND. ;
+        Empty( hConfig[ "addonCatalog" ] ), "INI accepts explicit legacy mode with no entries", @nFailures, @nChecks )
+
+    FOR EACH cBad IN { ;
+        "unknown mode" => "[General]" + cEol + "AddonModuleMode=other", ;
+        "empty name" => "[Addon/]" + cEol + "Module=test.hrb", ;
+        "uppercase name" => "[Addon/Test]" + cEol + "Module=test.hrb", ;
+        "non-ASCII name" => "[Addon/t" + hb_UTF8Chr( 233 ) + "st]" + cEol + "Module=test.hrb", ;
+        "slash in name" => "[Addon/test/extra]" + cEol + "Module=test.hrb", ;
+        "duplicate entry" => cSection + "Module=test.hrb" + cEol + cSection + "Module=other.hrb", ;
+        "missing module" => cSection + "Version=1", ;
+        "source module" => cSection + "Module=test.hb", ;
+        "absolute module" => cSection + "Module=/test.hrb", ;
+        "parent module" => cSection + "Module=../test.hrb", ;
+        "duplicate module" => cSection + "Module=test.hrb" + cEol + "module=other.hrb", ;
+        "unexpected key" => cSection + "Module=test.hrb" + cEol + "Other=1", ;
+        "zero version" => cSection + "Module=test.hrb" + cEol + "Version=0", ;
+        "fractional version" => cSection + "Module=test.hrb" + cEol + "Version=1.5", ;
+        "invalid enabled value" => cSection + "Module=test.hrb" + cEol + "Enabled=yes", ;
+        "unknown contract" => cSection + "Module=test.hrb" + cEol + "Contract=bundle-action-v2", ;
+        "missing bundle action" => cSection + "Module=test.hrb" + cEol + "Contract=bundle-action-v1", ;
+        "empty bundle action" => cSection + "Module=test.hrb" + cEol + ;
+            "Contract=bundle-action-v1" + cEol + "Action=", ;
+        "direct action" => cSection + "Module=test.hrb" + cEol + "Action=fixture" }
+        hb_MemoWrit( cPath, cBad )
+        hConfig := HBBridgeConfig( { "-config=" + cPath }, @cError )
+        M1Assert( hConfig == NIL .AND. ! Empty( cError ), ;
+            "INI rejects addon catalog " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+
+    FOR EACH cBad IN { ;
+        "duplicate catalog" => '{"addonCatalog":{},"addonCatalog":{}}', ;
+        "duplicate alias" => '{"addonCatalog":{"test":' + cJSONEntry + ',"test":' + cJSONEntry + '}}', ;
+        "escaped duplicate alias" => '{"addonCatalog":{"test":' + cJSONEntry + ',"' + ;
+            Chr( 92 ) + 'u0074est":' + cJSONEntry + '}}', ;
+        "duplicate module" => '{"addonCatalog":{"test":{"module":"test.hrb","module":"other.hrb"}}}', ;
+        "numeric version string" => '{"addonCatalog":{"test":{"module":"test.hrb","version":"2"}}}', ;
+        "boolean string" => '{"addonCatalog":{"test":{"module":"test.hrb","enabled":"false"}}}', ;
+        "null action" => '{"addonCatalog":{"test":{"module":"test.hrb","contract":"bundle-action-v1","action":null}}}' }
+        hb_MemoWrit( cJSONPath, cBad )
+        hConfig := HBBridgeConfig( { "-config=" + cJSONPath }, @cError )
+        M1Assert( hConfig == NIL .AND. ! Empty( cError ), ;
+            "JSON rejects addon catalog " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+
+RETURN

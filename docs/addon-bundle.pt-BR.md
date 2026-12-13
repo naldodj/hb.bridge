@@ -31,8 +31,9 @@ do banco permanecem na configuração do servidor. O cliente deve construir SQL
 confiável e fornecer o contexto da aplicação quando o exemplo selecionado exigir.
 
 O pacote único é o padrão dos exemplos de browse temporário, benchmark e
-turnover. O executor genérico continua aceitando módulos `.hb`, `.prg` e `.hrb`
-independentes, com seu contrato de entrada original; scripts dedicados anteriores
+turnover. Publique ações individuais pelo [catálogo de addons](addon-publication.pt-BR.md).
+O modo legado também aceita módulos `.hb`, `.prg` e `.hrb` independentes com
+seu contrato de entrada original. Os scripts dedicados anteriores
 permanecem disponíveis por compatibilidade e para fixtures de regressão nativa.
 Um HRB pode conter várias funções Harbour, mas addons independentes não precisam
 compartilhar um único HRB ou ciclo de publicação. O compilador inclui os cinco

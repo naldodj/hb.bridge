@@ -33,7 +33,8 @@ hbBridge's own settings.
 
 | Section | Keys |
 | --- | --- |
-| `[General]` | `MaxWorkers`, `AddonRoot`. |
+| `[General]` | `MaxWorkers`, `AddonRoot`, `AddonModuleMode`. |
+| `[Addon/name]` | `Module`, `Enabled`, `Version`, `Contract`, `Action` for a published addon. |
 | `[Protheus]` | `Host`, `Port`, `MaxPayloadBytes`, `MaxWireBytes`, `ReadChunkBytes`, `TimeoutMs`. |
 | `[NETIO]` | `Host`, `Port`, `Root`, `Password`, `TimeoutMs`. |
 | `[Admin]` | `Host`, `Port`, `Password`. |
@@ -55,6 +56,8 @@ Database=:memory:
 
 NETIO retains `0.0.0.0:2941`; admin is disabled without a password.
 SQL profiles are consumed by `RPCRDD.Query`.
+The addon catalog defines which logical names can be used by
+`ADDON.Execute` and shown by `ADDON.List`. See [addon publication](addon-publication.md).
 
 ~~~ini
 [SQL/mssql_demo]

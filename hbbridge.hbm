@@ -40,6 +40,7 @@ src/hb/services/hbbridge.sql.pool.hb
 src/hb/addons/hbbridge.addon.hb
 src/hb/telemetry/hbbridge.syslog.hb
 src/c/hbbridge.zig.c
+src/c/hbbridge.addon.path.c
 src/c/hbbridge.credentials.native.c
 src/c/hbbridge.time.c
 src/c/hbbridge.utf8.c

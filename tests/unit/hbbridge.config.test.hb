@@ -12,6 +12,9 @@ PROCEDURE M1ConfigTests( nFailures, nChecks )
     IF ! Empty( hb_osDriveSeparator() )
         M1Assert( HBBridgeAbsolutePath( SubStr( cAbsolute, At( hb_osDriveSeparator(), cAbsolute ) + 1 ), ;
             hb_cwd() ) == cAbsolute, "root-relative Windows path keeps the base drive and separator", @nFailures, @nChecks )
+        hConfig := HBBridgeConfig( { "-netioroot=F:relative" }, @cError )
+        M1Assert( hConfig == NIL .AND. ! Empty( cError ), ;
+            "drive-relative Windows path is rejected", @nFailures, @nChecks )
     ENDIF
 
     hConfig := HBBridgeConfig( {}, @cError )
@@ -114,7 +117,7 @@ PROCEDURE M1ConfigTests( nFailures, nChecks )
         "CLI overrides every JSON transport setting, including removal of caps", @nFailures, @nChecks )
     FOR EACH cArg IN { "-port=65536", "-port=-1", "-port=1.5", "-port=1512x", "-maxworkers=0", ;
         "-netioport=0", "-netiotimeout=-1", "-netiotimeout=0.5", "-host=300.0.0.1", "-host=127x.0.0.1", "-host=", ;
-        "-unknown=x", "-port=2941", "-port=1512 ", "-port=1512" + Chr( 0 ) + "x", "-netioroot=F:relative", ;
+        "-unknown=x", "-port=2941", "-port=1512 ", "-port=1512" + Chr( 0 ) + "x", ;
         "-maxpayloadbytes=-1", "-maxpayloadbytes=1.5", "-maxpayloadbytes=16777216x", ;
         "-maxwirebytes=-1", "-maxwirebytes=2.5", "-maxwirebytes=", "-readchunkbytes=0", ;
         "-readchunkbytes=-1", "-readchunkbytes=1.5", "-iotimeout=-1", "-iotimeout=1.5", "-iotimeout=5000x", ;

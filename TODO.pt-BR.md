@@ -43,8 +43,8 @@ guarda os três validadores, sem runtime bin/harbour. Build não encerra process
 use OutputDirectory para candidatos. O SDK TOTVS é configurável por argumentos
 ou variáveis HBBRIDGE_TOTVS_*, sem instalação fixa. Guias de
 [dependências](docs/dependencies.pt-BR.md), [padrões](docs/standards.pt-BR.md) e
-[credenciais portáveis](docs/credentials.pt-BR.md) detalham o fluxo. Senha cifrada
-no INI com chave externa e CLI local permanece proposta, sem implementação.
+[credenciais portáveis](docs/credentials.pt-BR.md) detalham o fluxo. O pacote 004
+entregou senha MSSQL cifrada no INI com chave externa e CLI local.
 
 O objetivo é disponibilizar os recursos de Harbour, C e Zig ao Protheus e a
 clientes Harbour nativos por uma integração extensível. O [README.md](README.pt-BR.md)
@@ -834,7 +834,7 @@ novas extensões entram conforme a necessidade e os resultados medidos.
 
 - [x] Integrar `ADDON.Execute` ao registro comum para Protheus e Harbour,
   com parâmetros `module` e `params`.
-- [ ] Evoluir a identificação de módulos de caminho de arquivo para nome/versão
+- [x] Evoluir a identificação de módulos de caminho de arquivo para nome/versão
   registrado, com contrato e testes próprios. Veja a [análise de publicação e
   execução nativa](docs/addon-publication.pt-BR.md).
 - [ ] Reutilizar compilação `.prg`/`.hb` e execução `.hrb`; validar

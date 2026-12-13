@@ -1,70 +1,74 @@
-# Addon publication and native execution: design review
+# Addon publication and native execution
 
-[Português](addon-publication.pt-BR.md) · [Current example bundle](addon-bundle.md) · [Roadmap](../TODO.md)
+[Português](addon-publication.pt-BR.md) · [Example bundle](addon-bundle.md) · [Roadmap](../TODO.md)
 
-This document records a proposal and a review of a native-addon idea. It does
-not introduce an addon registry, discovery endpoint, native loader or new
-authorization policy. Those capabilities require a later implementation and
-acceptance. Business rules may reside in trusted Harbour addons; the host remains
-generic and the caller supplies explicit application context.
+## Publish an installed HRB
 
-## Current behavior
+Install trusted HRBs under `AddonRoot`. Restart hbBridge to apply catalog
+changes. Addons run with the privileges of the server process.
 
-`ADDON.Execute` accepts a relative `module` and `params`. The server resolves
-the module under `addonRoot`; the path is not currently an individual publication
-registry. Its [executor](../src/hb/addons/hbbridge.addon.hb) compiles `.hb`/`.prg`
-as needed or loads an HRB with `HB_HRB_BIND_FORCELOCAL`, executes it with JSON
-and a native context, and unloads its HRB handle for each call. Installed addon
-code is trusted code with the privileges of the hbBridge process.
-
-The example bundle has a hardcoded, case-sensitive action map inside the HRB.
-The map is specific to that example bundle, not a limitation requiring every
-independent addon to use the same actions. `Service.List` advertises services;
-it is not a publication catalog for individual addons. The current channel
-permission `addon.execute` is not per-user or per-addon authorization.
-
-## Proposed publication and discovery
-
-An administrator-controlled catalog could map a stable logical name and version
-to an installed module and an explicit entry contract. For example, the following
-is a possible future INI format, **not a supported configuration today**:
+Build the example bundle with `pwsh ./scripts/build-hbbridge-addons.ps1`.
+The following section publishes its controlled turnover action:
 
 ```ini
 [Addon/turnover]
-Enabled=1
+Enabled=true
+Version=1
 Module=examples/hbbridgeaddons.hrb
 Contract=bundle-action-v1
-Action=turnoverReport
+Action=turnover
 ```
 
-A future request could name `turnover` and provide only its parameters. The
-server, not the caller, selects the trusted module and the configured bundle
-action. Independent HRBs can retain a direct entry contract. Mapping an action
-does not automatically register arbitrary functions inside an HRB: the chosen
-entry contract and its supported actions still need to be defined and validated.
-The current example bundle would still need to recognize its own actions.
-For a native addon, the same logical identity and version could resolve to an
-administrator-installed `.dll` on Windows or `.so` on Linux; the server would
-select its platform artifact rather than accepting a binary path from the client.
+`AddonRoot` is relative to the configuration file. `Module` is a relative
+`.hrb` path under that root. Use a direct path without symbolic links or
+junctions. Each logical name starts with an ASCII lowercase letter and has
+up to 64 lowercase ASCII letters, digits, underscores or hyphens. `Version`
+is a positive integer and defaults to 1. `Enabled` defaults to `true`.
 
-The proposed catalog would validate identifiers, duplicate entries, versions,
-enabled state and allowed artifact paths, including traversal and filesystem
-link handling. Entries should refer to administrator-installed artifacts under
-an allowed root; a client must not supply a filesystem path or function symbol
-to bypass a registered-only policy. Preserve existing `module` callers through
-an explicit compatibility mode and define its migration and default before
-implementation; enabling a registry alongside unrestricted paths alone would not
-enforce publication. Startup, update and reload semantics remain design choices.
+| Contract | Parameters passed to the HRB |
+| --- | --- |
+| `direct-v1` (default) | The request's `params` value. |
+| `bundle-action-v1` | An object containing the server-configured action and the request's `params`. |
 
-A future catalog endpoint could expose the logical name, version and enabled
-state to an authorized caller, without disclosing local paths or credentials.
-Distinguish **configured/enabled**, **artifact present**, and **validated or
-loaded**: a configuration entry or existing file alone does not prove that it
-will load or execute successfully. Do not run business actions as a discovery
-probe. Channel restrictions and, when implemented, authenticated identity and
-per-addon authorization should filter discovery and execution consistently.
-Protheus menus may consume the catalog, while user permissions remain the
-responsibility of the application and the eventual server authorization model.
+Set `Action` only for the bundle contract. The action is case-sensitive, starts
+with an ASCII letter and contains up to 64 ASCII letters, digits, underscores
+or hyphens. The HRB defines the actions it supports. JSON configuration uses
+`addonModuleMode` and the `addonCatalog` object keyed by logical name. Its
+entry fields are `module`, `version`, `enabled`, `contract` and `action`.
+
+## Discover and execute
+
+`ADDON.List` returns enabled entries with `name`, `version`, `contract` and
+`available`. Availability means the server found a readable, eligible file.
+Actual loading and execution are checked when called. Discovery omits paths
+and configured actions, and runs no addon. Both services use the
+`addon.execute` channel permission. Application menus can use the returned
+names and versions alongside their own user permissions.
+
+Send `name`, `params` and, optionally, an explicit addon `version` to
+`ADDON.Execute`. For HTTP, the inner object goes in the request body of
+`POST /api/v1/services/ADDON.Execute` with the configured service token.
+
+```json
+{"service":"ADDON.Execute","params":{"name":"turnover","version":1,"params":{"profile":"sqlite_demo","sql":"<trusted fixture SELECT>","bindings":{}}}}
+```
+
+An unknown or disabled entry returns `ADDON_NOT_PUBLISHED`. A version mismatch
+returns `ADDON_VERSION`. A missing or ineligible artifact returns
+`ADDON_UNAVAILABLE`. See the [turnover fixture](turnover-addon.md) for SQL
+and parameter details.
+
+## Migrate existing callers
+
+| `AddonModuleMode` in `[General]` | Legacy calls using `module` |
+| --- | --- |
+| `auto` (default) | Allowed while the catalog is empty. Disabled entries also count. |
+| `catalog` | Rejected with `ADDON_MODULE_DISABLED`. |
+| `legacy` | Allowed alongside named calls during migration. |
+
+Publish the names, update clients to send `name` and `params`, and choose
+`catalog` once all clients use the registry. Eligible legacy calls retain
+their existing contract for `.hb`, `.prg` and `.hrb` modules.
 
 ## Review of the native addon idea
 

@@ -5,6 +5,11 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-13 19:24 UTC naldodj (Publish installed addons by name)
+  + Define an INI/JSON catalog with versioned HRB entries, discovery and a
+    migration mode for existing module calls. Verify named turnover over TCP
+    and HTTP, including a protected MSSQL profile.
+
 2026-12-12 18:17 UTC naldodj (Accept credential storage in the reference environments)
   ; Record Windows direct NTFS and symbolic path checks and WSL native ext4
     validation. Verify selected paths and identities per installation.

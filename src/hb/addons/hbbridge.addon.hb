@@ -63,6 +63,27 @@ FUNCTION ExecuteAddonHRB( cAddonName, oParams, cAddonRoot, hContext )
     ENDIF
 RETURN cResult
 
+FUNCTION HBBridgeRunPublishedHRB( cBytes, xParams, hContext, lLoaded )
+    LOCAL cResult
+
+    LOCAL hHrb
+
+    lLoaded := .F.
+    BEGIN SEQUENCE WITH __BreakBlock()
+        hHrb := hb_hrbLoad( HB_HRB_BIND_FORCELOCAL, cBytes )
+    RECOVER
+        RETURN NIL
+    END SEQUENCE
+    IF ! Empty( hHrb )
+        lLoaded := .T.
+        BEGIN SEQUENCE
+            cResult := hb_hrbDo( hHrb, HBBridgeJSONEncode( xParams ), hContext )
+        ALWAYS
+            hb_hrbUnload( hHrb )
+        END SEQUENCE
+    ENDIF
+RETURN cResult
+
 STATIC FUNCTION FileSig( cFile )
 
     LOCAL cBuff, cSig, cExt
