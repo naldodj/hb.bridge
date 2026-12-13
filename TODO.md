@@ -598,9 +598,10 @@ and Oracle require their own evidence.
   state explicit and intentionally shared mutexes synchronized.
 
 - [x] ADDON.Execute shared module/params contract for both clients.
-- [ ] Registered module name/version rather than path; native PRG/HB/HRB reuse
-  and HBNETIOSRV_RPCMAIN review for upstream -rpc=file modules. See the
-  [publication and native-execution review](docs/addon-publication.md).
+- [x] Publish installed HRBs by logical name and version. See the
+  [addon publication guide](docs/addon-publication.md).
+- [ ] Review native PRG/HB/HRB reuse and HBNETIOSRV_RPCMAIN for upstream
+  `-rpc=file` modules.
 - [ ] Module metadata/dependencies/types/permissions/errors, canonical allowed
   directories, publication/trust and isolation of symbols/statics between
   simultaneously active HRBs. Native reload may retain STATIC values.

@@ -2061,3 +2061,24 @@ combinations, unmatched ERP rows and other platforms remain unproven.
 Package 004 is accepted in the recorded reference environments. Each operator
 verifies the selected locations, permissions and service identity at
 installation time. See [Credentials](credentials.md) and [WIP](../WIP.md).
+
+## Package 005 / Addon catalog on 2026-12-13
+
+The native suite passed 1,002 checks on Windows and 1,006 on WSL2, with zero
+failures. The Linux run included file and directory symlink refusals.
+
+The controlled SQLite turnover fixture discovered and called its INI-published
+name over TCP and HTTP. Both routes processed three rows and returned 50%
+turnover. With a populated catalog in `auto` mode, HTTP rejected the old
+module selector. Contract tests cover duplicate and invalid configuration,
+version matching, discovery fields and disabled or unavailable entries.
+
+In an isolated Windows hbBridge instance, the development configuration
+published `turnover` and `turnover-report` in `legacy` mode. The read-only
+`--credential-test` command passed with an external key and encrypted MSSQL
+password. The controlled named turnover call returned equivalent results on
+both transports against real MSSQL using only constant rows. HTTP discovery
+required the service bearer token. Web administration accepted its separate
+Basic credential and refused the bearer token. A junction ancestor made the
+configured artifact unavailable on both transports. See the
+[addon publication guide](addon-publication.md).

@@ -10,16 +10,23 @@ Released to Public Domain.
 */
 
 /* Services exchange Harbour values. JSON conversions belong to external ABIs. */
-FUNCTION HBBridgeBuiltinRegistry( hSQLProfiles )
+FUNCTION HBBridgeBuiltinRegistry( hSQLProfiles, hAddonCatalog, cAddonModuleMode )
 
     LOCAL hRegistry := HBBridgeRegistry()
+
+    hb_default( @hAddonCatalog, {=>} )
+    hb_default( @cAddonModuleMode, "auto" )
+    hAddonCatalog := hb_HClone( hAddonCatalog )
+    hb_HBinary( hAddonCatalog, .T. )
 
     Builtin( hRegistry, "Health", "any", "service.call", { "hbbridge_zig" }, ;
         {| x, ctx | HBBridgeServiceHealth( x, ctx ) } )
     Builtin( hRegistry, "Echo", "any", "service.call", {}, ;
         {| x | { "success" => .T., "service" => "Echo", "params" => x } } )
     Builtin( hRegistry, "ADDON.Execute", "H", "addon.execute", { "hbcompiler", "hbhrb" }, ;
-        {| x, ctx | HBBridgeServiceAddon( x, ctx ) } )
+        {| x, ctx | HBBridgeServiceAddon( x, ctx, hAddonCatalog, cAddonModuleMode ) } )
+    Builtin( hRegistry, "ADDON.List", "any", "addon.execute", {}, ;
+        {| x, ctx | AddonList( x, ctx, hAddonCatalog ) } )
     Builtin( hRegistry, "Service.List", "any", "capabilities.read", {}, ;
         {| x, ctx | HBBridgeServiceList( x, ctx ) } )
     Builtin( hRegistry, "Core.Upper", "C", "core.call", { "hbextern" }, ;
@@ -59,16 +66,68 @@ RETURN { "success" => .T., "services" => HBBridgeCatalog( hContext[ "registry" ]
     "nativeTypes" => { "U", "C", "L", "N", "D", "T", "A", "H" }, ;
     "hashKeys" => "C", "textEncoding" => "client-managed", "serviceVersion" => 1 }
 
-FUNCTION HBBridgeServiceAddon( hParams, hContext )
-    LOCAL cJson, cModule, cPart
+STATIC FUNCTION AddonList( xParams, hContext, hCatalog )
+    LOCAL aAddons := {}
 
-    LOCAL hResult
+    LOCAL cName
 
-    LOCAL nConsumed
+    LOCAL hEntry
 
-    IF ! hb_HHasKey( hParams, "module" ) .OR. ! hb_HHasKey( hParams, "params" )
-        RETURN HBBridgeError( "INVALID_PARAMS", "Module and parameters are required" )
+    HB_SYMBOL_UNUSED( xParams )
+    FOR EACH cName IN hb_HKeys( hCatalog )
+        hEntry := hCatalog[ cName ]
+        IF hEntry[ "enabled" ]
+            AAdd( aAddons, { "name" => cName, "version" => hEntry[ "version" ], ;
+                "contract" => hEntry[ "contract" ], ;
+                "available" => HBBridgeAddonArtifact( hContext[ "addonRoot" ], hEntry[ "module" ], .F. ) } )
+        ENDIF
+    NEXT
+RETURN { "success" => .T., "addons" => aAddons }
+
+FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode )
+    LOCAL cName
+
+    LOCAL hEntry
+
+    LOCAL lModule := hb_HHasKey( hParams, "module" ), lName := hb_HHasKey( hParams, "name" )
+    LOCAL lVersion := hb_HHasKey( hParams, "version" )
+
+    LOCAL xParams
+
+    IF lName == lModule .OR. ! hb_HHasKey( hParams, "params" )
+        RETURN HBBridgeError( "INVALID_PARAMS", "One addon selector and parameters are required" )
     ENDIF
+    hb_default( @hCatalog, {=>} )
+    hb_default( @cMode, "auto" )
+    IF lModule
+        IF lVersion
+            RETURN HBBridgeError( "INVALID_PARAMS", "Version requires a published addon name" )
+        ENDIF
+        IF !( cMode == "legacy" .OR. ( cMode == "auto" .AND. Len( hCatalog ) == 0 ) )
+            RETURN HBBridgeError( "ADDON_MODULE_DISABLED", "Module execution is disabled" )
+        ENDIF
+        RETURN LegacyAddon( hParams, hContext )
+    ENDIF
+    cName := hParams[ "name" ]
+    IF ! HBBridgeAddonNameValid( cName ) .OR. Len( hParams ) != iif( lVersion, 3, 2 ) .OR. ;
+        ( lVersion .AND. ! HBBridgeAddonVersionValid( hParams[ "version" ] ) )
+        RETURN HBBridgeError( "INVALID_PARAMS", "Invalid published addon request" )
+    ENDIF
+    IF ! hb_HHasKey( hCatalog, cName ) .OR. ! hCatalog[ cName ][ "enabled" ]
+        RETURN HBBridgeError( "ADDON_NOT_PUBLISHED", "Addon is not published" )
+    ENDIF
+    hEntry := hCatalog[ cName ]
+    IF lVersion .AND. hParams[ "version" ] != hEntry[ "version" ]
+        RETURN HBBridgeError( "ADDON_VERSION", "Addon version is unavailable" )
+    ENDIF
+    xParams := hParams[ "params" ]
+    IF hEntry[ "contract" ] == "bundle-action-v1"
+        xParams := { "action" => hEntry[ "action" ], "params" => xParams }
+    ENDIF
+RETURN PublishedAddon( hEntry[ "module" ], xParams, hContext )
+
+STATIC FUNCTION LegacyAddon( hParams, hContext )
+    LOCAL cJson, cModule, cPart
     cModule := hParams[ "module" ]
     IF ! HB_ISSTRING( cModule ) .OR. Empty( cModule )
         RETURN HBBridgeError( "INVALID_MODULE", "Invalid module" )
@@ -87,6 +146,29 @@ FUNCTION HBBridgeServiceAddon( hParams, hContext )
      * permission-checked registry. It is never part of request/response JSON.
      */
     cJson := ExecuteAddonHRB( cModule, hParams[ "params" ], hContext[ "addonRoot" ], hContext )
+RETURN AddonResult( cJson )
+
+STATIC FUNCTION PublishedAddon( cModule, xParams, hContext )
+    LOCAL cBytes := HBBridgeAddonArtifact( hContext[ "addonRoot" ], cModule, .T. )
+    LOCAL cSignature := hb_hrbSignature(), cJson
+
+    LOCAL lLoaded := .F.
+
+    /* hb_hrbLoad treats strings without a complete signature as filenames. */
+    IF HB_ISSTRING( cBytes ) .AND. hb_BLen( cBytes ) > hb_BLen( cSignature ) .AND. ;
+        hb_BLeft( cBytes, hb_BLen( cSignature ) ) == cSignature
+        cJson := HBBridgeRunPublishedHRB( cBytes, xParams, hContext, @lLoaded )
+    ENDIF
+    IF ! lLoaded
+        RETURN HBBridgeError( "ADDON_UNAVAILABLE", "Published addon is unavailable" )
+    ENDIF
+RETURN AddonResult( cJson )
+
+STATIC FUNCTION AddonResult( cJson )
+    LOCAL hResult
+
+    LOCAL nConsumed
+
     IF ! HB_ISSTRING( cJson ) .OR. Empty( cJson )
         RETURN HBBridgeError( "ADDON_RESULT", "Addon is missing or returned no response" )
     ENDIF

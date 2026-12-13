@@ -177,6 +177,7 @@ typedef struct
     const char * data;
     HB_SIZE size;
     HB_SIZE position;
+    HB_BOOL rejectDuplicateKeys;
 } HBBridgeJSONReader;
 
 static void HBBridgeJSONSpace( HBBridgeJSONReader * reader )
@@ -357,7 +358,8 @@ static HB_BOOL HBBridgeJSONRead( HBBridgeJSONReader * reader, PHB_ITEM value )
                     result = reader->position < reader->size && reader->data[ reader->position ] == '"' &&
                         HBBridgeJSONString( reader, key );
                     HBBridgeJSONSpace( reader );
-                    if( ! result || reader->position == reader->size || reader->data[ reader->position++ ] != ':' )
+                    if( ! result || reader->position == reader->size || reader->data[ reader->position++ ] != ':' ||
+                        ( reader->rejectDuplicateKeys && hb_hashGetItemPtr( value, key, 0 ) != NULL ) )
                     {
                         result = HB_FALSE;
                         break;
@@ -428,6 +430,7 @@ HB_FUNC( HBBRIDGEJSONDECODE )
     reader.data = hb_parc( 1 );
     reader.size = hb_parclen( 1 );
     reader.position = 0;
+    reader.rejectDuplicateKeys = hb_parl( 3 );
     hb_vmSetCDP( hb_cdpFindExt( "UTF8" ) );
     if( reader.data && HBBridgeJSONRead( &reader, value ) )
         size = reader.position;

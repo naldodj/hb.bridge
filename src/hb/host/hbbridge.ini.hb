@@ -9,14 +9,15 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
     LOCAL cCR := Chr( 13 ), cLF := Chr( 10 ), cNul := Chr( 0 )
     LOCAL cSection, cProfile, cSectionID, cLine, cKey, cValue, cTarget, cKind
 
-    LOCAL hSections, hProfileKeys, hCredentialKeys, hKeyKeys, hFile, hSeenSections, hSeenKeys
+    LOCAL hSections, hProfileKeys, hCredentialKeys, hKeyKeys, hAddonKeys, hFile, hSeenSections, hSeenKeys
 
     LOCAL lHasSection
 
     LOCAL nStart, nEnd, nLine, nEqual, nContentsLength
 
     hSections := { ;
-        "GENERAL" => { "MAXWORKERS" => "maxWorkers", "ADDONROOT" => "addonRoot" }, ;
+        "GENERAL" => { "MAXWORKERS" => "maxWorkers", "ADDONROOT" => "addonRoot", ;
+            "ADDONMODULEMODE" => "addonModuleMode" }, ;
         "SQL" => { "ODBCPOOLING" => "sqlODBCPooling" }, ;
         "PROTHEUS" => { "HOST" => "protheusHost", "PORT" => "protheusPort", ;
             "MAXPAYLOADBYTES" => "protheusMaxPayloadBytes", "MAXWIREBYTES" => "protheusMaxWireBytes", ;
@@ -38,6 +39,8 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
         "LOGINTIMEOUTSECONDS" => "loginTimeoutSeconds", "QUERYTIMEOUTSECONDS" => "queryTimeoutSeconds" }
     hCredentialKeys := { "USER" => "user", "KEYID" => "keyId", "PASSWORD" => "password" }
     hKeyKeys := { "PROVIDER" => "provider", "LOCATION" => "location" }
+    hAddonKeys := { "MODULE" => "module", "VERSION" => "version", "ENABLED" => "enabled", ;
+        "CONTRACT" => "contract", "ACTION" => "action" }
     hFile := {=>}
     hSeenSections := {=>}
     hSeenKeys := {=>}
@@ -91,6 +94,10 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
                 cProfile := SubStr( cSection, 5 )
                 cKind := "credentialKeys"
                 cSectionID := "KEY/" + cProfile
+            ELSEIF Upper( Left( cSection, 6 ) ) == "ADDON/"
+                cProfile := SubStr( cSection, 7 )
+                cKind := "addonCatalog"
+                cSectionID := "ADDON/" + cProfile
             ELSE
                 cSection := Upper( cSection )
                 IF ! hb_HHasKey( hSections, cSection )
@@ -150,6 +157,27 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
                 hFile[ "sqlProfiles" ][ cProfile ][ cTarget ] := Lower( cValue )
             ELSE
                 hFile[ "sqlProfiles" ][ cProfile ][ cTarget ] := cValue
+            ENDIF
+        ELSEIF cKind == "addonCatalog"
+            IF ! hb_HHasKey( hAddonKeys, cKey )
+                cError := "Unknown addon INI key at line " + hb_ntos( nLine ) + "."
+                RETURN NIL
+            ENDIF
+            cTarget := hAddonKeys[ cKey ]
+            IF cTarget == "enabled"
+                IF ! ( cValue == "true" .OR. cValue == "false" )
+                    cError := "Addon Enabled must be true or false at line " + hb_ntos( nLine ) + "."
+                    RETURN NIL
+                ENDIF
+                hFile[ cKind ][ cProfile ][ cTarget ] := cValue == "true"
+            ELSEIF cTarget == "version"
+                IF Empty( cValue ) .OR. ! ( cValue == hb_ntos( Int( Val( cValue ) ) ) ) .OR. Val( cValue ) <= 0
+                    cError := "Invalid addon version at line " + hb_ntos( nLine ) + "."
+                    RETURN NIL
+                ENDIF
+                hFile[ cKind ][ cProfile ][ cTarget ] := Val( cValue )
+            ELSE
+                hFile[ cKind ][ cProfile ][ cTarget ] := cValue
             ENDIF
         ELSEIF cKind == "credentials" .OR. cKind == "credentialKeys"
             IF cKind == "credentials"

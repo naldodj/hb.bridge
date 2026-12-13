@@ -20,6 +20,8 @@
     "httpCertificate": "",
     "httpPrivateKey": "",
     "addonRoot": "../../addons",
+    "addonModuleMode": "auto",
+    "addonCatalog": {},
     "maxWorkers": 64,
     "netioTimeout": 0,
     "sqlODBCPooling": "off",

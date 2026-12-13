@@ -105,9 +105,9 @@ FUNCTION HBBridgeConfig( aArgs, cError )
         IF Lower( hb_FNameExt( cFile ) ) == ".ini"
             hFile := HBBridgeConfigINI( cContents, hConfig, @cError )
         ELSE
-            nRead := hb_jsonDecode( cContents, @hFile )
+            nRead := HBBridgeJSONDecode( cContents, @hFile, .T. )
             IF nRead == 0 .OR. ! HB_ISHASH( hFile ) .OR. ;
-                ! Empty( AllTrim( SubStr( cContents, nRead + 1 ) ) )
+                ! Empty( hb_BSubStr( cContents, nRead + 1 ) )
                 cError := "Invalid JSON configuration"
                 RETURN NIL
             ENDIF
@@ -213,6 +213,8 @@ RETURN {;
     ,"httpCertificate" => "";
     ,"httpPrivateKey" => "";
     ,"addonRoot" => "addons";
+    ,"addonCatalog" => {=>};
+    ,"addonModuleMode" => "auto";
     ,"maxWorkers" => 64;
     ,"netioTimeout" => 0;
     ,"sqlODBCPooling" => "off";
@@ -235,7 +237,7 @@ RETURN { "configVersion" => 1, "protheusHost" => hConfig[ "protheusHost" ], ;
     "httpCompression" => hConfig[ "httpCompression" ], ;
     "httpCompressionMinBytes" => hConfig[ "httpCompressionMinBytes" ], ;
     "httpCompressionLevel" => hConfig[ "httpCompressionLevel" ], ;
-    "httpTLS" => hConfig[ "httpTLS" ], ;
+    "httpTLS" => hConfig[ "httpTLS" ], "addonModuleMode" => hConfig[ "addonModuleMode" ], ;
     "sqlODBCPooling" => hConfig[ "sqlODBCPooling" ], "sqlProfiles" => hProfiles }
 
 FUNCTION HBBridgeConfigValid( hConfig, cError )
@@ -245,7 +247,7 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
     LOCAL cCR := Chr( 13 ), cLF := Chr( 10 ), cNul := Chr( 0 )
     LOCAL cKey, cLeft, cRight
 
-    LOCAL hRuntimeLimits
+    LOCAL hRuntimeLimits, hCatalog
 
     LOCAL nValue, nLeft, nRight, nChannels
 
@@ -281,6 +283,8 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
         ,"httpCertificate";
         ,"httpPrivateKey";
         ,"addonRoot";
+        ,"addonCatalog";
+        ,"addonModuleMode";
         ,"maxWorkers";
         ,"netioTimeout";
         ,"sqlODBCPooling";
@@ -290,6 +294,11 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
             RETURN .F.
         ENDIF
     NEXT
+    IF ! ( hConfig[ "addonModuleMode" ] == "auto" .OR. hConfig[ "addonModuleMode" ] == "catalog" .OR. ;
+            hConfig[ "addonModuleMode" ] == "legacy" )
+        cError := "Addon module mode must be auto, catalog or legacy."
+        RETURN .F.
+    ENDIF
     IF ! HB_ISSTRING( hConfig[ "sqlODBCPooling" ] )
         cError := "ODBC pooling must be off or driver."
         RETURN .F.
@@ -449,6 +458,94 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
         NEXT
     NEXT
 
+    hCatalog := ConfigAddonCatalog( hConfig[ "addonCatalog" ], @cError )
+    IF hCatalog == NIL
+        RETURN .F.
+    ENDIF
+    hConfig[ "addonCatalog" ] := hCatalog
+RETURN .T.
+
+STATIC FUNCTION ConfigAddonCatalog( hInput, cError )
+    LOCAL cName, cKey, cModule, cContract
+    LOCAL hCatalog := {=>}, hEntry, hNormalized
+    LOCAL hFields := { "module" => NIL, "version" => NIL, "enabled" => NIL, ;
+        "contract" => NIL, "action" => NIL }
+    LOCAL lEnabled
+    LOCAL nVersion
+
+    IF ! HB_ISHASH( hInput )
+        cError := "Addon catalog must be an object."
+        RETURN NIL
+    ENDIF
+    FOR EACH hEntry IN hInput
+        cName := hEntry:__enumKey()
+        IF ! HBBridgeAddonNameValid( cName ) .OR. ! HB_ISHASH( hEntry )
+            cError := "Invalid addon catalog entry."
+            RETURN NIL
+        ENDIF
+        FOR EACH cKey IN hb_HKeys( hEntry )
+            IF ! hb_HHasKey( hFields, cKey )
+                cError := "Unknown addon catalog field."
+                RETURN NIL
+            ENDIF
+        NEXT
+        cModule := HBBridgeAddonModulePath( hb_HGetDef( hEntry, "module", NIL ) )
+        IF cModule == NIL
+            cError := "Invalid addon module."
+            RETURN NIL
+        ENDIF
+        nVersion := hb_HGetDef( hEntry, "version", 1 )
+        IF ! HBBridgeAddonVersionValid( nVersion )
+            cError := "Addon version must be a positive integer."
+            RETURN NIL
+        ENDIF
+        lEnabled := hb_HGetDef( hEntry, "enabled", .T. )
+        IF ! HB_ISLOGICAL( lEnabled )
+            cError := "Addon enabled must be a logical value."
+            RETURN NIL
+        ENDIF
+        cContract := hb_HGetDef( hEntry, "contract", "direct-v1" )
+        hNormalized := { "module" => cModule, "version" => nVersion, "enabled" => lEnabled, "contract" => cContract }
+        DO CASE
+        CASE HB_ISSTRING( cContract ) .AND. cContract == "direct-v1"
+            IF hb_HHasKey( hEntry, "action" )
+                cError := "Direct addons cannot specify an action."
+                RETURN NIL
+            ENDIF
+        CASE HB_ISSTRING( cContract ) .AND. cContract == "bundle-action-v1"
+            IF ! HBBridgeAddonActionValid( hb_HGetDef( hEntry, "action", NIL ) )
+                cError := "Bundle addons require a valid action."
+                RETURN NIL
+            ENDIF
+            hNormalized[ "action" ] := hEntry[ "action" ]
+        OTHERWISE
+            cError := "Unknown addon contract."
+            RETURN NIL
+        ENDCASE
+        hCatalog[ cName ] := hNormalized
+    NEXT
+RETURN hCatalog
+
+FUNCTION HBBridgeAddonVersionValid( xVersion )
+RETURN HBBridgeIntegerValid( xVersion, 9223372036854775807 ) .AND. xVersion > 0
+
+FUNCTION HBBridgeAddonActionValid( cAction )
+    LOCAL cLetters := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    LOCAL cAllowed := cLetters + "0123456789_-"
+    LOCAL nIndex, nLength
+
+    IF ! HB_ISSTRING( cAction )
+        RETURN .F.
+    ENDIF
+    nLength := hb_BLen( cAction )
+    IF nLength < 1 .OR. nLength > 64 .OR. ! ( hb_BLeft( cAction, 1 ) $ cLetters )
+        RETURN .F.
+    ENDIF
+    FOR nIndex := 2 TO nLength
+        IF ! ( hb_BSubStr( cAction, nIndex, 1 ) $ cAllowed )
+            RETURN .F.
+        ENDIF
+    NEXT
 RETURN .T.
 
 STATIC FUNCTION ValidIPv4( cAddress )

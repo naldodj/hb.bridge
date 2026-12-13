@@ -79,7 +79,7 @@ PROCEDURE M1NativeTests( nFailures, nChecks )
                 "parallel native calls preserve arguments " + hb_ntos( nIndex ), @nFailures, @nChecks )
         NEXT
         hResult := netio_FuncExec( pData, "HBBridge.Call", "Service.List" )
-        M1Assert( Len( hResult[ "services" ] ) == 6, "native service discovery", @nFailures, @nChecks )
+        M1Assert( Len( hResult[ "services" ] ) == 7, "native service discovery", @nFailures, @nChecks )
         hResult := netio_FuncExec( pData, "HBBridge.Call", "ADDON.Execute", ;
             { "module" => "examples/hbbridgesampleaddon.hb", "params" => {=>} } )
         M1Assert( hResult[ "success" ], "native client executes existing JSON ABI addon", @nFailures, @nChecks )

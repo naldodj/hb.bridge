@@ -31,8 +31,9 @@ force. Database credentials remain in server configuration. The client must
 construct trusted SQL and application context when the selected example needs it.
 
 The single bundle is the default for the temporary browse, benchmark and turnover
-examples. The generic executor still accepts independently installed `.hb`,
-`.prg` and `.hrb` modules with their original entry contract; existing dedicated
+examples. Publish individual actions through [the addon catalog](addon-publication.md).
+Legacy module mode also accepts independently installed `.hb`, `.prg` and `.hrb`
+modules with their original entry contract. Existing dedicated
 build scripts remain for compatibility and native regression fixtures. An HRB
 can contain multiple Harbour functions, but independent addons need not share
 one HRB or release lifecycle. The compiler includes the five source files in one

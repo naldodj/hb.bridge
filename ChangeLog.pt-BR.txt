@@ -6,6 +6,11 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-13 19:24 UTC naldodj (Publicar addons instalados por nome)
+  + Definir catálogo INI/JSON com entradas HRB versionadas, descoberta e modo
+    de migração para chamadas por módulo. Verificar turnover por nome via TCP
+    e HTTP, incluindo um perfil MSSQL protegido.
+
 2026-12-12 18:17 UTC naldodj (Aceitar o armazenamento de credenciais nos ambientes de referência)
   ; Registrar a prova do caminho direto e simbólico em NTFS e a validação
     em ext4 nativo no WSL. Verificar caminhos e identidades por instalação.

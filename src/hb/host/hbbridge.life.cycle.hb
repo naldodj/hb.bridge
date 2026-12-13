@@ -32,7 +32,8 @@ FUNCTION HBBridgeHostStart( hConfig, cError )
         cError := "Unable to prepare netioRoot"
         RETURN NIL
     ENDIF
-    hRegistry := HBBridgeBuiltinRegistry( hConfig[ "sqlProfiles" ] )
+    hRegistry := HBBridgeBuiltinRegistry( hConfig[ "sqlProfiles" ], ;
+        hConfig[ "addonCatalog" ], hConfig[ "addonModuleMode" ] )
     hHost := { "mutex" => hb_mutexCreate(), "stopMutex" => hb_mutexCreate(), ;
         "stopping" => .F., "started" => HBBridgeMonotonicMs(), "listeners" => {=>} }
     hListener := HBBridgeNetioStart( hConfig, hRegistry, hHost )
