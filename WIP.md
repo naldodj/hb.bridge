@@ -22,12 +22,13 @@ remain trusted code installed by the operator.
   turnover through both transports against protected MSSQL.
 - [x] A04: Document configuration, migration, discovery and test evidence
   in both languages. See [acceptance results](docs/acceptance.md#package-005--addon-catalog-on-2026-12-13).
-- [ ] A05: Confirm the published names `turnover` and `turnover-report`
+- [x] A05: Confirm the published names `turnover` and `turnover-report`
   in the FWWebEx fixture and monthly report over TCP and HTTP.
   The TLPP calls now use the published names. Isolated AppServer compilation,
   controlled CLI calls and both markup checks passed. The operator confirmed
-  the monthly report through employee detail in both FWWebEx entries.
-  Visual acceptance of the controlled `turnover` fixture by name remains open.
+  both examples in the TCP and HTTP FWWebEx entries. The screenshots show
+  the fixture summary and employee view, and employee detail in the monthly
+  report. See the [acceptance results](docs/acceptance.md#package-005--addon-catalog-on-2026-12-13).
 
 Loader caching, native DLL/SO addons, live catalog reload and per-addon
 authorization remain separate roadmap items. See the

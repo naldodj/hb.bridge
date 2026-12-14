@@ -2095,3 +2095,9 @@ HTTP FWWebEx entries. The screenshot shows the employee detail for period
 `202101`, with one active employee, zero admissions and dismissals and 0%
 turnover in the selected view. Acceptance covers navigation through the
 employee detail on both transports.
+
+On 2026-12-14 the operator also confirmed the controlled fixture `turnover`
+in both FWWebEx entries. The supplied captures show the period summary with
+eight active employee-months, two admissions and one dismissal, and the
+employee view for `202611`. This completes the visual catalog acceptance in
+A05 for both published names over TCP and HTTP.

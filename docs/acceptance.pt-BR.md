@@ -2187,3 +2187,9 @@ O operador confirmou o relatório mensal `turnover-report` nas entradas TCP
 e HTTP do FWWebEx. A captura mostra o detalhe do funcionário em `202101`,
 com um ativo, zero admissões e demissões e turnover de 0% no recorte exibido.
 O aceite cobre a navegação até o detalhe do funcionário nos dois transportes.
+
+Em 2026-12-14, o operador também confirmou a fixture controlada `turnover`
+nas duas entradas FWWebEx. As capturas mostram o resumo dos períodos, com
+oito funcionários-mês ativos, duas admissões e uma demissão, e a visão de
+funcionário de `202611`. Com isso, o A05 conclui o aceite visual dos dois
+nomes publicados por TCP e HTTP.
