@@ -2175,3 +2175,10 @@ exigiu o token Bearer de serviço. A administração web aceitou a credencial
 Basic separada e recusou o token Bearer. Uma junção no caminho tornou o
 artefato configurado indisponível nos dois transportes. Veja o
 [guia de publicação de addons](addon-publication.pt-BR.md).
+
+Em 2026-12-14, o AppServer isolado compilou os quatro fontes TLPP mantidos
+de turnover sem erros. Passaram os dois testes de markup e a fixture CLI
+por `turnover` via TCP e HTTP. Uma chamada direta a `turnover-report`
+retornou os mesmos indicadores mensais nos dois transportes a partir de
+uma consulta controlada no MSSQL. A homologação interativa das chamadas
+por nome no FWWebEx consta no [WIP 005](../WIP.pt-BR.md#pacote-005-catálogo-de-addons).

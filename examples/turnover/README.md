@@ -32,6 +32,11 @@ validate table identifiers in trusted application code.
 
 ## FWWebEx presentation
 
+The report entries call `ADDON.Execute` with the published name
+`turnover-report` on both transports. Publish `[Addon/turnover-report]`
+with `Contract=bundle-action-v1` and `Action=turnoverReport` in the server
+INI. See the [catalog guide](../../docs/addon-publication.md).
+
 After compiling `src/tlpp/tests/protheus/hbbridge.turnover.test`, the caller
 can run the prepared Protheus/GEP example without writing another program:
 

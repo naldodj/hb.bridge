@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-14 07:45 UTC naldodj (Call published turnover addons from Protheus examples)
+  * Use logical names in the FWWebEx fixture and monthly report and in the
+    corresponding CLI tests. Record isolated AppServer and transport checks.
+
 2026-12-13 19:24 UTC naldodj (Publish installed addons by name)
   + Define an INI/JSON catalog with versioned HRB entries, discovery and a
     migration mode for existing module calls. Verify named turnover over TCP

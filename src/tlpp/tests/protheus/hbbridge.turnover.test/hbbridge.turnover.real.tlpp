@@ -66,7 +66,7 @@ static method Run(cProfile,cStart,cEnd,lHTTP,lShow) class HBBridgeTurnoverReal
     local cLatest:="", cMonths:="", cReportSQL:="", cSQL:="", cSource:="", cStage:="CONTEXT", cTarget:="" as character
     local cBranchAlias:="", cBranchCode:="", cBranchReportSQL:="", cBranchSource:="", cBranchTarget:="", cCompanyBranch:="" as character
 
-    local jAction, jArgs, jBranches:=JSONObject():New(), jConfig, jRequest, jResponse, jTables:=JSONObject():New() as json
+    local jArgs, jBranches:=JSONObject():New(), jConfig, jRequest, jResponse, jTables:=JSONObject():New() as json
     local jBranchType:=SM0LayoutLevelType(cEmpAnt,cFilAnt) as json
 
     local lOK:=.F. as logical
@@ -239,12 +239,9 @@ static method Run(cProfile,cStart,cEnd,lHTTP,lShow) class HBBridgeTurnoverReal
             jArgs["bindings"]:=JSONObject():New()
             jArgs["branchSql"]:=cBranchReportSQL
             jArgs["branchBindings"]:=JSONObject():New()
-            jAction:=JSONObject():New()
-            jAction["action"]:="turnoverReport"
-            jAction["params"]:=jArgs
             jRequest:=JSONObject():New()
-            jRequest["module"]:="examples/hbbridgeaddons.hrb"
-            jRequest["params"]:=jAction
+            jRequest["name"]:="turnover-report"
+            jRequest["params"]:=jArgs
             FreeObj(@jResponse)
             jResponse:=oClient:CallService("ADDON.Execute",jRequest)
             if ValType(jResponse)!="J" .or. !jResponse:HasProperty("success") .or. !jResponse["success"] .or. ;
@@ -313,7 +310,6 @@ static method Run(cProfile,cStart,cEnd,lHTTP,lShow) class HBBridgeTurnoverReal
     endif
     FreeObj(@jResponse)
     FreeObj(@jRequest)
-    jAction:=Nil
     jArgs:=Nil
     FreeObj(@jTables)
     FreeObj(@jBranches)

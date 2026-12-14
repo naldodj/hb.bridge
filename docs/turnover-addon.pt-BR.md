@@ -95,6 +95,13 @@ comparação de desempenho permanece pendente.
 
 ## Fixture controlada no AppServer
 
+A fixture FWWebEx e os testes CLI chamam `ADDON.Execute` como `turnover` por
+TCP e HTTP. Publique `[Addon/turnover]` no INI do hbBridge com
+`Contract=bundle-action-v1` e `Action=turnover`. Os relatórios mensais usam
+o nome lógico `turnover-report`, associado a `Action=turnoverReport`.
+Veja a [configuração do catálogo](addon-publication.pt-BR.md) e o
+[exemplo de relatório mensal](../examples/turnover/README.pt-BR.md).
+
 1. Compile o addon com `./scripts/build-hbbridge-addons.ps1`. O destino
    padrão é `addons/examples/hbbridgeaddons.hrb`. Se o servidor usar
    outro `AddonRoot`, informe em `-Output` o caminho correspondente a

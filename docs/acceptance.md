@@ -2082,3 +2082,10 @@ required the service bearer token. Web administration accepted its separate
 Basic credential and refused the bearer token. A junction ancestor made the
 configured artifact unavailable on both transports. See the
 [addon publication guide](addon-publication.md).
+
+On 2026-12-14 the isolated AppServer compiled all four maintained turnover
+TLPP sources with zero errors. Both markup tests passed. The CLI fixture
+called `turnover` successfully over TCP and HTTP. A direct `turnover-report` request
+returned the same single-month indicators on both transports from a controlled
+MSSQL query. Interactive FWWebEx acceptance of the named calls is tracked in
+[WIP 005](../WIP.md#package-005-addon-catalog).
