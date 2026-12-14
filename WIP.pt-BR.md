@@ -26,8 +26,8 @@ são código confiável instalado pelo operador.
   fixture e no relatório mensal do FWWebEx via TCP e HTTP.
   As chamadas TLPP usam os nomes publicados. Passaram a compilação isolada
   no AppServer, as chamadas da fixture em CLI e as duas provas de markup.
-  O relatório mensal por nome passou em chamadas diretas nos dois transportes.
-  A verificação interativa no FWWebEx permanece pendente.
+  O operador confirmou o relatório mensal até o detalhe do funcionário nas
+  duas entradas do FWWebEx. Falta o aceite visual da fixture `turnover` por nome.
 
 Cache de carregamento, addons nativos DLL/SO, recarga do catálogo em execução
 e autorização por addon permanecem no roadmap. Veja o

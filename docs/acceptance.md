@@ -2089,3 +2089,9 @@ called `turnover` successfully over TCP and HTTP. A direct `turnover-report` req
 returned the same single-month indicators on both transports from a controlled
 MSSQL query. Interactive FWWebEx acceptance of the named calls is tracked in
 [WIP 005](../WIP.md#package-005-addon-catalog).
+
+The operator confirmed the `turnover-report` monthly report in the TCP and
+HTTP FWWebEx entries. The screenshot shows the employee detail for period
+`202101`, with one active employee, zero admissions and dismissals and 0%
+turnover in the selected view. Acceptance covers navigation through the
+employee detail on both transports.

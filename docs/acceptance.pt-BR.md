@@ -2182,3 +2182,8 @@ por `turnover` via TCP e HTTP. Uma chamada direta a `turnover-report`
 retornou os mesmos indicadores mensais nos dois transportes a partir de
 uma consulta controlada no MSSQL. A homologação interativa das chamadas
 por nome no FWWebEx consta no [WIP 005](../WIP.pt-BR.md#pacote-005-catálogo-de-addons).
+
+O operador confirmou o relatório mensal `turnover-report` nas entradas TCP
+e HTTP do FWWebEx. A captura mostra o detalhe do funcionário em `202101`,
+com um ativo, zero admissões e demissões e turnover de 0% no recorte exibido.
+O aceite cobre a navegação até o detalhe do funcionário nos dois transportes.

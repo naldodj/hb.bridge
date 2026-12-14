@@ -25,8 +25,9 @@ remain trusted code installed by the operator.
 - [ ] A05: Confirm the published names `turnover` and `turnover-report`
   in the FWWebEx fixture and monthly report over TCP and HTTP.
   The TLPP calls now use the published names. Isolated AppServer compilation,
-  controlled CLI calls and both markup checks passed. The named monthly report
-  passed direct calls on both transports. Interactive FWWebEx verification is pending.
+  controlled CLI calls and both markup checks passed. The operator confirmed
+  the monthly report through employee detail in both FWWebEx entries.
+  Visual acceptance of the controlled `turnover` fixture by name remains open.
 
 Loader caching, native DLL/SO addons, live catalog reload and per-addon
 authorization remain separate roadmap items. See the
