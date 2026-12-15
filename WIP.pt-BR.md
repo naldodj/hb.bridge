@@ -22,6 +22,14 @@ são código confiável instalado pelo operador.
   turnover controlado nos dois transportes com MSSQL protegido.
 - [x] A04: Documentar configuração, migração, descoberta e evidências de
   teste em português e inglês. Veja a [homologação](docs/acceptance.pt-BR.md#pacote-005--catálogo-de-addons-em-2026-12-13).
+- [x] A05: Confirmar os nomes publicados `turnover` e `turnover-report` na
+  fixture e no relatório mensal do FWWebEx via TCP e HTTP.
+  As chamadas TLPP usam os nomes publicados. Passaram a compilação isolada
+  no AppServer, as chamadas da fixture em CLI e as duas provas de markup.
+  O operador confirmou os dois exemplos nas entradas TCP e HTTP do FWWebEx.
+  As capturas mostram o resumo e a visão de funcionário da fixture, além
+  do detalhe do funcionário no relatório mensal. Veja a
+  [homologação](docs/acceptance.pt-BR.md#pacote-005--catálogo-de-addons-em-2026-12-13).
 
 Cache de carregamento, addons nativos DLL/SO, recarga do catálogo em execução
 e autorização por addon permanecem no roadmap. Veja o

@@ -112,10 +112,10 @@ static method Show(cProfile, lHTTP, cReportSQL, jReportBindings, cBranchSQL, cCo
     local bPrevious as codeblock
 
     local cFile := "" as character
+    local cMessage := "Unable to load the turnover source." as character
     local cNavigate := "" as character
     local cTitle := "hbBridge turnover: controlled fixture" as character
 
-    local jAction as json
     local jBindings as json
     local jParams as json
     local jRequest as json
@@ -170,11 +170,8 @@ static method Show(cProfile, lHTTP, cReportSQL, jReportBindings, cBranchSQL, cCo
             jParams["branchBindings"] := JSONObject():New()
         endif
         jRequest := JSONObject():New()
-        jAction := JSONObject():New()
-        jAction["action"] := IIf(lReport,"turnoverReport","turnover")
-        jAction["params"] := jParams
-        jRequest["module"] := "examples/hbbridgeaddons.hrb"
-        jRequest["params"] := jAction
+        jRequest["name"] := IIf(lReport,"turnover-report","turnover")
+        jRequest["params"] := jParams
         if lHTTP
             oClient := HBBridge.Client.HBBridgeHTTPClient():New()
         else
@@ -182,7 +179,15 @@ static method Show(cProfile, lHTTP, cReportSQL, jReportBindings, cBranchSQL, cCo
         endif
         jResponse := oClient:CallService("ADDON.Execute", jRequest)
         if ValType(jResponse) != "J" .or. !jResponse:HasProperty("success") .or. !jResponse["success"]
-            MsgStop("Unable to load the turnover source.", "hbBridge turnover")
+            if ValType(jResponse) == "J" .and. jResponse:HasProperty("code") .and. ValType(jResponse["code"]) == "C"
+                do case
+                case jResponse["code"] == "ADDON_NOT_PUBLISHED"
+                    cMessage += " The addon is not published."
+                case jResponse["code"] == "ADDON_UNAVAILABLE"
+                    cMessage += " The published addon is unavailable."
+                endcase
+            endif
+            MsgStop(cMessage, "hbBridge turnover")
         else
             if lReport .and. ValType(cCompany) == "C" .and. !Empty(AllTrim(cCompany))
                 jResponse["company"] := AllTrim(cCompany)
@@ -247,7 +252,6 @@ static method Show(cProfile, lHTTP, cReportSQL, jReportBindings, cBranchSQL, cCo
     FreeObj(@oClient)
     FreeObj(@jResponse)
     FreeObj(@jRequest)
-    jAction := Nil
     jParams := Nil
     jBindings := Nil
     if !Empty(cFile) .and. File(cFile)

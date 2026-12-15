@@ -79,7 +79,6 @@ static function HBBridgeTurnoverTest(cProfile, lHTTP) as logical
 
     local cSQL as character
 
-    local jAction as json
     local jBindings as json
     local jEmployee as json
     local jParams as json
@@ -104,11 +103,8 @@ static function HBBridgeTurnoverTest(cProfile, lHTTP) as logical
     jParams["sql"] := cSQL
     jParams["bindings"] := jBindings
     jRequest := JSONObject():New()
-    jAction := JSONObject():New()
-    jAction["action"] := "turnover"
-    jAction["params"] := jParams
-    jRequest["module"] := "examples/hbbridgeaddons.hrb"
-    jRequest["params"] := jAction
+    jRequest["name"] := "turnover"
+    jRequest["params"] := jParams
     if lHTTP
         oClient := HBBridge.Client.HBBridgeHTTPClient():New()
     else
@@ -144,7 +140,6 @@ static function HBBridgeTurnoverTest(cProfile, lHTTP) as logical
     jResult := Nil
     FreeObj(@jResponse)
     FreeObj(@jRequest)
-    jAction := Nil
     jParams := Nil
     jBindings := Nil
 return(lOK)

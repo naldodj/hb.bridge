@@ -6,6 +6,16 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-14 08:06 UTC naldodj (Concluir o aceite visual do catálogo de addons no FWWebEx)
+  ; Registrar a fixture controlada de turnover nas entradas TCP e HTTP.
+
+2026-12-14 08:03 UTC naldodj (Registrar o aceite do relatório mensal de turnover no FWWebEx)
+  ; Confirmar a navegação até funcionário nas entradas TCP e HTTP.
+
+2026-12-14 07:45 UTC naldodj (Chamar addons de turnover pelos nomes publicados nos exemplos Protheus)
+  * Usar nomes lógicos na fixture e no relatório mensal do FWWebEx e nos
+    testes CLI correspondentes. Registrar as verificações isoladas.
+
 2026-12-13 19:24 UTC naldodj (Publicar addons instalados por nome)
   + Definir catálogo INI/JSON com entradas HRB versionadas, descoberta e modo
     de migração para chamadas por módulo. Verificar turnover por nome via TCP

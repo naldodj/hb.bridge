@@ -33,6 +33,11 @@ período de filial ausente da empresa invalidam toda a resposta.
 
 ## Apresentação no FWWebEx
 
+As entradas do relatório chamam `ADDON.Execute` pelo nome publicado
+`turnover-report` nos dois transportes. Publique `[Addon/turnover-report]`
+com `Contract=bundle-action-v1` e `Action=turnoverReport` no INI do servidor.
+Veja o [guia do catálogo](../../docs/addon-publication.pt-BR.md).
+
 Após compilar `src/tlpp/tests/protheus/hbbridge.turnover.test`, o chamador pode
 executar o exemplo pronto para Protheus/GEP sem criar outro programa:
 
