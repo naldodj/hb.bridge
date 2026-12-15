@@ -111,6 +111,10 @@ do not establish a portable implementation:
   Harbour symbols or an explicit versioned C ABI is suitable depends on the
   actual interface; no blanket prohibition or safety guarantee is assumed.
 
+The [WIP 006 benchmark](validation/hrb-loader-benchmark.md) measures the
+current loader and compares per-call reads with preloaded bytes, using the
+same HRB and one handle per invocation.
+
 Before changing the loader, measure equivalent results and JSON contracts for
 the current HRB, a candidate that caches HRB **bytes** while loading a separate
 handle per call, and a native prototype. Measure cold/warm load time, execution,

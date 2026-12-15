@@ -2088,7 +2088,7 @@ TLPP sources with zero errors. Both markup tests passed. The CLI fixture
 called `turnover` successfully over TCP and HTTP. A direct `turnover-report` request
 returned the same single-month indicators on both transports from a controlled
 MSSQL query. Interactive FWWebEx acceptance of the named calls is tracked in
-[WIP 005](../WIP.md#package-005-addon-catalog).
+[package 005 history](validation/package-005.md).
 
 The operator confirmed the `turnover-report` monthly report in the TCP and
 HTTP FWWebEx entries. The screenshot shows the employee detail for period

@@ -606,6 +606,21 @@ patch e biblioteca; alterar helpers provoca recompilação. Veja
 [escopo dos conectores](../docs/typed-sql-connectors.pt-BR.md). As provas T02
 acima continuam evidências isoladas e não substituem estes checks de integração.
 
+## Benchmark do carregador de HRB
+
+Execute `pwsh ./scripts/benchmark-hbbridge-hrb-loader.ps1` no Windows e em
+um checkout no sistema de arquivos nativo do Linux no WSL2. O script usa
+Harbour e Zig gerenciados e compila o pacote de exemplos em um diretório
+próprio sob `tmp/`. O relatório `result.json` inclui tamanho e hash do
+artefato, primeira chamada por processo, percentis após aquecimento e
+diferenças pareadas entre modos.
+
+O padrão é cinco rodadas, 200 chamadas de aquecimento e 1.000 medições por
+modo. Ajuste com `-Rounds`, `-Warmup` e `-Measured`. O modo `catalog` usa o
+serviço publicado, `file` lê o HRB em cada chamada e `memory` executa os
+mesmos bytes lidos antes da medição. O modo `phases` mede as etapas
+individuais. Veja o [guia de publicação de addons](../docs/addon-publication.pt-BR.md).
+
 ## Referência MSSQL de tempo e memória
 
 `benchmark-hbbridge-mssql.ps1 -Config C:/tmp/hbBridge.ini -Profile MSSQL/pData`

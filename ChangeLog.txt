@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-15 21:20 UTC naldodj (Measure the published HRB loader)
+  + Benchmark catalog calls, per-call reads, preloaded bytes and loader stages.
+    Record Windows NTFS and WSL2 ext4 measurements for the same HRB.
+
 2026-12-14 08:06 UTC naldodj (Complete visual acceptance of the addon catalog in FWWebEx)
   ; Record the controlled turnover fixture through the TCP and HTTP entries.
 

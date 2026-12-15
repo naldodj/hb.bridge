@@ -2,41 +2,33 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 005: catálogo de addons
+## Pacote 006: benchmark do carregador de HRB
 
-Publicar HRBs Harbour instalados sob nomes lógicos e versões. O servidor
-seleciona o módulo instalado e, no pacote de exemplos, sua ação. Addons
-são código confiável instalado pelo operador.
+Medir o custo de carregar o pacote publicado de exemplos no Windows e
+no Linux sob WSL2. Executar em processo Harbour isolado, com addon
+determinístico e sem uso de SQL ou rede.
 
-- [x] A01: Ler e validar o catálogo e o modo de chamada por módulo na
-  configuração do servidor. Preservar instalações existentes no modo padrão.
-- [x] A02: Resolver nomes publicados em `ADDON.Execute` e expor entradas
-  habilitadas via `ADDON.List` sob a permissão de execução. Validar os
-  artefatos sob a raiz configurada em Windows e Linux. Preservar o contrato
-  direto de HRB e o envelope de ações do pacote de exemplos.
-- [x] A03: Validar configuração, descoberta, execução, entradas indisponíveis
-  e desabilitadas, compatibilidade legada e recusa de caminhos. Executar a
-  fixture controlada de turnover pelo nome publicado via TCP e HTTP.
-  As suítes nativas passaram no Windows e no WSL. Uma instância isolada
-  no Windows confirmou o catálogo publicado, a autenticação HTTP e o
-  turnover controlado nos dois transportes com MSSQL protegido.
-- [x] A04: Documentar configuração, migração, descoberta e evidências de
-  teste em português e inglês. Veja a [homologação](docs/acceptance.pt-BR.md#pacote-005--catálogo-de-addons-em-2026-12-13).
-- [x] A05: Confirmar os nomes publicados `turnover` e `turnover-report` na
-  fixture e no relatório mensal do FWWebEx via TCP e HTTP.
-  As chamadas TLPP usam os nomes publicados. Passaram a compilação isolada
-  no AppServer, as chamadas da fixture em CLI e as duas provas de markup.
-  O operador confirmou os dois exemplos nas entradas TCP e HTTP do FWWebEx.
-  As capturas mostram o resumo e a visão de funcionário da fixture, além
-  do detalhe do funcionário no relatório mensal. Veja a
-  [homologação](docs/acceptance.pt-BR.md#pacote-005--catálogo-de-addons-em-2026-12-13).
+- [x] B01: Adicionar um benchmark reproduzível para a chamada completa
+  pelo catálogo, a leitura direta do arquivo seguida da execução e a
+  execução com os mesmos bytes lidos antes da medição. Conferir que os modos
+  retornam a mesma resposta do addon.
+- [x] B02: Medir a primeira chamada de cada processo e p50 e p95 após
+  aquecimento. Medir separadamente acesso e leitura do artefato, carga na
+  VM, execução com JSON e descarga. Cada chamada tem seu próprio handle HRB.
+- [x] B03: Executar no Windows e no sistema de arquivos nativo do Linux
+  no WSL2 e registrar ambientes, medições e limites.
+  O p50 com bytes em memória caiu em todos os pares nas duas plataformas.
+  Veja os [resultados do benchmark](docs/validation/hrb-loader-benchmark.pt-BR.md).
 
-Cache de carregamento, addons nativos DLL/SO, recarga do catálogo em execução
-e autorização por addon permanecem no roadmap. Veja o
-[guia de publicação de addons](docs/addon-publication.pt-BR.md).
+A comparação entre arquivo e memória isola o custo de obter o HRB para
+esse artefato e essa carga. O modo catálogo serve de referência da chamada
+completa dentro do processo. A primeira chamada de um processo ainda pode
+se beneficiar do cache de arquivos do sistema operacional. Concorrência,
+cache de produção, recarga do catálogo e carregamento nativo DLL/SO são
+itens distintos do roadmap. Veja o [guia de publicação de addons](docs/addon-publication.pt-BR.md).
 
 ## Pacote anterior
 
-O pacote 004 entregou credenciais MSSQL protegidas e o utilitário local
-de credenciais nos escopos Windows e Linux registrados. Veja o
-[histórico do pacote](docs/validation/package-004.pt-BR.md).
+O pacote 005 entregou o catálogo de addons e a homologação das chamadas
+de turnover por nome no FWWebEx via TCP e HTTP. Veja o
+[histórico do pacote](docs/validation/package-005.pt-BR.md).

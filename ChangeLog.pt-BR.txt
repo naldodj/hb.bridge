@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-15 21:20 UTC naldodj (Medir o carregamento de HRBs publicados)
+  + Medir chamada pelo catálogo, leitura por chamada, bytes em memória e
+    etapas do carregador. Registrar Windows NTFS e WSL2 ext4 com o mesmo HRB.
+
 2026-12-14 08:06 UTC naldodj (Concluir o aceite visual do catálogo de addons no FWWebEx)
   ; Registrar a fixture controlada de turnover nas entradas TCP e HTTP.
 

@@ -2181,7 +2181,7 @@ de turnover sem erros. Passaram os dois testes de markup e a fixture CLI
 por `turnover` via TCP e HTTP. Uma chamada direta a `turnover-report`
 retornou os mesmos indicadores mensais nos dois transportes a partir de
 uma consulta controlada no MSSQL. A homologação interativa das chamadas
-por nome no FWWebEx consta no [WIP 005](../WIP.pt-BR.md#pacote-005-catálogo-de-addons).
+por nome no FWWebEx consta no [histórico do pacote 005](validation/package-005.pt-BR.md).
 
 O operador confirmou o relatório mensal `turnover-report` nas entradas TCP
 e HTTP do FWWebEx. A captura mostra o detalhe do funcionário em `202101`,
