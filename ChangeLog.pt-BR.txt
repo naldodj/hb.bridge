@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-19 20:44 UTC naldodj (Medir o cache de bytes de HRB por TCP e HTTP)
+  + Registrar p50/p95 pareados em NTFS no Windows e ext4 no WSL2 com o mesmo HRB.
+    Versionar o benchmark em loopback com gzip e os resultados por rodada.
+
 2026-12-19 12:19 UTC naldodj (Prototipar o cache opcional de bytes de HRB)
   + Guardar bytes de artefatos publicados com limite e TTL configuráveis.
     Testar concorrência e troca de artefato com handles HRB independentes.

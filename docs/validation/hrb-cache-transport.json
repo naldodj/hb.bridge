@@ -1,0 +1,401 @@
+{
+  "serverCommit": "d5d2ae9",
+  "harbour": "r2609292008",
+  "zig": "0.16.0",
+  "windows": {
+    "dateUtc": "2026-12-19",
+    "platform": "Windows-11-10.0.26340-SP0",
+    "python": "3.12.10",
+    "artifactBytes": 12969,
+    "artifactSha256": "84912dabb659b3fc5f5c1c77759026c8a8b8dbc4300d3c4e54adbd7a236838a6",
+    "cacheTTLms": 60000,
+    "warmupPerTrialRoute": 200,
+    "callsPerTrialRoute": 1000,
+    "workers": 4,
+    "rounds": [
+      {
+        "round": 1,
+        "modeOrder": [
+          "off",
+          "on"
+        ],
+        "routeOrder": [
+          "tcp",
+          "http"
+        ],
+        "off": {
+          "tcp": {
+            "p50Us": 6948.8,
+            "p95Us": 35685.4
+          },
+          "http": {
+            "p50Us": 6305.3,
+            "p95Us": 23915.7
+          }
+        },
+        "on": {
+          "tcp": {
+            "p50Us": 3018.8,
+            "p95Us": 25596.2
+          },
+          "http": {
+            "p50Us": 4280.8,
+            "p95Us": 24110.4
+          }
+        }
+      },
+      {
+        "round": 2,
+        "modeOrder": [
+          "on",
+          "off"
+        ],
+        "routeOrder": [
+          "http",
+          "tcp"
+        ],
+        "on": {
+          "http": {
+            "p50Us": 3434.3,
+            "p95Us": 25867.3
+          },
+          "tcp": {
+            "p50Us": 3064.5,
+            "p95Us": 24918.3
+          }
+        },
+        "off": {
+          "http": {
+            "p50Us": 3942.2,
+            "p95Us": 26929.7
+          },
+          "tcp": {
+            "p50Us": 5180.9,
+            "p95Us": 28168.8
+          }
+        }
+      },
+      {
+        "round": 3,
+        "modeOrder": [
+          "off",
+          "on"
+        ],
+        "routeOrder": [
+          "tcp",
+          "http"
+        ],
+        "off": {
+          "tcp": {
+            "p50Us": 4483.9,
+            "p95Us": 25908.6
+          },
+          "http": {
+            "p50Us": 5413.7,
+            "p95Us": 20576.3
+          }
+        },
+        "on": {
+          "tcp": {
+            "p50Us": 2383.8,
+            "p95Us": 23841.3
+          },
+          "http": {
+            "p50Us": 2816.1,
+            "p95Us": 26419.3
+          }
+        }
+      },
+      {
+        "round": 4,
+        "modeOrder": [
+          "on",
+          "off"
+        ],
+        "routeOrder": [
+          "http",
+          "tcp"
+        ],
+        "on": {
+          "http": {
+            "p50Us": 2780,
+            "p95Us": 25516.1
+          },
+          "tcp": {
+            "p50Us": 2766.4,
+            "p95Us": 25355.4
+          }
+        },
+        "off": {
+          "http": {
+            "p50Us": 4864.2,
+            "p95Us": 26755
+          },
+          "tcp": {
+            "p50Us": 4534.8,
+            "p95Us": 23980.7
+          }
+        }
+      },
+      {
+        "round": 5,
+        "modeOrder": [
+          "off",
+          "on"
+        ],
+        "routeOrder": [
+          "tcp",
+          "http"
+        ],
+        "off": {
+          "tcp": {
+            "p50Us": 4741.5,
+            "p95Us": 23211.9
+          },
+          "http": {
+            "p50Us": 4878.3,
+            "p95Us": 25658
+          }
+        },
+        "on": {
+          "tcp": {
+            "p50Us": 2371.6,
+            "p95Us": 24549.7
+          },
+          "http": {
+            "p50Us": 3014.1,
+            "p95Us": 25197.3
+          }
+        }
+      }
+    ],
+    "summary": {
+      "tcp": {
+        "p50Us": {
+          "off": 4741.5,
+          "on": 2766.4,
+          "pairedDelta": -2116.4,
+          "fasterRounds": 5
+        },
+        "p95Us": {
+          "off": 25908.6,
+          "on": 24918.3,
+          "pairedDelta": -2067.3,
+          "fasterRounds": 3
+        }
+      },
+      "http": {
+        "p50Us": {
+          "off": 4878.3,
+          "on": 3014.1,
+          "pairedDelta": -2024.5,
+          "fasterRounds": 5
+        },
+        "p95Us": {
+          "off": 25658,
+          "on": 25516.1,
+          "pairedDelta": -460.7,
+          "fasterRounds": 3
+        }
+      }
+    }
+  },
+  "wsl2": {
+    "dateUtc": "2026-12-19",
+    "platform": "Linux-6.18.64.2-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+    "python": "3.14.10",
+    "artifactBytes": 12969,
+    "artifactSha256": "84912dabb659b3fc5f5c1c77759026c8a8b8dbc4300d3c4e54adbd7a236838a6",
+    "cacheTTLms": 60000,
+    "warmupPerTrialRoute": 200,
+    "callsPerTrialRoute": 1000,
+    "workers": 4,
+    "rounds": [
+      {
+        "round": 1,
+        "modeOrder": [
+          "off",
+          "on"
+        ],
+        "routeOrder": [
+          "tcp",
+          "http"
+        ],
+        "off": {
+          "tcp": {
+            "p50Us": 10393.665,
+            "p95Us": 32608.525
+          },
+          "http": {
+            "p50Us": 13806.374,
+            "p95Us": 35328.243
+          }
+        },
+        "on": {
+          "tcp": {
+            "p50Us": 10155.938,
+            "p95Us": 36724.308
+          },
+          "http": {
+            "p50Us": 13041.198,
+            "p95Us": 33197.42
+          }
+        }
+      },
+      {
+        "round": 2,
+        "modeOrder": [
+          "on",
+          "off"
+        ],
+        "routeOrder": [
+          "http",
+          "tcp"
+        ],
+        "on": {
+          "http": {
+            "p50Us": 11234.869,
+            "p95Us": 23652.679
+          },
+          "tcp": {
+            "p50Us": 6665.463,
+            "p95Us": 17846.784
+          }
+        },
+        "off": {
+          "http": {
+            "p50Us": 10263.032,
+            "p95Us": 20331.023
+          },
+          "tcp": {
+            "p50Us": 8611.1,
+            "p95Us": 25683.762
+          }
+        }
+      },
+      {
+        "round": 3,
+        "modeOrder": [
+          "off",
+          "on"
+        ],
+        "routeOrder": [
+          "tcp",
+          "http"
+        ],
+        "off": {
+          "tcp": {
+            "p50Us": 7194.925,
+            "p95Us": 20013.449
+          },
+          "http": {
+            "p50Us": 11586.718,
+            "p95Us": 25664.783
+          }
+        },
+        "on": {
+          "tcp": {
+            "p50Us": 7674.67,
+            "p95Us": 24968.906
+          },
+          "http": {
+            "p50Us": 10523.846,
+            "p95Us": 22431.83
+          }
+        }
+      },
+      {
+        "round": 4,
+        "modeOrder": [
+          "on",
+          "off"
+        ],
+        "routeOrder": [
+          "http",
+          "tcp"
+        ],
+        "on": {
+          "http": {
+            "p50Us": 10466.093,
+            "p95Us": 21904.253
+          },
+          "tcp": {
+            "p50Us": 7353.413,
+            "p95Us": 21952.092
+          }
+        },
+        "off": {
+          "http": {
+            "p50Us": 9720.132,
+            "p95Us": 20008.46
+          },
+          "tcp": {
+            "p50Us": 6289.071,
+            "p95Us": 15354.534
+          }
+        }
+      },
+      {
+        "round": 5,
+        "modeOrder": [
+          "off",
+          "on"
+        ],
+        "routeOrder": [
+          "tcp",
+          "http"
+        ],
+        "off": {
+          "tcp": {
+            "p50Us": 6614.425,
+            "p95Us": 17764.844
+          },
+          "http": {
+            "p50Us": 9036.046,
+            "p95Us": 18205.283
+          }
+        },
+        "on": {
+          "tcp": {
+            "p50Us": 6329.919,
+            "p95Us": 15683.896
+          },
+          "http": {
+            "p50Us": 9540.775,
+            "p95Us": 19233.294
+          }
+        }
+      }
+    ],
+    "summary": {
+      "tcp": {
+        "p50Us": {
+          "off": 7194.925,
+          "on": 7353.413,
+          "pairedDelta": -237.727,
+          "fasterRounds": 3
+        },
+        "p95Us": {
+          "off": 20013.449,
+          "on": 21952.092,
+          "pairedDelta": 4115.783,
+          "fasterRounds": 2
+        }
+      },
+      "http": {
+        "p50Us": {
+          "off": 10263.032,
+          "on": 10523.846,
+          "pairedDelta": 504.729,
+          "fasterRounds": 2
+        },
+        "p95Us": {
+          "off": 20331.023,
+          "on": 22431.83,
+          "pairedDelta": 1028.011,
+          "fasterRounds": 2
+        }
+      }
+    }
+  }
+}

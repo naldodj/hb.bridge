@@ -14,8 +14,11 @@ artifact bytes and still loads a separate HRB handle per call.
   Native suites passed 1,039 checks on Windows and 1,043 on WSL2.
   A second call used the replacement after expiry while the first
   completed on the original HRB.
-- [ ] C03 — Compare TCP and HTTP p50/p95 with the cache enabled and disabled
-  on both platforms. Use the same artifact and payload in paired runs.
+- [x] C03 — Compare TCP and HTTP p50/p95 with the cache enabled and disabled
+  in five paired rounds on each platform. The Windows p50 fell in every
+  pair for both transports. WSL2 did not show a consistent gain and the
+  median p95 rose on both transports.
+  See the [transport results and reproduction steps](docs/validation/hrb-cache-transport.md).
 
 ## Previous packages
 
