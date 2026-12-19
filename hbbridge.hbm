@@ -38,6 +38,7 @@ src/hb/services/hbbridge.credential.config.hb
 src/hb/services/hbbridge.query.hb
 src/hb/services/hbbridge.sql.pool.hb
 src/hb/addons/hbbridge.addon.hb
+src/hb/addons/hbbridge.addon.cache.hb
 src/hb/telemetry/hbbridge.syslog.hb
 src/c/hbbridge.zig.c
 src/c/hbbridge.addon.path.c

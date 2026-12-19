@@ -5,6 +5,14 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-19 20:44 UTC naldodj (Measure the HRB byte cache over TCP and HTTP)
+  + Record paired p50/p95 on Windows NTFS and WSL2 ext4 with the same HRB.
+    Retain a loopback gzip benchmark and the per-round results.
+
+2026-12-19 12:19 UTC naldodj (Prototype the optional HRB byte cache)
+  + Cache published artifact bytes within a configurable budget and TTL.
+    Test concurrent invocation and replacement with independent HRB handles.
+
 2026-12-15 21:20 UTC naldodj (Measure the published HRB loader)
   + Benchmark catalog calls, per-call reads, preloaded bytes and loader stages.
     Record Windows NTFS and WSL2 ext4 measurements for the same HRB.

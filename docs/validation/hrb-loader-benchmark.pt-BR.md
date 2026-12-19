@@ -1,6 +1,6 @@
 # Benchmark do carregador de HRB em 2026-12-15
 
-[English](hrb-loader-benchmark.md) · [Pacote ativo](../../WIP.pt-BR.md)
+[English](hrb-loader-benchmark.md) · [Pacote 006](package-006.pt-BR.md)
 
 A ação `sample` do `hbbridgeaddons.hrb` retornou a mesma resposta de dois
 campos em todos os modos. As plataformas usaram o mesmo artefato de 12.969

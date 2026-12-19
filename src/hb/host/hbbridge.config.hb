@@ -46,6 +46,8 @@ FUNCTION HBBridgeConfig( aArgs, cError )
             ,"httpcompressionminbytes" => "httpCompressionMinBytes";
             ,"httpcompressionlevel" => "httpCompressionLevel";
             ,"addonroot" => "addonRoot";
+            ,"addoncachemaxbytes" => "addonCacheMaxBytes";
+            ,"addoncachettlms" => "addonCacheTTLms";
             ,"maxworkers" => "maxWorkers";
             ,"netiotimeout" => "netioTimeout";
             ,"odbcpooling" => "sqlODBCPooling";
@@ -215,6 +217,8 @@ RETURN {;
     ,"addonRoot" => "addons";
     ,"addonCatalog" => {=>};
     ,"addonModuleMode" => "auto";
+    ,"addonCacheMaxBytes" => 0;
+    ,"addonCacheTTLms" => 1000;
     ,"maxWorkers" => 64;
     ,"netioTimeout" => 0;
     ,"sqlODBCPooling" => "off";
@@ -238,6 +242,8 @@ RETURN { "configVersion" => 1, "protheusHost" => hConfig[ "protheusHost" ], ;
     "httpCompressionMinBytes" => hConfig[ "httpCompressionMinBytes" ], ;
     "httpCompressionLevel" => hConfig[ "httpCompressionLevel" ], ;
     "httpTLS" => hConfig[ "httpTLS" ], "addonModuleMode" => hConfig[ "addonModuleMode" ], ;
+    "addonCacheMaxBytes" => hConfig[ "addonCacheMaxBytes" ], ;
+    "addonCacheTTLms" => hConfig[ "addonCacheTTLms" ], ;
     "sqlODBCPooling" => hConfig[ "sqlODBCPooling" ], "sqlProfiles" => hProfiles }
 
 FUNCTION HBBridgeConfigValid( hConfig, cError )
@@ -285,6 +291,8 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
         ,"addonRoot";
         ,"addonCatalog";
         ,"addonModuleMode";
+        ,"addonCacheMaxBytes";
+        ,"addonCacheTTLms";
         ,"maxWorkers";
         ,"netioTimeout";
         ,"sqlODBCPooling";
@@ -311,6 +319,15 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
         RETURN .F.
     ENDIF
     hRuntimeLimits := HBBridgeRuntimeLimits()
+    IF ! HBBridgeIntegerValid( hConfig[ "addonCacheMaxBytes" ], hRuntimeLimits[ "stringBytesMax" ] )
+        cError := "Value outside the runtime range: addonCacheMaxBytes"
+        RETURN .F.
+    ENDIF
+    nValue := hConfig[ "addonCacheTTLms" ]
+    IF ! HBBridgeIntegerValid( nValue, 2147483647 ) .OR. nValue == 0
+        cError := "Value outside the runtime range: addonCacheTTLms"
+        RETURN .F.
+    ENDIF
     IF ! HB_ISSTRING( hConfig[ "httpCompression" ] )
         cError := "HTTP compression must be auto or off"
         RETURN .F.
@@ -603,6 +620,7 @@ FUNCTION HBBridgeConfigHelp()
 hbBridge [-config=file.ini|file.json] [-host=0.0.0.0] [-port=1512]
 [-netiohost=0.0.0.0] [-netioport=2941] [-netioroot=data]
 [-adminhost=127.0.0.1] [-adminport=2940] [-addonroot=addons]
+[-addoncachemaxbytes=0] [-addoncachettlms=1000]
 [-httphost=127.0.0.1] [-httpport=8080]
 [-httplistenbacklog=<native SOMAXCONN>]
 [-maxworkers=64] [-netiotimeout=0]
@@ -612,6 +630,7 @@ Payload/wire: 0 disables application ceilings; positive values limit bytes per m
 Readchunkbytes sizes the read buffer without limiting message size.
 Iotimeout: milliseconds per transfer; 0 disables the budget. Ranges follow the runtime.
 Netiotimeout: 0 selects the native unlimited wait; positive values are milliseconds.
+Set addoncachemaxbytes to 0 to disable HRB byte caching. The TTL must be 1 to 2147483647 ms.
 NETIO/admin passwords belong in the file; administration is disabled without its password.
 HTTP optional: [HTTP] Enabled=true, Password=<service secret>; disabled by default.
 HTTP ListenBacklog: positive native C integer; default uses the OS SOMAXCONN.

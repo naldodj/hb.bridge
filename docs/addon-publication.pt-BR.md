@@ -40,8 +40,9 @@ e `action`.
 ## Descobrir e executar
 
 `ADDON.List` retorna as entradas habilitadas com `name`, `version`, `contract`
-e `available`. A disponibilidade indica que o servidor encontrou um arquivo
-legível e elegível. A carga e a execução são verificadas na própria chamada.
+e `available`. A disponibilidade indica que o servidor tem bytes de cache
+válidos ou encontrou um arquivo legível e elegível. A carga e a execução
+são verificadas na própria chamada.
 A listagem omite caminhos e ações configuradas e não executa addons. Ambos os
 serviços usam a permissão de canal `addon.execute`. O menu do Protheus pode
 combinar os nomes e versões retornados com as permissões dos seus usuários.
@@ -70,6 +71,35 @@ para o contrato de parâmetros e SQL.
 Publique os nomes, passe `name` e `params` nos clientes e escolha `catalog`
 quando todos usarem o registro. Chamadas legadas elegíveis preservam o
 contrato existente para módulos `.hb`, `.prg` e `.hrb`.
+
+## Cache dos bytes dos HRBs publicados
+
+`AddonCacheMaxBytes` em `[General]` tem padrão `0`. Um inteiro positivo
+define o limite de bytes de HRBs publicados retidos em memória, até o
+limite `stringBytesMax` do runtime. `AddonCacheTTLms` tem padrão `1000`
+e aceita inteiros de `1` a `2147483647`. Em JSON, use
+`addonCacheMaxBytes` e `addonCacheTTLms`. Na linha de comando, use
+`-addoncachemaxbytes` e `-addoncachettlms`.
+
+O servidor compartilha os bytes entre chamadas TCP e HTTP e entre nomes
+lógicos que apontam para o mesmo artefato. Cada chamada carrega e descarrega
+seu próprio handle HRB. Chamadas legadas com `module` continuam lendo o
+artefato a cada chamada. `ADDON.List` pode consultar uma entrada válida,
+e `ADDON.Execute` preenche o cache.
+
+A troca de um HRB no mesmo caminho pode levar até o TTL configurado para
+aparecer em novas chamadas. Após expirar, a próxima execução lê e valida
+o arquivo novamente. Um artefato ausente ou inelegível passa a retornar
+`ADDON_UNAVAILABLE`. Chamadas em andamento continuam com o handle original.
+Ao publicar, prefira substituir o arquivo pronto para que a leitura
+encontre o artefato completo. Alterações no catálogo, incluindo a
+`version` pública configurada, entram em vigor na inicialização do servidor.
+
+O limite cobre os bytes dos artefatos retidos. Metadados do cache, leituras
+em andamento e handles de chamadas usam memória adicional. Artefatos que
+excedem o espaço disponível são executados sem ficar retidos. A leitura em
+caso de falta no cache é serializada. A carga e a execução do HRB ocorrem
+fora do bloqueio do cache.
 
 ## Análise da ideia de addon nativo
 

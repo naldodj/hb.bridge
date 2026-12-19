@@ -39,7 +39,8 @@ entry fields are `module`, `version`, `enabled`, `contract` and `action`.
 ## Discover and execute
 
 `ADDON.List` returns enabled entries with `name`, `version`, `contract` and
-`available`. Availability means the server found a readable, eligible file.
+`available`. Availability means the server has fresh cached bytes or found a
+readable, eligible file.
 Actual loading and execution are checked when called. Discovery omits paths
 and configured actions, and runs no addon. Both services use the
 `addon.execute` channel permission. Application menus can use the returned
@@ -69,6 +70,34 @@ and parameter details.
 Publish the names, update clients to send `name` and `params`, and choose
 `catalog` once all clients use the registry. Eligible legacy calls retain
 their existing contract for `.hb`, `.prg` and `.hrb` modules.
+
+## Cache published HRB bytes
+
+`AddonCacheMaxBytes` in `[General]` defaults to `0`. A positive integer
+enables an in-memory budget for published HRB bytes, up to the runtime
+`stringBytesMax` limit. `AddonCacheTTLms` defaults to `1000` and accepts
+integers from `1` through `2147483647`. JSON uses `addonCacheMaxBytes` and
+`addonCacheTTLms`. The command-line overrides are `-addoncachemaxbytes` and
+`-addoncachettlms`.
+
+The server shares the bytes across TCP and HTTP calls and across logical
+names that point to the same artifact. Each call loads and unloads its own
+HRB handle. Legacy calls using `module` continue to read their artifact
+per call. `ADDON.List` can use a fresh entry and leaves cache population to
+`ADDON.Execute`.
+
+A replacement at the same path can take up to the configured TTL to become
+visible to new calls. After expiry the next execution reads and checks the
+file again. A missing or ineligible artifact then returns `ADDON_UNAVAILABLE`.
+Calls already in progress continue using their original handle. Deploy with
+a file replacement when possible so a refresh sees a complete artifact.
+Changes to catalog entries, including the configured public `version`,
+take effect at server startup.
+
+The budget covers retained artifact bytes. Cache metadata, reads in progress
+and per-call handles use additional memory. Artifacts that exceed the
+available budget run without being retained. Cache misses serialize the
+artifact read, while HRB loading and execution run outside the cache lock.
 
 ## Review of the native addon idea
 
