@@ -1,0 +1,5 @@
+-main=HBBridgeHRBLoaderBenchmark
+-gtstd
+hbbridge.hrb.loader.benchmark.hb
+hbbridge.hrb.loader.clock.c
+../../hbbridge.hbm

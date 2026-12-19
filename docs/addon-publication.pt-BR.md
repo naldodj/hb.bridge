@@ -113,6 +113,10 @@ não demonstram uma implementação portátil:
   `hb_DynCall`, símbolos Harbour diretos ou uma ABI C versionada depende da
   interface concreta; não se presume uma proibição geral ou garantia de segurança.
 
+O [benchmark do WIP 006](validation/hrb-loader-benchmark.pt-BR.md) mede o
+carregador atual e compara a leitura por chamada com bytes já em memória,
+usando o mesmo HRB e um handle por invocação.
+
 Antes de mudar o loader, medir resultados e contratos JSON equivalentes para o
 HRB atual, um candidato que mantém em cache os **bytes** do HRB mas carrega um
 handle separado por chamada, e um protótipo nativo. Medir separadamente carga

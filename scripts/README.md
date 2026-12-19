@@ -583,6 +583,20 @@ helper changes trigger rebuilding. See [dependencies](../docs/dependencies.md)
 and [connector scope](../docs/typed-sql-connectors.md). The T02 probes above
 remain standalone evidence and do not replace these integration checks.
 
+## HRB loader benchmark
+
+Run `pwsh ./scripts/benchmark-hbbridge-hrb-loader.ps1` on Windows and in a
+native Linux checkout under WSL2. The script uses the managed Harbour and Zig
+toolchain and builds the example bundle in its own `tmp/` directory. The report
+`result.json` includes the artifact size and hash, each process's first call,
+steady-state percentiles and paired differences between modes.
+
+The defaults are five rounds, 200 warmup calls and 1,000 measured calls per
+mode. Use `-Rounds`, `-Warmup` and `-Measured` to adjust them. `catalog` uses
+the published service, `file` reads the HRB each time, and `memory` uses the
+same bytes read before the measurement. `phases` measures the individual
+stages. See the [addon publication guide](../docs/addon-publication.md).
+
 ## MSSQL time and memory baseline
 
 `benchmark-hbbridge-mssql.ps1 -Config C:/tmp/hbBridge.ini -Profile MSSQL/pData`
