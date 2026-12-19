@@ -10,9 +10,11 @@ Released to Public Domain.
 */
 
 /* Services exchange Harbour values. JSON conversions belong to external ABIs. */
-FUNCTION HBBridgeBuiltinRegistry( hSQLProfiles, hAddonCatalog, cAddonModuleMode )
+FUNCTION HBBridgeBuiltinRegistry( hSQLProfiles, hAddonCatalog, cAddonModuleMode, ;
+    nAddonCacheMaxBytes, nAddonCacheTTLms )
 
     LOCAL hRegistry := HBBridgeRegistry()
+    LOCAL hAddonCache := HBBridgeAddonCache( nAddonCacheMaxBytes, nAddonCacheTTLms )
 
     hb_default( @hAddonCatalog, {=>} )
     hb_default( @cAddonModuleMode, "auto" )
@@ -24,9 +26,9 @@ FUNCTION HBBridgeBuiltinRegistry( hSQLProfiles, hAddonCatalog, cAddonModuleMode 
     Builtin( hRegistry, "Echo", "any", "service.call", {}, ;
         {| x | { "success" => .T., "service" => "Echo", "params" => x } } )
     Builtin( hRegistry, "ADDON.Execute", "H", "addon.execute", { "hbcompiler", "hbhrb" }, ;
-        {| x, ctx | HBBridgeServiceAddon( x, ctx, hAddonCatalog, cAddonModuleMode ) } )
+        {| x, ctx | HBBridgeServiceAddon( x, ctx, hAddonCatalog, cAddonModuleMode, hAddonCache ) } )
     Builtin( hRegistry, "ADDON.List", "any", "addon.execute", {}, ;
-        {| x, ctx | AddonList( x, ctx, hAddonCatalog ) } )
+        {| x, ctx | AddonList( x, ctx, hAddonCatalog, hAddonCache ) } )
     Builtin( hRegistry, "Service.List", "any", "capabilities.read", {}, ;
         {| x, ctx | HBBridgeServiceList( x, ctx ) } )
     Builtin( hRegistry, "Core.Upper", "C", "core.call", { "hbextern" }, ;
@@ -66,7 +68,7 @@ RETURN { "success" => .T., "services" => HBBridgeCatalog( hContext[ "registry" ]
     "nativeTypes" => { "U", "C", "L", "N", "D", "T", "A", "H" }, ;
     "hashKeys" => "C", "textEncoding" => "client-managed", "serviceVersion" => 1 }
 
-STATIC FUNCTION AddonList( xParams, hContext, hCatalog )
+STATIC FUNCTION AddonList( xParams, hContext, hCatalog, hCache )
     LOCAL aAddons := {}
 
     LOCAL cName
@@ -79,12 +81,13 @@ STATIC FUNCTION AddonList( xParams, hContext, hCatalog )
         IF hEntry[ "enabled" ]
             AAdd( aAddons, { "name" => cName, "version" => hEntry[ "version" ], ;
                 "contract" => hEntry[ "contract" ], ;
-                "available" => HBBridgeAddonArtifact( hContext[ "addonRoot" ], hEntry[ "module" ], .F. ) } )
+                "available" => HBBridgeAddonCachedArtifact( hCache, hContext[ "addonRoot" ], ;
+                    hEntry[ "module" ], .F. ) } )
         ENDIF
     NEXT
 RETURN { "success" => .T., "addons" => aAddons }
 
-FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode )
+FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode, hCache )
     LOCAL cName
 
     LOCAL hEntry
@@ -124,7 +127,7 @@ FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode )
     IF hEntry[ "contract" ] == "bundle-action-v1"
         xParams := { "action" => hEntry[ "action" ], "params" => xParams }
     ENDIF
-RETURN PublishedAddon( hEntry[ "module" ], xParams, hContext )
+RETURN PublishedAddon( hEntry[ "module" ], xParams, hContext, hCache )
 
 STATIC FUNCTION LegacyAddon( hParams, hContext )
     LOCAL cJson, cModule, cPart
@@ -148,18 +151,21 @@ STATIC FUNCTION LegacyAddon( hParams, hContext )
     cJson := ExecuteAddonHRB( cModule, hParams[ "params" ], hContext[ "addonRoot" ], hContext )
 RETURN AddonResult( cJson )
 
-STATIC FUNCTION PublishedAddon( cModule, xParams, hContext )
-    LOCAL cBytes := HBBridgeAddonArtifact( hContext[ "addonRoot" ], cModule, .T. )
-    LOCAL cSignature := hb_hrbSignature(), cJson
+STATIC FUNCTION PublishedAddon( cModule, xParams, hContext, hCache )
+    LOCAL cBytes, cJson
+
+    LOCAL hSnapshot
 
     LOCAL lLoaded := .F.
 
-    /* hb_hrbLoad treats strings without a complete signature as filenames. */
-    IF HB_ISSTRING( cBytes ) .AND. hb_BLen( cBytes ) > hb_BLen( cSignature ) .AND. ;
-        hb_BLeft( cBytes, hb_BLen( cSignature ) ) == cSignature
+    cBytes := HBBridgeAddonCachedArtifact( hCache, hContext[ "addonRoot" ], cModule, .T., @hSnapshot )
+    IF cBytes != NIL
         cJson := HBBridgeRunPublishedHRB( cBytes, xParams, hContext, @lLoaded )
     ENDIF
     IF ! lLoaded
+        IF hSnapshot != NIL
+            HBBridgeAddonCacheReject( hCache, hSnapshot )
+        ENDIF
         RETURN HBBridgeError( "ADDON_UNAVAILABLE", "Published addon is unavailable" )
     ENDIF
 RETURN AddonResult( cJson )

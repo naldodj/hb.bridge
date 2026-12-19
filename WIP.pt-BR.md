@@ -2,33 +2,22 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 006: benchmark do carregador de HRB
+## Pacote 007 — Cache opcional de bytes de HRB
 
-Medir o custo de carregar o pacote publicado de exemplos no Windows e
-no Linux sob WSL2. Executar em processo Harbour isolado, com addon
-determinístico e sem uso de SQL ou rede.
+Validar um cache em memória com limite para HRBs publicados. O servidor
+retém os bytes do artefato e continua carregando um handle HRB por chamada.
 
-- [x] B01: Adicionar um benchmark reproduzível para a chamada completa
-  pelo catálogo, a leitura direta do arquivo seguida da execução e a
-  execução com os mesmos bytes lidos antes da medição. Conferir que os modos
-  retornam a mesma resposta do addon.
-- [x] B02: Medir a primeira chamada de cada processo e p50 e p95 após
-  aquecimento. Medir separadamente acesso e leitura do artefato, carga na
-  VM, execução com JSON e descarga. Cada chamada tem seu próprio handle HRB.
-- [x] B03: Executar no Windows e no sistema de arquivos nativo do Linux
-  no WSL2 e registrar ambientes, medições e limites.
-  O p50 com bytes em memória caiu em todos os pares nas duas plataformas.
-  Veja os [resultados do benchmark](docs/validation/hrb-loader-benchmark.pt-BR.md).
+- [x] C01 — Adicionar a configuração opcional e integrar o cache ao registro
+  de serviços compartilhado. Veja a [publicação de addons](docs/addon-publication.pt-BR.md).
+- [x] C02 — Verificar padrão, limite do cache, expiração, troca do artefato
+  e concorrência no Windows e no Linux sob WSL2.
+  As suítes nativas passaram 1.039 verificações no Windows e 1.043 no WSL2.
+  Uma segunda chamada usou o HRB novo após a expiração, enquanto a
+  primeira concluiu com o original.
+- [ ] C03 — Comparar p50/p95 via TCP e HTTP com o cache ativo e desativado
+  nas duas plataformas. Usar o mesmo artefato e payload nas rodadas pareadas.
 
-A comparação entre arquivo e memória isola o custo de obter o HRB para
-esse artefato e essa carga. O modo catálogo serve de referência da chamada
-completa dentro do processo. A primeira chamada de um processo ainda pode
-se beneficiar do cache de arquivos do sistema operacional. Concorrência,
-cache de produção, recarga do catálogo e carregamento nativo DLL/SO são
-itens distintos do roadmap. Veja o [guia de publicação de addons](docs/addon-publication.pt-BR.md).
+## Pacotes anteriores
 
-## Pacote anterior
-
-O pacote 005 entregou o catálogo de addons e a homologação das chamadas
-de turnover por nome no FWWebEx via TCP e HTTP. Veja o
-[histórico do pacote](docs/validation/package-005.pt-BR.md).
+- [006 — Benchmark do carregador de HRB](docs/validation/package-006.pt-BR.md)
+- [005 — Catálogo de addons](docs/validation/package-005.pt-BR.md)

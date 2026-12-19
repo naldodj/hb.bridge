@@ -107,15 +107,22 @@ STATIC PROCEDURE M1AddonCatalogServiceTests( nFailures, nChecks )
     LOCAL cSource := hb_DirSepAdd( cRoot ) + "catalog.fixture.hb"
     LOCAL cFile := hb_DirSepAdd( cRoot ) + "catalog.fixture.hrb"
     LOCAL cMarker := hb_DirSepAdd( cRoot ) + "catalog.fixture.executed"
-    LOCAL cBody, cHRB, cMode, cName
+    LOCAL cBody, cHRB, cReplacement, cMode, cName
 
     LOCAL hCatalog, hContext, hRegistry, hReply, hEntry, hRequest, hLegacy
 
     cBody := "FUNCTION CatalogFixture( cInput, hContext )" + hb_eol() + ;
-        "    LOCAL hInput" + hb_eol() + ;
+        "    LOCAL hInput, hGate := hContext[ 'state' ]" + hb_eol() + ;
+        "    IF hGate != NIL" + hb_eol() + ;
+        "        hb_mutexNotify( hGate[ 'ready' ], .T. )" + hb_eol() + ;
+        "        IF ! hb_mutexSubscribe( hGate[ 'release' ], 5 )" + hb_eol() + ;
+        "            RETURN hb_jsonEncode( { 'success' => .F. } )" + hb_eol() + ;
+        "        ENDIF" + hb_eol() + ;
+        "    ENDIF" + hb_eol() + ;
         "    hb_MemoWrit( hb_DirSepAdd( hContext[ 'addonRoot' ] ) + 'catalog.fixture.executed', 'ran' )" + hb_eol() + ;
         "    hb_jsonDecode( cInput, @hInput )" + hb_eol() + ;
-        "RETURN hb_jsonEncode( { 'success' => .T., 'input' => hInput, 'transport' => hContext[ 'transport' ] } )"
+        "RETURN hb_jsonEncode( { 'success' => .T., 'revision' => 'v1', 'input' => hInput, " + ;
+        "'transport' => hContext[ 'transport' ] } )"
 
     BEGIN SEQUENCE WITH {| oError | Break( oError ) }
         FErase( cMarker )
@@ -221,11 +228,122 @@ STATIC PROCEDURE M1AddonCatalogServiceTests( nFailures, nChecks )
         hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hLegacy, hContext )
         M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "INVALID_PARAMS", ;
             "mixed named and module request is rejected", @nFailures, @nChecks )
+
+        IF hb_MemoWrit( cSource, StrTran( cBody, "'v1'", "'v2'" ) )
+            cReplacement := hb_compileBuf( hb_argv( 0 ), "-n2", "-w", "-es2", "-q0", cSource )
+        ENDIF
+        IF HB_ISSTRING( cReplacement ) .AND. hb_BLen( cReplacement ) == hb_BLen( cHRB )
+            M1AddonCacheTests( hCatalog, hContext, cFile, cHRB, cReplacement, @nFailures, @nChecks )
+        ELSE
+            M1Assert( .F., "build same-size replacement HRB fixture", @nFailures, @nChecks )
+        ENDIF
     ALWAYS
         FErase( cFile )
         FErase( cSource )
         FErase( cMarker )
     END SEQUENCE
+
+RETURN
+
+STATIC FUNCTION M1CacheRevision( hRegistry, hContext, cName )
+
+    LOCAL hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", { "name" => cName, "params" => {=>} }, hContext )
+
+RETURN iif( hReply[ "success" ], hb_HGetDef( hReply, "revision", "" ), "" )
+
+STATIC PROCEDURE M1AddonCacheTests( hCatalog, hContext, cFile, cV1, cV2, nFailures, nChecks )
+
+    LOCAL cOther := hb_DirSepAdd( hContext[ "addonRoot" ] ) + "catalog.fixture.other.hrb"
+    LOCAL cRevision
+
+    LOCAL hRegistry, hReply, hWorker, hBlocked, hGate, hEntry
+
+    LOCAL lReady, lJoined, lAvailable
+
+    LOCAL nBytes := hb_BLen( cV1 ), nTTL := 100
+
+    hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog" )
+    M1Assert( M1CacheRevision( hRegistry, hContext, "direct" ) == "v1" .AND. hb_MemoWrit( cFile, cV2 ) .AND. ;
+        M1CacheRevision( hRegistry, hContext, "direct" ) == "v2", ;
+        "default registry reads the replacement on the next call", @nFailures, @nChecks )
+    hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog", nBytes - 1, 60000 )
+    M1Assert( M1CacheRevision( hRegistry, hContext, "direct" ) == "v2" .AND. hb_MemoWrit( cFile, cV1 ) .AND. ;
+        M1CacheRevision( hRegistry, hContext, "direct" ) == "v1", ;
+        "oversized HRBs execute without occupying cache space", @nFailures, @nChecks )
+
+    BEGIN SEQUENCE
+        hCatalog[ "other" ] := hb_HClone( hCatalog[ "direct" ] )
+        hCatalog[ "other" ][ "module" ] := "catalog.fixture.other.hrb"
+        hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "legacy", nBytes, 60000 )
+        M1Assert( M1CacheRevision( hRegistry, hContext, "direct" ) == "v1" .AND. hb_MemoWrit( cFile, cV2 ), ;
+            "fill the exact byte budget and replace the published HRB", @nFailures, @nChecks )
+        M1Assert( hb_MemoWrit( cOther, cV1 ) .AND. M1CacheRevision( hRegistry, hContext, "other" ) == "v1" .AND. ;
+            hb_MemoWrit( cOther, cV2 ) .AND. M1CacheRevision( hRegistry, hContext, "other" ) == "v2", ;
+            "a full cache runs a second artifact uncached", @nFailures, @nChecks )
+        M1Assert( M1CacheRevision( hRegistry, hContext, "direct" ) == "v1", ;
+            "a fresh entry survives replacement and budget pressure", @nFailures, @nChecks )
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", { "name" => "bundle", "params" => 17 }, hContext )
+        M1Assert( hReply[ "success" ] .AND. hReply[ "revision" ] == "v1" .AND. ;
+            hReply[ "input" ][ "action" ] == "published" .AND. hReply[ "input" ][ "params" ] == 17, ;
+            "catalog aliases share bytes while applying their own contract", @nFailures, @nChecks )
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", ;
+            { "module" => "catalog.fixture.hrb", "params" => NIL }, hContext )
+        M1Assert( hReply[ "success" ] .AND. hReply[ "revision" ] == "v2", ;
+            "legacy module calls bypass the published byte cache", @nFailures, @nChecks )
+        hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog", nBytes, 60000 )
+        M1Assert( M1CacheRevision( hRegistry, hContext, "direct" ) == "v2", ;
+            "a new registry cannot inherit another registry's bytes", @nFailures, @nChecks )
+        M1Assert( FErase( cFile ) == 0, "remove a fresh cached artifact", @nFailures, @nChecks )
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hContext )
+        lAvailable := .F.
+        IF hReply[ "success" ]
+            FOR EACH hEntry IN hReply[ "addons" ]
+                IF hEntry[ "name" ] == "direct"
+                    lAvailable := hEntry[ "available" ]
+                ENDIF
+            NEXT
+        ENDIF
+        M1Assert( lAvailable .AND. M1CacheRevision( hRegistry, hContext, "direct" ) == "v2", ;
+            "discovery and execution agree while deleted bytes are still fresh", @nFailures, @nChecks )
+    ALWAYS
+        FErase( cOther )
+        hb_HDel( hCatalog, "other" )
+    END SEQUENCE
+
+    /* Only the worker receives the gate. Its HRB must stay live across replacement and expiry. */
+    hGate := { "ready" => hb_mutexCreate(), "release" => hb_mutexCreate() }
+    hBlocked := HBBridgeContext( "cache-worker", hContext[ "addonRoot" ], hGate )
+    hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog", nBytes, nTTL )
+    M1Assert( hb_MemoWrit( cFile, cV1 ), "publish the initial worker HRB", @nFailures, @nChecks )
+    BEGIN SEQUENCE
+        hWorker := hb_threadStart( 0, @M1CacheRevision(), hRegistry, hBlocked, "direct" )
+        lReady := ! Empty( hWorker ) .AND. hb_mutexSubscribe( hGate[ "ready" ], 5 )
+        M1Assert( lReady, "first call entered the HRB before replacement", @nFailures, @nChecks )
+        IF lReady
+            M1Assert( hb_MemoWrit( cFile, cV2 ), "replace the HRB during execution", @nFailures, @nChecks )
+            hb_idleSleep( ( nTTL + 50 ) / 1000 )
+            M1Assert( M1CacheRevision( hRegistry, hContext, "direct" ) == "v2" .AND. hb_threadWait( hWorker, 0 ) == 0, ;
+                "a concurrent call executes the replacement after expiry while v1 is active", @nFailures, @nChecks )
+        ENDIF
+    ALWAYS
+        hb_mutexNotify( hGate[ "release" ], .T. )
+        lJoined := ! Empty( hWorker ) .AND. hb_threadWait( hWorker, 6 ) != 0 .AND. hb_threadJoin( hWorker, @cRevision )
+        M1Assert( lJoined .AND. cRevision == "v1", "in-flight call completes on its original HRB", @nFailures, @nChecks )
+    END SEQUENCE
+
+    M1Assert( FErase( cFile ) == 0, "remove the published replacement", @nFailures, @nChecks )
+    hb_idleSleep( ( nTTL + 50 ) / 1000 )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", { "name" => "direct", "params" => NIL }, hContext )
+    M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_UNAVAILABLE", ;
+        "expired bytes cannot mask a missing artifact", @nFailures, @nChecks )
+    hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog", nBytes, 60000 )
+    M1Assert( hb_MemoWrit( cFile, hb_hrbSignature() + Chr( 0 ) + Chr( 0 ) ), ;
+        "publish a truncated HRB with a complete signature", @nFailures, @nChecks )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", { "name" => "direct", "params" => NIL }, hContext )
+    M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_UNAVAILABLE", ;
+        "the VM rejects an incomplete HRB", @nFailures, @nChecks )
+    M1Assert( hb_MemoWrit( cFile, cV1 ) .AND. M1CacheRevision( hRegistry, hContext, "direct" ) == "v1", ;
+        "a failed VM load cannot keep a repaired HRB out of the cache", @nFailures, @nChecks )
 
 RETURN
 

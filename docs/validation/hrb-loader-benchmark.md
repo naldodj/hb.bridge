@@ -1,6 +1,6 @@
 # HRB loader benchmark on 2026-12-15
 
-[Português](hrb-loader-benchmark.pt-BR.md) · [Active package](../../WIP.md)
+[Português](hrb-loader-benchmark.pt-BR.md) · [Package 006](package-006.md)
 
 The `sample` action of `hbbridgeaddons.hrb` returned the same two-field
 response in every mode. Both platforms used the same 12,969-byte artifact

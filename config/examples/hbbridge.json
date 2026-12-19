@@ -21,6 +21,8 @@
     "httpPrivateKey": "",
     "addonRoot": "../../addons",
     "addonModuleMode": "auto",
+    "addonCacheMaxBytes": 0,
+    "addonCacheTTLms": 1000,
     "addonCatalog": {},
     "maxWorkers": 64,
     "netioTimeout": 0,

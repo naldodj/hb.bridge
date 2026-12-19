@@ -33,7 +33,8 @@ FUNCTION HBBridgeHostStart( hConfig, cError )
         RETURN NIL
     ENDIF
     hRegistry := HBBridgeBuiltinRegistry( hConfig[ "sqlProfiles" ], ;
-        hConfig[ "addonCatalog" ], hConfig[ "addonModuleMode" ] )
+        hConfig[ "addonCatalog" ], hConfig[ "addonModuleMode" ], ;
+        hConfig[ "addonCacheMaxBytes" ], hConfig[ "addonCacheTTLms" ] )
     hHost := { "mutex" => hb_mutexCreate(), "stopMutex" => hb_mutexCreate(), ;
         "stopping" => .F., "started" => HBBridgeMonotonicMs(), "listeners" => {=>} }
     hListener := HBBridgeNetioStart( hConfig, hRegistry, hHost )

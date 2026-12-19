@@ -325,9 +325,12 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
     LOCAL cJSONPath := "config-test/addon-catalog.json", cJSONEntry := '{"module":"test.hrb"}'
     LOCAL cEol := hb_eol(), cSection := "[Addon/test]" + cEol
 
-    LOCAL hConfig, hCatalog, hJSON
+    LOCAL hConfig, hCatalog, hJSON, hInfo
+
+    LOCAL nBytesMax := HBBridgeRuntimeLimits()[ "stringBytesMax" ]
 
     hb_MemoWrit( cPath, "[General]" + cEol + "AddonModuleMode=catalog" + cEol + ;
+        "AddonCacheMaxBytes=65536" + cEol + "AddonCacheTTLms=250" + cEol + ;
         "[Addon/test]" + cEol + "Module=build/direct.hrb" + cEol + ;
         "[addon/test-bundle]" + cEol + "Module=bundle.hrb" + cEol + ;
         "Version=2" + cEol + "Enabled=false" + cEol + "Contract=bundle-action-v1" + cEol + "Action=fixture" )
@@ -335,6 +338,9 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
     M1Assert( hConfig != NIL .AND. hConfig[ "addonModuleMode" ] == "catalog" .AND. ;
         Len( hConfig[ "addonCatalog" ] ) == 2, "INI loads named addon entries: " + cError, @nFailures, @nChecks )
     IF hConfig != NIL
+        hInfo := HBBridgeConfigInfo( hConfig )
+        M1Assert( hInfo[ "addonCacheMaxBytes" ] == 65536 .AND. hInfo[ "addonCacheTTLms" ] == 250, ;
+            "config-info exposes the INI addon cache budget and lifetime", @nFailures, @nChecks )
         hCatalog := hConfig[ "addonCatalog" ]
         M1Assert( hCatalog[ "test" ][ "module" ] == "build/direct.hrb" .AND. ;
             hCatalog[ "test" ][ "version" ] == 1 .AND. hCatalog[ "test" ][ "enabled" ] .AND. ;
@@ -346,7 +352,8 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
             "INI preserves the explicit bundle contract and action", @nFailures, @nChecks )
     ENDIF
 
-    hb_MemoWrit( cJSONPath, '{"addonModuleMode":"catalog","addonCatalog":{' + ;
+    hb_MemoWrit( cJSONPath, '{"addonModuleMode":"catalog","addonCacheMaxBytes":65536,"addonCacheTTLms":250,' + ;
+        '"addonCatalog":{' + ;
         '"test":{"module":"build/direct.hrb"},' + ;
         '"test-bundle":{"module":"bundle.hrb","version":2,"enabled":false,' + ;
         '"contract":"bundle-action-v1","action":"fixture"}}}' )
@@ -355,12 +362,36 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
         hb_jsonEncode( hJSON ) == hb_jsonEncode( hConfig ), ;
         "typed JSON and INI normalize to the same addon catalog: " + cError, @nFailures, @nChecks )
 
+    hConfig := HBBridgeConfig( { "-addoncachemaxbytes=0", "-config=" + cPath, "-addoncachettlms=1" }, @cError )
+    M1Assert( hConfig != NIL .AND. hConfig[ "addonCacheMaxBytes" ] == 0 .AND. hConfig[ "addonCacheTTLms" ] == 1, ;
+        "CLI can disable the INI cache and set the minimum lifetime", @nFailures, @nChecks )
+    hConfig := HBBridgeConfig( { "-config=" + cPath, "-addoncachemaxbytes=4096", "-addoncachettlms=2147483647" }, @cError )
+    M1Assert( hConfig != NIL .AND. hConfig[ "addonCacheMaxBytes" ] == 4096 .AND. ;
+        hConfig[ "addonCacheTTLms" ] == 2147483647, "CLI accepts the maximum addon cache lifetime", @nFailures, @nChecks )
+    FOR EACH cBad IN { "-addoncachemaxbytes=-1", "-addoncachettlms=0", "-addoncachettlms=2147483648" }
+        M1Assert( HBBridgeConfig( { "-config=" + cPath, cBad }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "CLI rejects invalid cache option " + cBad, @nFailures, @nChecks )
+    NEXT
+
     hb_MemoWrit( cPath, "[General]" + cEol + "AddonModuleMode=legacy" )
     hConfig := HBBridgeConfig( { "-config=" + cPath }, @cError )
     M1Assert( hConfig != NIL .AND. hConfig[ "addonModuleMode" ] == "legacy" .AND. ;
         Empty( hConfig[ "addonCatalog" ] ), "INI accepts explicit legacy mode with no entries", @nFailures, @nChecks )
+    M1Assert( hConfig != NIL .AND. hConfig[ "addonCacheMaxBytes" ] == 0 .AND. hConfig[ "addonCacheTTLms" ] == 1000, ;
+        "addon byte cache defaults to disabled with a one-second lifetime", @nFailures, @nChecks )
+    IF hConfig != NIL
+        hConfig[ "addonCacheMaxBytes" ] := nBytesMax
+        M1Assert( HBBridgeConfigValid( hConfig, @cError ), "addon cache accepts runtime byte limit", @nFailures, @nChecks )
+        hConfig[ "addonCacheMaxBytes" ] := nBytesMax + 1
+        M1Assert( ! HBBridgeConfigValid( hConfig, @cError ) .AND. ! Empty( cError ), ;
+            "addon cache refuses budgets above the runtime byte limit", @nFailures, @nChecks )
+    ENDIF
 
     FOR EACH cBad IN { ;
+        "negative budget" => "[General]" + cEol + "AddonCacheMaxBytes=-1", ;
+        "fractional budget" => "[General]" + cEol + "AddonCacheMaxBytes=0.5", ;
+        "zero lifetime" => "[General]" + cEol + "AddonCacheTTLms=0", ;
+        "lifetime overflow" => "[General]" + cEol + "AddonCacheTTLms=2147483648", ;
         "unknown mode" => "[General]" + cEol + "AddonModuleMode=other", ;
         "empty name" => "[Addon/]" + cEol + "Module=test.hrb", ;
         "uppercase name" => "[Addon/Test]" + cEol + "Module=test.hrb", ;
@@ -388,6 +419,10 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
     NEXT
 
     FOR EACH cBad IN { ;
+        "budget string" => '{"addonCacheMaxBytes":"1024"}', ;
+        "boolean budget" => '{"addonCacheMaxBytes":true}', ;
+        "fractional lifetime" => '{"addonCacheTTLms":1.5}', ;
+        "negative lifetime" => '{"addonCacheTTLms":-1}', ;
         "duplicate catalog" => '{"addonCatalog":{},"addonCatalog":{}}', ;
         "duplicate alias" => '{"addonCatalog":{"test":' + cJSONEntry + ',"test":' + cJSONEntry + '}}', ;
         "escaped duplicate alias" => '{"addonCatalog":{"test":' + cJSONEntry + ',"' + ;

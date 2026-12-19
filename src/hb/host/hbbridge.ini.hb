@@ -17,7 +17,8 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
 
     hSections := { ;
         "GENERAL" => { "MAXWORKERS" => "maxWorkers", "ADDONROOT" => "addonRoot", ;
-            "ADDONMODULEMODE" => "addonModuleMode" }, ;
+            "ADDONMODULEMODE" => "addonModuleMode", "ADDONCACHEMAXBYTES" => "addonCacheMaxBytes", ;
+            "ADDONCACHETTLMS" => "addonCacheTTLms" }, ;
         "SQL" => { "ODBCPOOLING" => "sqlODBCPooling" }, ;
         "PROTHEUS" => { "HOST" => "protheusHost", "PORT" => "protheusPort", ;
             "MAXPAYLOADBYTES" => "protheusMaxPayloadBytes", "MAXWIREBYTES" => "protheusMaxWireBytes", ;
