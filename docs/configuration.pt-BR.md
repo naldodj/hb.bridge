@@ -37,7 +37,7 @@ locais analisados; as chaves descrevem recursos próprios do hbBridge.
 
 | Seção | Chaves |
 | --- | --- |
-| `[General]` | `MaxWorkers`, `AddonRoot`, `AddonModuleMode`, `AddonCacheMaxBytes`, `AddonCacheTTLms` |
+| `[General]` | `MaxWorkers`, `AddonCatalogFile`, `AddonRoot`, `AddonModuleMode`, `AddonCacheMaxBytes`, `AddonCacheTTLms` |
 | `[Addon/name]` | `Module`, `Enabled`, `Version`, `Contract`, `Action` do addon publicado |
 | `[Protheus]` | `Host`, `Port`, `MaxPayloadBytes`, `MaxWireBytes`, `ReadChunkBytes`, `TimeoutMs` |
 | `[NETIO]` | `Host`, `Port`, `Root`, `Password`, `TimeoutMs` |
@@ -50,6 +50,8 @@ locais analisados; as chaves descrevem recursos próprios do hbBridge.
 
 O catálogo define os nomes usados em `ADDON.Execute` e exibidos por
 `ADDON.List`. Veja a [publicação de addons](addon-publication.pt-BR.md).
+Defina `AddonCatalogFile` para carregar um INI de addons na inicialização.
+`--config-info` informa `addonCatalogExternal` e `addonCatalogEntries`.
 
 Exemplo mínimo para o teste SQLite:
 

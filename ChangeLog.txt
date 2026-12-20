@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-20 18:36 UTC naldodj (Load published addons from a dedicated INI)
+  + Reference an optional catalog file from the host INI or JSON. Resolve the
+    addon root from its defining file and reject duplicate configuration.
+
 2026-12-19 20:44 UTC naldodj (Measure the HRB byte cache over TCP and HTTP)
   + Record paired p50/p95 on Windows NTFS and WSL2 ext4 with the same HRB.
     Retain a loopback gzip benchmark and the per-round results.

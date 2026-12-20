@@ -36,6 +36,28 @@ or hyphens. The HRB defines the actions it supports. JSON configuration uses
 `addonModuleMode` and the `addonCatalog` object keyed by logical name. Its
 entry fields are `module`, `version`, `enabled`, `contract` and `action`.
 
+## Store the catalog in a dedicated INI
+
+Set `AddonCatalogFile` in the main INI and move the `[Addon/name]`
+sections to the referenced INI. JSON uses the string `addonCatalogFile`.
+
+```ini
+[General]
+AddonCatalogFile=hbbridge-addon.ini
+```
+
+Relative catalog paths start at the main configuration's directory.
+The dedicated INI accepts `[Addon/name]` and four optional keys in
+`[General]`: `AddonRoot`, `AddonModuleMode`, `AddonCacheMaxBytes` and
+`AddonCacheTTLms`. A relative `AddonRoot` starts at the directory of
+the file that defines it. Each `Module` stays relative to that root.
+See the [example catalog](../config/examples/hbbridge-addon.ini).
+
+A missing or invalid file fails startup validation. Defining inline
+entries together with an external catalog is an error. Each addon
+setting may be defined in one of the files. CLI overrides still apply
+to the effective settings. The catalog is read at startup.
+
 ## Discover and execute
 
 `ADDON.List` returns enabled entries with `name`, `version`, `contract` and

@@ -1,6 +1,6 @@
 # HRB byte cache over TCP and HTTP
 
-[Português](hrb-cache-transport.pt-BR.md) · [WIP 007](../../WIP.md)
+[Português](hrb-cache-transport.pt-BR.md) · [Package 007](package-007.md)
 
 The transport benchmark measured the published `sample` action on the
 hbBridge server at commit `d5d2ae9`. Both platforms used Harbour
