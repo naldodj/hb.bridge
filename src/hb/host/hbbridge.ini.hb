@@ -4,7 +4,7 @@
  * and permissive malformed/duplicate handling. Preserve complete ODBC values
  * and reject mistakes before converting to the shared configuration schema.
  */
-FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
+FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError, lAddonOnly )
 
     LOCAL cCR := Chr( 13 ), cLF := Chr( 10 ), cNul := Chr( 0 )
     LOCAL cSection, cProfile, cSectionID, cLine, cKey, cValue, cTarget, cKind
@@ -15,8 +15,9 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
 
     LOCAL nStart, nEnd, nLine, nEqual, nContentsLength
 
+    hb_default( @lAddonOnly, .F. )
     hSections := { ;
-        "GENERAL" => { "MAXWORKERS" => "maxWorkers", "ADDONROOT" => "addonRoot", ;
+        "GENERAL" => { "ADDONROOT" => "addonRoot", ;
             "ADDONMODULEMODE" => "addonModuleMode", "ADDONCACHEMAXBYTES" => "addonCacheMaxBytes", ;
             "ADDONCACHETTLMS" => "addonCacheTTLms" }, ;
         "SQL" => { "ODBCPOOLING" => "sqlODBCPooling" }, ;
@@ -32,6 +33,10 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
             "COMPRESSIONMINBYTES" => "httpCompressionMinBytes", "COMPRESSIONLEVEL" => "httpCompressionLevel", ;
             "PASSWORD" => "httpPassword", "TLS" => "httpTLS", "CERTIFICATE" => "httpCertificate", ;
             "PRIVATEKEY" => "httpPrivateKey" } }
+    IF ! lAddonOnly
+        hSections[ "GENERAL" ][ "MAXWORKERS" ] := "maxWorkers"
+        hSections[ "GENERAL" ][ "ADDONCATALOGFILE" ] := "addonCatalogFile"
+    ENDIF
     hProfileKeys := { "DRIVER" => "driver", "DATABASE" => "database", ;
         "CONNECTIONSTRING" => "connectionString", "AUTHENTICATION" => "authentication", ;
         "DSN" => "dsn", "ODBCDRIVER" => "odbcDriver", "SERVER" => "server", ;
@@ -106,6 +111,10 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError )
                     RETURN NIL
                 ENDIF
                 cSectionID := cSection
+            ENDIF
+            IF lAddonOnly .AND. ! ( cKind == "addonCatalog" .OR. cSection == "GENERAL" )
+                cError := "Unexpected addon catalog INI section at line " + hb_ntos( nLine ) + "."
+                RETURN NIL
             ENDIF
             IF ! Empty( cKind ) .AND. Empty( AllTrim( cProfile ) )
                 RETURN NIL

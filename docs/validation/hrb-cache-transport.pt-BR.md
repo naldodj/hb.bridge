@@ -1,6 +1,6 @@
 # Cache de bytes de HRB via TCP e HTTP
 
-[English](hrb-cache-transport.md) · [WIP 007](../../WIP.pt-BR.md)
+[English](hrb-cache-transport.md) · [Pacote 007](package-007.pt-BR.md)
 
 O benchmark de transporte mediu a ação publicada `sample` no hbBridge do
 commit `d5d2ae9`. As duas plataformas usaram Harbour `r2609292008`, Zig

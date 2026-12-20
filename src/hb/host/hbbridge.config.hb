@@ -140,6 +140,10 @@ FUNCTION HBBridgeConfig( aArgs, cError )
                 hConfig[ cKey ] := HBBridgeAbsolutePath( hConfig[ cKey ], hb_FNameDir( cFile ) )
             ENDIF
         NEXT
+        IF ! ( hConfig[ "addonCatalogFile" ] == "" ) .AND. ;
+            ! ConfigLoadAddonINI( hConfig, hFile, hb_FNameDir( cFile ), @cError )
+            RETURN NIL
+        ENDIF
     ENDIF
     hConfig[ "sqlProfiles" ] := HBBridgeCredentialBindProfiles( hConfig[ "sqlProfiles" ], ;
         hConfig[ "credentials" ], hConfig[ "credentialKeys" ], ;
@@ -186,6 +190,71 @@ FUNCTION HBBridgeConfig( aArgs, cError )
 
 RETURN hConfig
 
+STATIC FUNCTION ConfigCatalogPathValid( cPath )
+RETURN HB_ISSTRING( cPath ) .AND. ( cPath == "" .OR. ! Empty( cPath ) ) .AND. ;
+    ! ( Chr( 0 ) $ cPath .OR. Chr( 13 ) $ cPath .OR. Chr( 10 ) $ cPath )
+
+/* Reject partial reads before a truncated catalog can be parsed as a valid subset. */
+STATIC FUNCTION ConfigReadAddonINI( cPath )
+    LOCAL cContents
+    LOCAL nSize := hb_vfSize( cPath )
+
+    IF nSize <= 0 .OR. nSize > HBBridgeRuntimeLimits()[ "stringBytesMax" ]
+        RETURN NIL
+    ENDIF
+    cContents := hb_vfLoad( cPath )
+    IF ! HB_ISSTRING( cContents ) .OR. hb_BLen( cContents ) != nSize
+        RETURN NIL
+    ENDIF
+    IF hb_BLeft( cContents, 3 ) == Chr( 239 ) + Chr( 187 ) + Chr( 191 )
+        cContents := hb_BSubStr( cContents, 4 )
+    ENDIF
+RETURN cContents
+
+STATIC FUNCTION ConfigLoadAddonINI( hConfig, hMain, cBase, cError )
+    LOCAL cPath := hConfig[ "addonCatalogFile" ], cContents, cKey
+    LOCAL hExternal
+    LOCAL xValue
+
+    IF ! Empty( hConfig[ "addonCatalog" ] )
+        cError := "Inline addon entries cannot be combined with AddonCatalogFile."
+        RETURN .F.
+    ENDIF
+    IF ! ConfigCatalogPathValid( cPath )
+        cError := "Invalid addon catalog path."
+        RETURN .F.
+    ENDIF
+    cPath := HBBridgeAbsolutePath( cPath, cBase )
+    IF ! Empty( cPath ) .AND. hb_FileExists( cPath )
+        cContents := ConfigReadAddonINI( cPath )
+    ENDIF
+    IF cContents == NIL
+        cError := "Addon catalog file not found or unreadable."
+        RETURN .F.
+    ENDIF
+    hExternal := HBBridgeConfigINI( cContents, hConfig, @cError, .T. )
+    IF hExternal == NIL
+        RETURN .F.
+    ENDIF
+    FOR EACH xValue IN hExternal
+        cKey := xValue:__enumKey()
+        IF ! ( cKey == "addonCatalog" ) .AND. hb_HHasKey( hMain, cKey )
+            cError := "Duplicate addon setting in main and external configuration: " + cKey
+            RETURN .F.
+        ENDIF
+        IF cKey == "addonRoot"
+            hConfig[ cKey ] := HBBridgeAbsolutePath( xValue, hb_FNameDir( cPath ) )
+            IF Empty( xValue ) .OR. Empty( hConfig[ cKey ] )
+                cError := "Invalid external addon root."
+                RETURN .F.
+            ENDIF
+        ELSE
+            hConfig[ cKey ] := xValue
+        ENDIF
+    NEXT
+    hConfig[ "addonCatalogFile" ] := cPath
+RETURN .T.
+
 /* Schema defaults for parsing a supplied configuration snapshot without file discovery. */
 FUNCTION HBBridgeConfigDefaults()
 RETURN {;
@@ -215,6 +284,7 @@ RETURN {;
     ,"httpCertificate" => "";
     ,"httpPrivateKey" => "";
     ,"addonRoot" => "addons";
+    ,"addonCatalogFile" => "";
     ,"addonCatalog" => {=>};
     ,"addonModuleMode" => "auto";
     ,"addonCacheMaxBytes" => 0;
@@ -242,6 +312,8 @@ RETURN { "configVersion" => 1, "protheusHost" => hConfig[ "protheusHost" ], ;
     "httpCompressionMinBytes" => hConfig[ "httpCompressionMinBytes" ], ;
     "httpCompressionLevel" => hConfig[ "httpCompressionLevel" ], ;
     "httpTLS" => hConfig[ "httpTLS" ], "addonModuleMode" => hConfig[ "addonModuleMode" ], ;
+    "addonCatalogExternal" => ! Empty( hb_HGetDef( hConfig, "addonCatalogFile", "" ) ), ;
+    "addonCatalogEntries" => Len( hConfig[ "addonCatalog" ] ), ;
     "addonCacheMaxBytes" => hConfig[ "addonCacheMaxBytes" ], ;
     "addonCacheTTLms" => hConfig[ "addonCacheTTLms" ], ;
     "sqlODBCPooling" => hConfig[ "sqlODBCPooling" ], "sqlProfiles" => hProfiles }
@@ -302,6 +374,10 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
             RETURN .F.
         ENDIF
     NEXT
+    IF ! ConfigCatalogPathValid( hb_HGetDef( hConfig, "addonCatalogFile", "" ) )
+        cError := "Invalid addon catalog path."
+        RETURN .F.
+    ENDIF
     IF ! ( hConfig[ "addonModuleMode" ] == "auto" .OR. hConfig[ "addonModuleMode" ] == "catalog" .OR. ;
             hConfig[ "addonModuleMode" ] == "legacy" )
         cError := "Addon module mode must be auto, catalog or legacy."

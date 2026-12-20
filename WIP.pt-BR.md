@@ -2,25 +2,25 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 007 — Cache opcional de bytes de HRB
+## Pacote 008 — Catálogo de addons em arquivo próprio
 
-Validar um cache em memória com limite para HRBs publicados. O servidor
-retém os bytes do artefato e continua carregando um handle HRB por chamada.
+Permitir que a configuração principal do hbBridge aponte para um INI
+dedicado aos addons publicados e às suas opções de execução.
 
-- [x] C01 — Adicionar a configuração opcional e integrar o cache ao registro
-  de serviços compartilhado. Veja a [publicação de addons](docs/addon-publication.pt-BR.md).
-- [x] C02 — Verificar padrão, limite do cache, expiração, troca do artefato
-  e concorrência no Windows e no Linux sob WSL2.
-  As suítes nativas passaram 1.039 verificações no Windows e 1.043 no WSL2.
-  Uma segunda chamada usou o HRB novo após a expiração, enquanto a
-  primeira concluiu com o original.
-- [x] C03 — Comparar p50/p95 via TCP e HTTP com o cache ativo e desativado
-  em cinco rodadas pareadas por plataforma. No Windows, o p50 caiu em
-  todos os pares nos dois transportes. No WSL2, o ganho foi inconsistente
-  e a mediana do p95 subiu nos dois transportes.
-  Veja os [resultados e instruções de reprodução](docs/validation/hrb-cache-transport.pt-BR.md).
+- [x] D01 — Ler o INI referenciado na inicialização. Aceitar o catálogo
+  inline existente e validar opções, caminhos e a origem das entradas.
+- [x] D02 — Executar as regressões de configuração e serviços no Windows
+  e WSL2.
+- [x] D03 — Migrar as cinco entradas de exemplo instaladas e validar
+  o catálogo externo e as opções efetivas de cache no Windows.
+
+O Windows passou 1.061 verificações e o WSL2, 1.065. Um teste em loopback
+no Windows executou um addon do INI externo por TCP e HTTP com gzip,
+com o cache ativo e desativado. As cinco entradas e as opções de cache
+da configuração migrada passaram no `--config-info`.
 
 ## Pacotes anteriores
 
+- [007 — Cache opcional de bytes de HRB](docs/validation/package-007.pt-BR.md)
 - [006 — Benchmark do carregador de HRB](docs/validation/package-006.pt-BR.md)
 - [005 — Catálogo de addons](docs/validation/package-005.pt-BR.md)

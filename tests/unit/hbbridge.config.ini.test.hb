@@ -126,6 +126,7 @@ PROCEDURE M1INIConfigTests( nFailures, nChecks )
 
     M1StructuredSQLConfigTests( @nFailures, @nChecks )
     M1AddonCatalogConfigTests( @nFailures, @nChecks )
+    M1ExternalAddonCatalogTests( @nFailures, @nChecks )
 
 RETURN
 
@@ -339,6 +340,8 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
         Len( hConfig[ "addonCatalog" ] ) == 2, "INI loads named addon entries: " + cError, @nFailures, @nChecks )
     IF hConfig != NIL
         hInfo := HBBridgeConfigInfo( hConfig )
+        M1Assert( ! hInfo[ "addonCatalogExternal" ] .AND. hInfo[ "addonCatalogEntries" ] == 2, ;
+            "config-info counts inline addon entries", @nFailures, @nChecks )
         M1Assert( hInfo[ "addonCacheMaxBytes" ] == 65536 .AND. hInfo[ "addonCacheTTLms" ] == 250, ;
             "config-info exposes the INI addon cache budget and lifetime", @nFailures, @nChecks )
         hCatalog := hConfig[ "addonCatalog" ]
@@ -435,6 +438,90 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
         hConfig := HBBridgeConfig( { "-config=" + cJSONPath }, @cError )
         M1Assert( hConfig == NIL .AND. ! Empty( cError ), ;
             "JSON rejects addon catalog " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+
+RETURN
+
+STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
+
+    LOCAL cPath := "config-test/external.ini", cJSONPath := "config-test/external.json"
+    LOCAL cCatalog := "config-test/catalog/modules.ini", cArg := "-config=" + cPath
+    LOCAL cEol := hb_eol(), cGeneral := "[General]" + cEol
+    LOCAL cMain := cGeneral + "AddonCatalogFile=catalog/modules.ini" + cEol
+    LOCAL cEntry := "[Addon/sample]" + cEol + "Module=build/sample.hrb" + cEol
+    LOCAL cBad, cError, cInfo
+
+    LOCAL hConfig, hJSON, hInfo
+
+    hb_DirBuild( "config-test/catalog" )
+    hb_MemoWrit( cCatalog, Chr( 239 ) + Chr( 187 ) + Chr( 191 ) + cGeneral + ;
+        "AddonRoot=published" + cEol + "AddonModuleMode=catalog" + cEol + ;
+        "AddonCacheMaxBytes=8192" + cEol + "AddonCacheTTLms=750" + cEol + cEntry )
+    hb_MemoWrit( cPath, cMain + "MaxWorkers=3" )
+    hConfig := HBBridgeConfig( { cArg, "--config-info" }, @cError )
+    M1Assert( hConfig != NIL .AND. hConfig[ "maxWorkers" ] == 3 .AND. ;
+        hConfig[ "addonRoot" ] == HBBridgeAbsolutePath( "config-test/catalog/published", hb_cwd() ) .AND. ;
+        hConfig[ "addonModuleMode" ] == "catalog" .AND. hConfig[ "addonCacheMaxBytes" ] == 8192 .AND. ;
+        hConfig[ "addonCacheTTLms" ] == 750 .AND. hb_HHasKey( hConfig[ "addonCatalog" ], "sample" ) .AND. ;
+        hConfig[ "addonCatalog" ][ "sample" ][ "module" ] == "build/sample.hrb", ;
+        "external INI resolves each path from the declaring file: " + cError, @nFailures, @nChecks )
+    IF hConfig != NIL
+        hInfo := HBBridgeConfigInfo( hConfig )
+        cInfo := hb_jsonEncode( hInfo )
+        M1Assert( hInfo[ "addonCatalogExternal" ] .AND. hInfo[ "addonCatalogEntries" ] == 1 .AND. ;
+            ! ( "modules.ini" $ cInfo ) .AND. ! ( "published" $ cInfo ) .AND. ! ( "sample.hrb" $ cInfo ), ;
+            "config-info reports external addon count without storage paths", @nFailures, @nChecks )
+    ENDIF
+    hb_MemoWrit( cJSONPath, '{"maxWorkers":3,"addonCatalogFile":"catalog/modules.ini","addonCatalog":{}}' )
+    hJSON := HBBridgeConfig( { "-config=" + cJSONPath }, @cError )
+    M1Assert( hConfig != NIL .AND. hJSON != NIL .AND. hb_jsonEncode( hConfig ) == hb_jsonEncode( hJSON ), ;
+        "JSON with an empty inline catalog loads the same external INI: " + cError, @nFailures, @nChecks )
+    hConfig := HBBridgeConfig( { "-addonroot=cli", "-addoncachemaxbytes=0", cArg, "-addoncachettlms=5" }, @cError )
+    M1Assert( hConfig != NIL .AND. hConfig[ "addonRoot" ] == HBBridgeAbsolutePath( "cli", hb_cwd() ) .AND. ;
+        hConfig[ "addonCacheMaxBytes" ] == 0 .AND. hConfig[ "addonCacheTTLms" ] == 5, ;
+        "CLI overrides external addon settings before or after -config", @nFailures, @nChecks )
+
+    FOR EACH cBad IN { ;
+        "root" => "AddonRoot=published", "mode" => "AddonModuleMode=catalog", ;
+        "budget" => "AddonCacheMaxBytes=8192", "lifetime" => "AddonCacheTTLms=750", ;
+        "inline entries" => "[Addon/other]" + cEol + "Module=other.hrb" }
+        hb_MemoWrit( cPath, cMain + cBad )
+        M1Assert( HBBridgeConfig( { cArg }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "main INI rejects overlap with external catalog " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+    FOR EACH cBad IN { ;
+        "nonempty inline catalog" => '{"addonCatalogFile":"catalog/modules.ini",' + ;
+            '"addonCatalog":{"other":{"module":"other.hrb"}}}', ;
+        "invalid path type" => '{"addonCatalogFile":true}', ;
+        "missing file" => '{"addonCatalogFile":"catalog/missing.ini"}' }
+        hb_MemoWrit( cJSONPath, cBad )
+        M1Assert( HBBridgeConfig( { "-config=" + cJSONPath }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "main JSON rejects external addon catalog " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+
+    hb_MemoWrit( cCatalog, cEntry )
+    hb_MemoWrit( cPath, cMain + "AddonRoot=local" + cEol + "AddonModuleMode=catalog" + cEol + ;
+        "AddonCacheMaxBytes=4096" + cEol + "AddonCacheTTLms=500" )
+    hConfig := HBBridgeConfig( { cArg }, @cError )
+    M1Assert( hConfig != NIL .AND. hConfig[ "addonRoot" ] == HBBridgeAbsolutePath( "config-test/local", hb_cwd() ) .AND. ;
+        hConfig[ "addonModuleMode" ] == "catalog" .AND. hConfig[ "addonCacheMaxBytes" ] == 4096 .AND. ;
+        hConfig[ "addonCacheTTLms" ] == 500 .AND. hb_HHasKey( hConfig[ "addonCatalog" ], "sample" ), ;
+        "external entries preserve addon settings declared only in the main INI", @nFailures, @nChecks )
+
+    hb_MemoWrit( cPath, cMain )
+    hb_MemoWrit( "config-test/catalog/another.ini", cEntry )
+    FOR EACH cBad IN { ;
+        "empty file" => "", ;
+        "nested reference" => cGeneral + "AddonCatalogFile=another.ini", ;
+        "host setting" => cGeneral + "MaxWorkers=3" + cEol + cEntry, ;
+        "empty host section" => cEntry + "[HTTP]", ;
+        "SQL profile" => cEntry + "[SQL/demo]" + cEol + "Driver=sqlite" + cEol + "Database=:memory:", ;
+        "duplicate alias" => cEntry + cEntry, ;
+        "unsafe module path" => "[Addon/sample]" + cEol + "Module=../sample.hrb", ;
+        "invalid cache lifetime" => cGeneral + "AddonCacheTTLms=0" + cEol + cEntry }
+        hb_MemoWrit( cCatalog, cBad )
+        M1Assert( HBBridgeConfig( { cArg }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "external addon INI rejects " + cBad:__enumKey(), @nFailures, @nChecks )
     NEXT
 
 RETURN

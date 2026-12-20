@@ -37,6 +37,30 @@ usa `addonModuleMode` e o objeto `addonCatalog` indexado pelo nome lógico.
 Os campos de cada entrada são `module`, `version`, `enabled`, `contract`
 e `action`.
 
+## Guardar o catálogo em um INI próprio
+
+Defina `AddonCatalogFile` no INI principal e mova as seções
+`[Addon/name]` para o INI referenciado. Em JSON, use a string
+`addonCatalogFile`.
+
+```ini
+[General]
+AddonCatalogFile=hbbridge-addon.ini
+```
+
+Caminhos relativos do catálogo partem da pasta da configuração principal.
+O INI próprio aceita `[Addon/name]` e quatro chaves opcionais em
+`[General]`: `AddonRoot`, `AddonModuleMode`, `AddonCacheMaxBytes` e
+`AddonCacheTTLms`. Um `AddonRoot` relativo parte da pasta do arquivo
+que o define. Cada `Module` continua relativo a essa raiz. Veja o
+[catálogo de exemplo](../config/examples/hbbridge-addon.ini).
+
+Um arquivo ausente ou inválido reprova a validação de inicialização.
+Combinar entradas no arquivo principal e um catálogo externo é erro.
+Defina cada opção de addons em um dos arquivos. Os parâmetros de linha
+de comando se aplicam à configuração efetiva. O catálogo é lido na
+inicialização.
+
 ## Descobrir e executar
 
 `ADDON.List` retorna as entradas habilitadas com `name`, `version`, `contract`

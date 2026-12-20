@@ -24,6 +24,7 @@
     "addonCacheMaxBytes": 0,
     "addonCacheTTLms": 1000,
     "addonCatalog": {},
+    "addonCatalogFile": "",
     "maxWorkers": 64,
     "netioTimeout": 0,
     "sqlODBCPooling": "off",
