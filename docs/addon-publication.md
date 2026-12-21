@@ -121,6 +121,15 @@ and per-call handles use additional memory. Artifacts that exceed the
 available budget run without being retained. Cache misses serialize the
 artifact read, while HRB loading and execution run outside the cache lock.
 
+## Upstream NETIO module entry point
+
+The pinned NETIO utility loads one RPC module at startup with
+`-rpc=<file>`. Its `HBNETIOSRV_RPCMAIN` filter receives a host-resolved
+symbol followed by native NETIO arguments. The hbBridge addon contract
+calls `Main` with JSON and native context for each execution. See the
+[compatibility probe](validation/netio-rpc-modules.md) for the lifecycle
+and supported module formats.
+
 ## Review of the native addon idea
 
 **Target scope:** if native addons are adopted, they must support Windows and

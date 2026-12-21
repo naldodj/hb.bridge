@@ -125,6 +125,15 @@ excedem o espaço disponível são executados sem ficar retidos. A leitura em
 caso de falta no cache é serializada. A carga e a execução do HRB ocorrem
 fora do bloqueio do cache.
 
+## Entrada de módulo do NETIO upstream
+
+O utilitário NETIO fixado carrega um módulo RPC na inicialização com
+`-rpc=<arquivo>`. Seu filtro `HBNETIOSRV_RPCMAIN` recebe um símbolo
+resolvido pelo host, seguido dos argumentos nativos do NETIO. O
+contrato de addons do hbBridge chama `Main` com JSON e contexto nativo
+a cada execução. Veja a [prova de compatibilidade](validation/netio-rpc-modules.pt-BR.md)
+para o ciclo de vida e os formatos aceitos.
+
 ## Análise da ideia de addon nativo
 
 **Escopo pretendido:** caso addons nativos sejam adotados, eles devem funcionar
