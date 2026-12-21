@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-21 09:19 UTC naldodj (Validate the upstream NETIO RPC module formats)
+  + Verify HB, PRG and HRB activation, typed echo and shutdown with the
+    pinned utility on Windows and WSL2. Document the addon lifecycle.
+
 2026-12-20 18:36 UTC naldodj (Load published addons from a dedicated INI)
   + Reference an optional catalog file from the host INI or JSON. Resolve the
     addon root from its defining file and reject duplicate configuration.

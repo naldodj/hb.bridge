@@ -837,8 +837,9 @@ novas extensões entram conforme a necessidade e os resultados medidos.
 - [x] Evoluir a identificação de módulos de caminho de arquivo para nome/versão
   registrado, com contrato e testes próprios. Veja a [análise de publicação e
   execução nativa](docs/addon-publication.pt-BR.md).
-- [ ] Reutilizar compilação `.prg`/`.hb` e execução `.hrb`; validar
-  `HBNETIOSRV_RPCMAIN` nos módulos usados no modo `-rpc=<arquivo>` do hbnetio.
+- [x] Revisar o reaproveitamento da compilação `.prg`/`.hb` e da carga de
+  `.hrb` e validar `HBNETIOSRV_RPCMAIN` em `-rpc=<arquivo>` no Windows e
+  no WSL2. Veja a [prova de compatibilidade](docs/validation/netio-rpc-modules.pt-BR.md).
 - [ ] Definir metadados de módulos, dependências, tipos, permissões e erros;
   permitir consumo pelos dois perfis de cliente.
 - [ ] Configurar diretórios permitidos e canonicalização, publicação e política

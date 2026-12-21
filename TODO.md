@@ -600,8 +600,9 @@ and Oracle require their own evidence.
 - [x] ADDON.Execute shared module/params contract for both clients.
 - [x] Publish installed HRBs by logical name and version. See the
   [addon publication guide](docs/addon-publication.md).
-- [ ] Review native PRG/HB/HRB reuse and HBNETIOSRV_RPCMAIN for upstream
-  `-rpc=file` modules.
+- [x] Review native PRG/HB/HRB reuse and validate `HBNETIOSRV_RPCMAIN` for
+  upstream `-rpc=file` modules on Windows and WSL2.
+  See the [compatibility probe](docs/validation/netio-rpc-modules.md).
 - [ ] Module metadata/dependencies/types/permissions/errors, canonical allowed
   directories, publication/trust and isolation of symbols/statics between
   simultaneously active HRBs. Native reload may retain STATIC values.
