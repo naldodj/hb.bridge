@@ -189,8 +189,30 @@ FUNCTION HBBridgeCatalog( hRegistry, hContext )
 
 RETURN aServices
 
-STATIC FUNCTION HBBridgePermitted( hSpec, hContext )
+FUNCTION HBBridgePermitted( hSpec, hContext )
 RETURN AScan( hContext[ "permissions" ], {| cPermission | cPermission == hSpec[ "permission" ] } ) > 0
+
+/* Check registrations and grants only. No handler runs during discovery. */
+FUNCTION HBBridgeServicesPermitted( aNames, hContext, nVersion )
+    LOCAL cName, cSuffix := "/" + hb_ntos( nVersion )
+
+    LOCAL hRegistry := hb_HGetDef( hContext, "registry", NIL ), hServices, hEntry
+
+    IF Empty( aNames )
+        RETURN .T.
+    ENDIF
+    IF ! HB_ISHASH( hRegistry ) .OR. ! HB_ISHASH( hb_HGetDef( hRegistry, "services", NIL ) )
+        RETURN .F.
+    ENDIF
+    hServices := hRegistry[ "services" ]
+    FOR EACH cName IN aNames
+        hEntry := hb_HGetDef( hServices, cName + cSuffix, NIL )
+        IF hEntry == NIL .OR. ! ( hEntry[ "spec" ][ "name" ] == cName ) .OR. ;
+            ! HBBridgePermitted( hEntry[ "spec" ], hContext )
+            RETURN .F.
+        ENDIF
+    NEXT
+RETURN .T.
 
 /* Portable native values, with string hash keys. Reject live resources and
  * cyclic containers. Native strings are bytes; dates/timestamps stay native.

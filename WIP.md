@@ -2,26 +2,26 @@
 
 [Português](WIP.pt-BR.md) · [Roadmap](TODO.md) · [Acceptance](docs/acceptance.md)
 
-## Package 009 — Upstream NETIO RPC modules
+## Package 010 — Published addon metadata
 
-Validate the source and precompiled module paths used by the pinned
-Harbour NETIO utility. Use a loopback fixture with one registered echo
-operation and compare its startup and request lifecycle with hbBridge
-addon execution.
+Describe the callable contract of a published addon for NETIO and
+Protheus clients. Check declared requirements before the HRB loads.
 
-- [x] E01 — Review source compilation, force-local loading, and lookup of
-  `HBNETIOSRV_RPCMAIN` in the pinned utility.
-- [x] E02 — Add a reproducible probe for `.hb`, `.prg` and `.hrb`. Verify
-  typed echo, the filter entry point, initialization and clean shutdown.
-- [x] E03 — Run the probe on Windows and WSL2 and record the compatibility
-  findings and the implications for the hbBridge addon contract.
+- [x] F01 — Add optional metadata to the inline and external INI and JSON
+  catalog formats. Preserve the existing catalog entry contract.
+- [x] F02 — Expose metadata in discovery and enforce declared parameter
+  type, service dependencies and additional permission at execution.
+- [x] F03 — Verify compatibility, error responses and the shared contract
+  over NETIO, Protheus TCP and HTTP on Windows and WSL2.
 
-All three module formats passed on Windows and WSL2. The test-linked
-host supplied the echo selector and the module filter handled both
-calls. See the [probe results](docs/validation/netio-rpc-modules.md).
+The native suites passed 1,118 checks on Windows and 1,122 on WSL2
+with zero failures. The local SQLite fixture checked filtered discovery,
+the three enforcement errors and successful execution across the three
+transports. See the [addon contract](docs/addon-publication.md#describe-the-addon-contract).
 
 ## Previous packages
 
+- [009 — Upstream NETIO RPC modules](docs/validation/package-009.md)
 - [008 — Addon catalog file](docs/validation/package-008.md)
 - [007 — Optional HRB byte cache](docs/validation/package-007.md)
 - [006 — HRB loader benchmark](docs/validation/package-006.md)

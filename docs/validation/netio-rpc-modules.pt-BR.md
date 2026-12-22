@@ -1,6 +1,6 @@
 # Compatibilidade de módulos RPC no NETIO upstream
 
-[English](netio-rpc-modules.md) · [WIP 009](../../WIP.pt-BR.md)
+[English](netio-rpc-modules.md) · [Pacote 009](package-009.pt-BR.md)
 
 ## Entrada e ciclo de vida
 

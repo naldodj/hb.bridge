@@ -2,26 +2,26 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 009 — Módulos RPC do NETIO upstream
+## Pacote 010 — Metadados dos addons publicados
 
-Validar a carga de módulos fonte e pré-compilados no utilitário NETIO
-do Harbour fixado. Usar uma fixture em loopback com uma operação de eco
-registrada e comparar seu ciclo de vida com a execução de addons do
-hbBridge.
+Descrever o contrato de chamada de um addon publicado para clientes
+NETIO e Protheus. Verificar os requisitos antes de carregar o HRB.
 
-- [x] E01 — Revisar a compilação de fonte, a carga com símbolos locais e
-  a resolução de `HBNETIOSRV_RPCMAIN` no utilitário fixado.
-- [x] E02 — Adicionar uma prova reproduzível para `.hb`, `.prg` e `.hrb`.
-  Verificar o eco tipado, a entrada do filtro, a inicialização e a parada.
-- [x] E03 — Executar a prova no Windows e no WSL2 e registrar a
-  compatibilidade e as implicações para o contrato de addons do hbBridge.
+- [x] F01 — Adicionar metadados opcionais ao catálogo INI embutido ou
+  externo e ao JSON. Preservar o contrato das entradas existentes.
+- [x] F02 — Expor os metadados na listagem e aplicar tipo de parâmetro,
+  dependências de serviços e permissão adicional na execução.
+- [x] F03 — Verificar compatibilidade, erros e o contrato comum por
+  NETIO, TCP do Protheus e HTTP no Windows e no WSL2.
 
-Os três formatos passaram no Windows e no WSL2. O host de teste
-forneceu o seletor de eco e o filtro do módulo tratou as duas
-chamadas. Veja os [resultados da prova](docs/validation/netio-rpc-modules.pt-BR.md).
+As suítes nativas passaram 1.118 verificações no Windows e 1.122 no WSL2,
+com zero falhas. A fixture SQLite local conferiu a listagem filtrada,
+os três erros e a execução bem-sucedida nos três transportes. Veja o
+[contrato dos addons](docs/addon-publication.pt-BR.md#descrever-o-contrato-do-addon).
 
 ## Pacotes anteriores
 
+- [009 — Módulos RPC do NETIO upstream](docs/validation/package-009.pt-BR.md)
 - [008 — Catálogo de addons em arquivo próprio](docs/validation/package-008.pt-BR.md)
 - [007 — Cache opcional de bytes de HRB](docs/validation/package-007.pt-BR.md)
 - [006 — Benchmark do carregador de HRB](docs/validation/package-006.pt-BR.md)

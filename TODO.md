@@ -603,9 +603,12 @@ and Oracle require their own evidence.
 - [x] Review native PRG/HB/HRB reuse and validate `HBNETIOSRV_RPCMAIN` for
   upstream `-rpc=file` modules on Windows and WSL2.
   See the [compatibility probe](docs/validation/netio-rpc-modules.md).
-- [ ] Module metadata/dependencies/types/permissions/errors, canonical allowed
-  directories, publication/trust and isolation of symbols/statics between
-  simultaneously active HRBs. Native reload may retain STATIC values.
+- [x] Publish optional addon metadata and enforce declared parameter types,
+  service dependencies and permissions over NETIO, Protheus TCP and HTTP.
+  See the [addon contract](docs/addon-publication.md#describe-the-addon-contract).
+- [ ] Canonical allowed directories, publication/trust and isolation of
+  symbols/statics between simultaneously active HRBs. Native reload may
+  retain STATIC values.
 - [ ] Cache/unload/update without invalidating active calls; process isolation
   only where justified. Business inputs remain explicit caller parameters.
 - [ ] Distinguish Zig toolchain from extension language; versioned C ABI

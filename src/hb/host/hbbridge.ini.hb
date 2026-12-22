@@ -46,7 +46,8 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError, lAddonOnly )
     hCredentialKeys := { "USER" => "user", "KEYID" => "keyId", "PASSWORD" => "password" }
     hKeyKeys := { "PROVIDER" => "provider", "LOCATION" => "location" }
     hAddonKeys := { "MODULE" => "module", "VERSION" => "version", "ENABLED" => "enabled", ;
-        "CONTRACT" => "contract", "ACTION" => "action" }
+        "CONTRACT" => "contract", "ACTION" => "action", "DESCRIPTION" => "description", ;
+        "PARAMSTYPE" => "paramsType", "DEPENDENCIES" => "dependencies", "PERMISSION" => "permission" }
     hFile := {=>}
     hSeenSections := {=>}
     hSeenKeys := {=>}
@@ -186,6 +187,8 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError, lAddonOnly )
                     RETURN NIL
                 ENDIF
                 hFile[ cKind ][ cProfile ][ cTarget ] := Val( cValue )
+            ELSEIF cTarget == "dependencies"
+                hFile[ cKind ][ cProfile ][ cTarget ] := INIAddonDependencies( cValue )
             ELSE
                 hFile[ cKind ][ cProfile ][ cTarget ] := cValue
             ENDIF
@@ -234,6 +237,21 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError, lAddonOnly )
     cError := ""
 
 RETURN hFile
+
+STATIC FUNCTION INIAddonDependencies( cValue )
+    LOCAL aNames
+
+    LOCAL cName
+
+    IF cValue == ""
+        RETURN {}
+    ENDIF
+    /* Keep empty tokens for rejection by the shared catalog validator. */
+    aNames := hb_ATokens( cValue, "," )
+    FOR EACH cName IN aNames
+        cName := INITrim( cName )
+    NEXT
+RETURN aNames
 
 STATIC FUNCTION INITrim( cText )
     LOCAL cWhitespace := " " + Chr( 9 )

@@ -271,7 +271,10 @@ PROCEDURE M3SQLTests( nFailures, nChecks )
 
     hb_MemoWrit( "catalog-turnover.ini", "[Addon/turnover]" + hb_eol() + ;
         "Module=hbbridgeaddons.hrb" + hb_eol() + "Contract=bundle-action-v1" + hb_eol() + ;
-        "Action=turnover" + hb_eol() )
+        "Action=turnover" + hb_eol() + "Description=Controlled turnover" + hb_eol() + ;
+        "ParamsType=H" + hb_eol() + "Dependencies=RPCRDD.QueryTyped" + hb_eol() + "Permission=service.call" + hb_eol() + ;
+        "[Addon/unavailable]" + hb_eol() + "Module=hbbridgeaddons.hrb" + hb_eol() + "Dependencies=Fixture.Missing" + hb_eol() + ;
+        "[Addon/restricted]" + hb_eol() + "Module=hbbridgeaddons.hrb" + hb_eol() + "Permission=admin.read" + hb_eol() )
     hConfig := HBBridgeConfig( { "-config=catalog-turnover.ini" }, @cError )
     FErase( "catalog-turnover.ini" )
     M1Assert( hConfig != NIL, "host parses the turnover publication from INI: " + cError, @nFailures, @nChecks )
@@ -315,7 +318,7 @@ PROCEDURE M3SQLTests( nFailures, nChecks )
                 hb_jsonEncode( hNative ) == hb_jsonEncode( hJSON ), ;
                 "native NETIO and Protheus TCP share paginated SQL results", @nFailures, @nChecks )
             M6SQLNetworkFailures( hHost, pConnection, @nFailures, @nChecks )
-            M6PublishedTurnover( hHost, hConfig, @nFailures, @nChecks )
+            M6PublishedTurnover( hHost, hConfig, pConnection, @nFailures, @nChecks )
             hResult := netio_FuncExec( pConnection, "HBBridge.Call", "Service.List" )
             M1Assert( Len( hResult[ "services" ] ) == 10 .AND. ;
                 AScan( hResult[ "services" ], {| hService | hService[ "name" ] == "RPCRDD.Query" } ) > 0 .AND. ;
@@ -339,31 +342,51 @@ PROCEDURE M3SQLTests( nFailures, nChecks )
 
 RETURN
 
-STATIC PROCEDURE M6PublishedTurnover( hHost, hConfig, nFailures, nChecks )
+STATIC PROCEDURE M6PublishedTurnover( hHost, hConfig, pConnection, nFailures, nChecks )
 
     LOCAL cAuth := "Bearer " + hConfig[ "httpPassword" ]
     LOCAL cListPath := "/api/v1/services/ADDON.List", cExecutePath := "/api/v1/services/ADDON.Execute"
 
-    LOCAL hHTTP, hTCP, hParams, hCompany
+    LOCAL hHTTP, hTCP, hNative, hParams, hCompany, hCase
 
     LOCAL nTCP := hHost[ "listeners" ][ "protheus" ][ "port" ], nHTTP := hConfig[ "httpPort" ]
 
     hHTTP := HBBridgeHTTPTestRequest( nHTTP, "POST", cListPath, "{}", cAuth )
     hTCP := MTRequest( nTCP, '{"service":"ADDON.List"}' )
+    hNative := netio_FuncExec( pConnection, "HBBridge.Call", "ADDON.List" )
     M1Assert( hHTTP[ "status" ] == 200 .AND. HB_ISHASH( hTCP ) .AND. ;
-        hb_jsonEncode( hTCP ) == hb_jsonEncode( hHTTP[ "json" ] ) .AND. ;
-        hTCP[ "success" ] .AND. Len( hTCP[ "addons" ] ) == 1 .AND. ;
-        hTCP[ "addons" ][ 1 ][ "name" ] == "turnover" .AND. hTCP[ "addons" ][ 1 ][ "available" ], ;
-        "published turnover is discoverable over TCP and HTTP", @nFailures, @nChecks )
+        hb_jsonEncode( hTCP ) == hb_jsonEncode( hHTTP[ "json" ] ) .AND. hb_jsonEncode( hTCP ) == hb_jsonEncode( hNative ) .AND. ;
+        hTCP[ "success" ] .AND. Len( hTCP[ "addons" ] ) == 2 .AND. ;
+        AScan( hTCP[ "addons" ], {| h | h[ "name" ] == "turnover" .AND. h[ "available" ] .AND. ;
+            h[ "metadata" ][ "description" ] == "Controlled turnover" .AND. h[ "metadata" ][ "paramsType" ] == "H" .AND. ;
+            h[ "metadata" ][ "dependencies" ][ 1 ] == "RPCRDD.QueryTyped" .AND. ;
+            h[ "metadata" ][ "permission" ] == "service.call" } ) > 0 .AND. ;
+        AScan( hTCP[ "addons" ], {| h | h[ "name" ] == "unavailable" .AND. ! h[ "available" ] } ) > 0, ;
+        "NETIO, TCP and HTTP publish identical filtered metadata and availability", @nFailures, @nChecks )
+    FOR EACH hCase IN { ;
+        { "name" => "turnover", "code" => "INVALID_PARAMS", "status" => 400 }, ;
+        { "name" => "restricted", "code" => "FORBIDDEN", "status" => 403 }, ;
+        { "name" => "unavailable", "code" => "ADDON_DEPENDENCY", "status" => 503 } }
+        hParams := { "name" => hCase[ "name" ], "params" => 17 }
+        hHTTP := HBBridgeHTTPTestRequest( nHTTP, "POST", cExecutePath, hb_jsonEncode( hParams ), cAuth )
+        hTCP := MTRequest( nTCP, hb_jsonEncode( { "service" => "ADDON.Execute", "params" => hParams } ) )
+        hNative := netio_FuncExec( pConnection, "HBBridge.Call", "ADDON.Execute", hParams )
+        M1Assert( hHTTP[ "status" ] == hCase[ "status" ] .AND. HB_ISHASH( hTCP ) .AND. ! hTCP[ "success" ] .AND. ;
+            hTCP[ "code" ] == hCase[ "code" ] .AND. hb_jsonEncode( hTCP ) == hb_jsonEncode( hHTTP[ "json" ] ) .AND. ;
+            hb_jsonEncode( hTCP ) == hb_jsonEncode( hNative ), ;
+            "NETIO, TCP and HTTP enforce the same addon check " + hCase[ "code" ], @nFailures, @nChecks )
+    NEXT
     hParams := { "name" => "turnover", "version" => 1, "params" => { "profile" => "sample", ;
         "sql" => "SELECT DISTINCT PERIOD, COMPANY, BRANCH, COST_CENTER, JOB, EMPLOYEE, ACTIVE, " + ;
             "ADMISSION, DISMISSAL FROM turnover_fixture WHERE COMPANY = ? ORDER BY EMPLOYEE", ;
         "bindings" => { "1" => { "type" => "text", "isNull" => .F., "value" => "99" } } } }
     hHTTP := HBBridgeHTTPTestRequest( nHTTP, "POST", cExecutePath, hb_jsonEncode( hParams ), cAuth )
     hTCP := MTRequest( nTCP, hb_jsonEncode( { "service" => "ADDON.Execute", "params" => hParams } ) )
+    hNative := netio_FuncExec( pConnection, "HBBridge.Call", "ADDON.Execute", hParams )
     M1Assert( hHTTP[ "status" ] == 200 .AND. HB_ISHASH( hTCP ) .AND. hTCP[ "success" ] .AND. ;
-        hTCP[ "rowCount" ] == 3 .AND. hb_jsonEncode( hTCP ) == hb_jsonEncode( hHTTP[ "json" ] ), ;
-        "published turnover runs the same controlled SQL through TCP and HTTP", @nFailures, @nChecks )
+        hTCP[ "rowCount" ] == 3 .AND. hb_jsonEncode( hTCP ) == hb_jsonEncode( hHTTP[ "json" ] ) .AND. ;
+        hb_jsonEncode( hTCP ) == hb_jsonEncode( hNative ), ;
+        "published turnover runs the same controlled SQL through NETIO, TCP and HTTP", @nFailures, @nChecks )
     IF HB_ISHASH( hTCP ) .AND. hTCP[ "success" ]
         hCompany := hTCP[ "result" ][ "children" ][ "202610" ][ "children" ][ "99" ]
         M1Assert( hCompany[ "active" ] == 3 .AND. hCompany[ "turnoverPercent" ] == 50, ;

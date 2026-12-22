@@ -126,6 +126,7 @@ PROCEDURE M1INIConfigTests( nFailures, nChecks )
 
     M1StructuredSQLConfigTests( @nFailures, @nChecks )
     M1AddonCatalogConfigTests( @nFailures, @nChecks )
+    M1AddonMetadataConfigTests( @nFailures, @nChecks )
     M1ExternalAddonCatalogTests( @nFailures, @nChecks )
 
 RETURN
@@ -442,6 +443,78 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
 
 RETURN
 
+STATIC PROCEDURE M1AddonMetadataConfigTests( nFailures, nChecks )
+
+    LOCAL cPath := "config-test/addon-catalog.ini", cJSONPath := "config-test/addon-catalog.json"
+    LOCAL cEol := hb_eol(), cEntry := "[Addon/test]" + cEol + "Module=test.hrb" + cEol
+    LOCAL cLegacy := "[General]" + cEol + "AddonModuleMode=legacy" + cEol + cEntry
+    LOCAL cJSON := '{"addonCatalog":{"test":{"module":"test.hrb",'
+    LOCAL cDescription := Replicate( hb_UTF8Chr( 233 ), 128 ), cBad, cError, cType, cCatalog
+
+    LOCAL hConfig, hEntry, hJSON
+
+    hb_MemoWrit( cPath, cEntry + "Description=" + cDescription + cEol + "ParamsType=H" + cEol + ;
+        "Dependencies=Echo, Core.Upper" + cEol + "Permission=core.call" )
+    hConfig := HBBridgeConfig( { "-config=" + cPath }, @cError )
+    M1Assert( hConfig != NIL, "INI accepts a 256-byte UTF-8 description: " + cError, @nFailures, @nChecks )
+    IF hConfig != NIL
+        hEntry := hConfig[ "addonCatalog" ][ "test" ]
+        M1Assert( hEntry[ "description" ] == cDescription .AND. hEntry[ "paramsType" ] == "H" .AND. ;
+            hEntry[ "permission" ] == "core.call" .AND. hb_jsonEncode( hEntry[ "dependencies" ] ) == '["Echo","Core.Upper"]', ;
+            "INI keeps flat addon metadata and trims each dependency", @nFailures, @nChecks )
+        cCatalog := hb_jsonEncode( hConfig[ "addonCatalog" ] )
+        M1Assert( HBBridgeConfigValid( hConfig, @cError ) .AND. hb_jsonEncode( hConfig[ "addonCatalog" ] ) == cCatalog, ;
+            "revalidating addon metadata preserves the normalized catalog", @nFailures, @nChecks )
+        hb_MemoWrit( cJSONPath, cJSON + '"description":"' + cDescription + '","paramsType":"H",' + ;
+            '"dependencies":["Echo","Core.Upper"],"permission":"core.call"}}}' )
+        hJSON := HBBridgeConfig( { "-config=" + cJSONPath }, @cError )
+        M1Assert( hJSON != NIL .AND. hb_jsonEncode( hJSON[ "addonCatalog" ] ) == cCatalog, ;
+            "typed JSON and INI normalize to identical addon metadata: " + cError, @nFailures, @nChecks )
+    ENDIF
+    FOR EACH cType IN { "any", "U", "C", "L", "N", "A", "H" }
+        hb_MemoWrit( cPath, cEntry + "ParamsType=" + cType )
+        hConfig := HBBridgeConfig( { "-config=" + cPath }, @cError )
+        M1Assert( hConfig != NIL .AND. hConfig[ "addonCatalog" ][ "test" ][ "paramsType" ] == cType, ;
+            "auto mode accepts addon params type " + cType, @nFailures, @nChecks )
+    NEXT
+    hb_MemoWrit( cPath, cLegacy + "Description=Example" + cEol + "ParamsType=any" + cEol + ;
+        "Permission=addon.execute" + cEol + "Dependencies=" )
+    hConfig := HBBridgeConfig( { "-config=" + cPath }, @cError )
+    M1Assert( hConfig != NIL .AND. ! HBBridgeAddonRequiresCatalog( hConfig[ "addonCatalog" ] ), ;
+        "legacy mode accepts descriptive metadata and explicit defaults", @nFailures, @nChecks )
+    FOR EACH cBad IN { "ParamsType=N", "Dependencies=Echo", "Permission=service.call" }
+        hb_MemoWrit( cPath, cLegacy + cBad )
+        M1Assert( HBBridgeConfig( { "-config=" + cPath }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "legacy mode rejects a bypassable constraint " + cBad, @nFailures, @nChecks )
+    NEXT
+    FOR EACH cBad IN { ;
+        "long description" => "Description=" + cDescription + "x", ;
+        "invalid UTF-8" => "Description=" + Chr( 255 ), ;
+        "unsupported type" => "ParamsType=D", "lowercase type" => "ParamsType=h", ;
+        "empty dependency" => "Dependencies=Echo, ,Health", "leading comma" => "Dependencies=,Echo", ;
+        "trailing comma" => "Dependencies=Echo,", "duplicate dependency" => "Dependencies=Echo, Echo", ;
+        "unknown permission" => "Permission=service.write", ;
+        "duplicate metadata" => "ParamsType=C" + cEol + "paramstype=N" }
+        hb_MemoWrit( cPath, cEntry + cBad )
+        M1Assert( HBBridgeConfig( { "-config=" + cPath }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "INI rejects addon metadata " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+    FOR EACH cBad IN { ;
+        "multiline description" => '"description":"first\nsecond"', "numeric description" => '"description":2', ;
+        "noncanonical key" => '"ParamsType":"H"', "padded type" => '"paramsType":"H "', ;
+        "null permission" => '"permission":null', "permission case" => '"permission":"Admin.Read"', ;
+        "dependency string" => '"dependencies":"Echo"', "non-string dependency" => '"dependencies":[true]', ;
+        "padded dependency" => '"dependencies":[" Echo"]', "empty dependency" => '"dependencies":[""]', ;
+        "malformed dependency" => '"dependencies":["Core..Upper"]', ;
+        "duplicate dependency" => '"dependencies":["Echo","Echo"]', ;
+        "duplicate metadata" => '"paramsType":"H","paramsType":"A"', "result override" => '"resultType":"C"' }
+        hb_MemoWrit( cJSONPath, cJSON + cBad + '}}}' )
+        M1Assert( HBBridgeConfig( { "-config=" + cJSONPath }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "JSON rejects addon metadata " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+
+RETURN
+
 STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
 
     LOCAL cPath := "config-test/external.ini", cJSONPath := "config-test/external.json"
@@ -456,7 +529,9 @@ STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
     hb_DirBuild( "config-test/catalog" )
     hb_MemoWrit( cCatalog, Chr( 239 ) + Chr( 187 ) + Chr( 191 ) + cGeneral + ;
         "AddonRoot=published" + cEol + "AddonModuleMode=catalog" + cEol + ;
-        "AddonCacheMaxBytes=8192" + cEol + "AddonCacheTTLms=750" + cEol + cEntry )
+        "AddonCacheMaxBytes=8192" + cEol + "AddonCacheTTLms=750" + cEol + cEntry + ;
+        "Description=Test publication" + cEol + "ParamsType=H" + cEol + ;
+        "Dependencies=RPCRDD.QueryTyped" + cEol + "Permission=service.call" )
     hb_MemoWrit( cPath, cMain + "MaxWorkers=3" )
     hConfig := HBBridgeConfig( { cArg, "--config-info" }, @cError )
     M1Assert( hConfig != NIL .AND. hConfig[ "maxWorkers" ] == 3 .AND. ;
@@ -466,6 +541,11 @@ STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
         hConfig[ "addonCatalog" ][ "sample" ][ "module" ] == "build/sample.hrb", ;
         "external INI resolves each path from the declaring file: " + cError, @nFailures, @nChecks )
     IF hConfig != NIL
+        M1Assert( hConfig[ "addonCatalog" ][ "sample" ][ "description" ] == "Test publication" .AND. ;
+            hConfig[ "addonCatalog" ][ "sample" ][ "paramsType" ] == "H" .AND. ;
+            hConfig[ "addonCatalog" ][ "sample" ][ "dependencies" ][ 1 ] == "RPCRDD.QueryTyped" .AND. ;
+            hConfig[ "addonCatalog" ][ "sample" ][ "permission" ] == "service.call", ;
+            "external INI normalizes the same addon metadata", @nFailures, @nChecks )
         hInfo := HBBridgeConfigInfo( hConfig )
         cInfo := hb_jsonEncode( hInfo )
         M1Assert( hInfo[ "addonCatalogExternal" ] .AND. hInfo[ "addonCatalogEntries" ] == 1 .AND. ;
@@ -517,6 +597,7 @@ STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
         "empty host section" => cEntry + "[HTTP]", ;
         "SQL profile" => cEntry + "[SQL/demo]" + cEol + "Driver=sqlite" + cEol + "Database=:memory:", ;
         "duplicate alias" => cEntry + cEntry, ;
+        "malformed dependency" => cEntry + "Dependencies=Echo/1", ;
         "unsafe module path" => "[Addon/sample]" + cEol + "Module=../sample.hrb", ;
         "invalid cache lifetime" => cGeneral + "AddonCacheTTLms=0" + cEol + cEntry }
         hb_MemoWrit( cCatalog, cBad )

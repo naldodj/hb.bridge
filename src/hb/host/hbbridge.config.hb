@@ -555,16 +555,30 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
     IF hCatalog == NIL
         RETURN .F.
     ENDIF
+    IF hConfig[ "addonModuleMode" ] == "legacy" .AND. HBBridgeAddonRequiresCatalog( hCatalog )
+        cError := "Addon restrictions cannot be enforced in legacy module mode."
+        RETURN .F.
+    ENDIF
     hConfig[ "addonCatalog" ] := hCatalog
 RETURN .T.
 
 STATIC FUNCTION ConfigAddonCatalog( hInput, cError )
+    LOCAL cCR := Chr( 13 ), cLF := Chr( 10 ), cNul := Chr( 0 )
     LOCAL cName, cKey, cModule, cContract
+
     LOCAL hCatalog := {=>}, hEntry, hNormalized
     LOCAL hFields := { "module" => NIL, "version" => NIL, "enabled" => NIL, ;
-        "contract" => NIL, "action" => NIL }
+        "contract" => NIL, "action" => NIL, "description" => NIL, "paramsType" => NIL, ;
+        "dependencies" => NIL, "permission" => NIL }
+    LOCAL hTypes := { "any" => NIL, "U" => NIL, "C" => NIL, "L" => NIL, "N" => NIL, "A" => NIL, "H" => NIL }
+    LOCAL hPermissions := { "addon.execute" => NIL, "service.call" => NIL, "core.call" => NIL, ;
+        "capabilities.read" => NIL, "admin.read" => NIL }
+
     LOCAL lEnabled
+
     LOCAL nVersion
+
+    LOCAL xValue
 
     IF ! HB_ISHASH( hInput )
         cError := "Addon catalog must be an object."
@@ -615,9 +629,98 @@ STATIC FUNCTION ConfigAddonCatalog( hInput, cError )
             cError := "Unknown addon contract."
             RETURN NIL
         ENDCASE
+        /* Preserve omission so existing entries retain their public shape after revalidation. */
+        IF hb_HHasKey( hEntry, "description" )
+            xValue := hEntry[ "description" ]
+            IF ! HB_ISSTRING( xValue ) .OR. hb_BLen( xValue ) > 256 .OR. ;
+                cNul $ xValue .OR. cCR $ xValue .OR. cLF $ xValue .OR. ! HBBridgeUTF8Valid( xValue )
+                cError := "Addon description must be a single UTF-8 line of at most 256 bytes."
+                RETURN NIL
+            ENDIF
+            hNormalized[ "description" ] := xValue
+        ENDIF
+        IF hb_HHasKey( hEntry, "paramsType" )
+            xValue := hEntry[ "paramsType" ]
+            IF ! HB_ISSTRING( xValue ) .OR. ! hb_HHasKey( hTypes, xValue )
+                cError := "Invalid addon parameter type."
+                RETURN NIL
+            ENDIF
+            hNormalized[ "paramsType" ] := xValue
+        ENDIF
+        IF hb_HHasKey( hEntry, "dependencies" )
+            xValue := hEntry[ "dependencies" ]
+            IF ! ConfigAddonDependenciesValid( xValue )
+                cError := "Addon dependencies must be an array of unique service names."
+                RETURN NIL
+            ENDIF
+            hNormalized[ "dependencies" ] := AClone( xValue )
+        ENDIF
+        IF hb_HHasKey( hEntry, "permission" )
+            xValue := hEntry[ "permission" ]
+            IF ! HB_ISSTRING( xValue ) .OR. ! hb_HHasKey( hPermissions, xValue )
+                cError := "Invalid addon permission."
+                RETURN NIL
+            ENDIF
+            hNormalized[ "permission" ] := xValue
+        ENDIF
         hCatalog[ cName ] := hNormalized
     NEXT
 RETURN hCatalog
+
+STATIC FUNCTION ConfigAddonDependenciesValid( aDependencies )
+    LOCAL cLetters := "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+    LOCAL cAllowed := cLetters + "0123456789_-"
+    LOCAL cName, cByte
+
+    LOCAL hSeen := {=>}
+
+    LOCAL lStart
+
+    LOCAL nIndex, nLength
+
+    IF ! HB_ISARRAY( aDependencies )
+        RETURN .F.
+    ENDIF
+    hb_HBinary( hSeen, .T. )
+    FOR EACH cName IN aDependencies
+        IF ! HB_ISSTRING( cName )
+            RETURN .F.
+        ENDIF
+        nLength := hb_BLen( cName )
+        IF nLength < 1 .OR. nLength > 128 .OR. hb_HHasKey( hSeen, cName )
+            RETURN .F.
+        ENDIF
+        lStart := .T.
+        FOR nIndex := 1 TO nLength
+            cByte := hb_BSubStr( cName, nIndex, 1 )
+            IF lStart
+                IF ! ( cByte $ cLetters )
+                    RETURN .F.
+                ENDIF
+            ELSEIF ! ( cByte == "." .OR. cByte $ cAllowed )
+                RETURN .F.
+            ENDIF
+            lStart := cByte == "."
+        NEXT
+        IF lStart
+            RETURN .F.
+        ENDIF
+        hSeen[ cName ] := .T.
+    NEXT
+RETURN .T.
+
+/* Raw module execution bypasses selector checks, even for disabled catalog entries. */
+FUNCTION HBBridgeAddonRequiresCatalog( hCatalog )
+    LOCAL hEntry
+
+    FOR EACH hEntry IN hCatalog
+        IF ! ( hb_HGetDef( hEntry, "paramsType", "any" ) == "any" ) .OR. ;
+            ! Empty( hb_HGetDef( hEntry, "dependencies", NIL ) ) .OR. ;
+            ! ( hb_HGetDef( hEntry, "permission", "addon.execute" ) == "addon.execute" )
+            RETURN .T.
+        ENDIF
+    NEXT
+RETURN .F.
 
 FUNCTION HBBridgeAddonVersionValid( xVersion )
 RETURN HBBridgeIntegerValid( xVersion, 9223372036854775807 ) .AND. xVersion > 0
