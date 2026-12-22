@@ -73,22 +73,44 @@ STATIC FUNCTION AddonList( xParams, hContext, hCatalog, hCache )
 
     LOCAL cName
 
-    LOCAL hEntry
+    LOCAL hEntry, hAddon, hMetadata
 
     HB_SYMBOL_UNUSED( xParams )
     FOR EACH cName IN hb_HKeys( hCatalog )
         hEntry := hCatalog[ cName ]
-        IF hEntry[ "enabled" ]
-            AAdd( aAddons, { "name" => cName, "version" => hEntry[ "version" ], ;
-                "contract" => hEntry[ "contract" ], ;
-                "available" => HBBridgeAddonCachedArtifact( hCache, hContext[ "addonRoot" ], ;
-                    hEntry[ "module" ], .F. ) } )
+        IF ! hEntry[ "enabled" ] .OR. ! AddonPermitted( hEntry, hContext )
+            LOOP
         ENDIF
+        hAddon := { "name" => cName, "version" => hEntry[ "version" ], ;
+            "contract" => hEntry[ "contract" ], "available" => .F. }
+        IF AddonDependenciesAvailable( hEntry, hContext )
+            hAddon[ "available" ] := HBBridgeAddonCachedArtifact( hCache, hContext[ "addonRoot" ], ;
+                hEntry[ "module" ], .F. )
+        ENDIF
+        IF hb_HHasKey( hEntry, "description" ) .OR. hb_HHasKey( hEntry, "paramsType" ) .OR. ;
+            hb_HHasKey( hEntry, "dependencies" ) .OR. hb_HHasKey( hEntry, "permission" )
+            hMetadata := { "paramsType" => hb_HGetDef( hEntry, "paramsType", "any" ), ;
+                "resultType" => "H", "dependencies" => AClone( hb_HGetDef( hEntry, "dependencies", {} ) ), ;
+                "permission" => hb_HGetDef( hEntry, "permission", "addon.execute" ) }
+            IF hb_HHasKey( hEntry, "description" )
+                hMetadata[ "description" ] := hEntry[ "description" ]
+            ENDIF
+            hAddon[ "metadata" ] := hMetadata
+        ENDIF
+        AAdd( aAddons, hAddon )
     NEXT
 RETURN { "success" => .T., "addons" => aAddons }
 
+/* Dispatch already requires addon.execute for both list and execute. */
+STATIC FUNCTION AddonPermitted( hEntry, hContext )
+RETURN ! hb_HHasKey( hEntry, "permission" ) .OR. HBBridgePermitted( hEntry, hContext )
+
+STATIC FUNCTION AddonDependenciesAvailable( hEntry, hContext )
+RETURN ! hb_HHasKey( hEntry, "dependencies" ) .OR. ;
+    HBBridgeServicesPermitted( hEntry[ "dependencies" ], hContext, 1 )
+
 FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode, hCache )
-    LOCAL cName
+    LOCAL cName, cType
 
     LOCAL hEntry
 
@@ -106,7 +128,8 @@ FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode, hCache )
         IF lVersion
             RETURN HBBridgeError( "INVALID_PARAMS", "Version requires a published addon name" )
         ENDIF
-        IF !( cMode == "legacy" .OR. ( cMode == "auto" .AND. Len( hCatalog ) == 0 ) )
+        IF !( cMode == "legacy" .OR. ( cMode == "auto" .AND. Len( hCatalog ) == 0 ) ) .OR. ;
+            HBBridgeAddonRequiresCatalog( hCatalog )
             RETURN HBBridgeError( "ADDON_MODULE_DISABLED", "Module execution is disabled" )
         ENDIF
         RETURN LegacyAddon( hParams, hContext )
@@ -120,10 +143,20 @@ FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode, hCache )
         RETURN HBBridgeError( "ADDON_NOT_PUBLISHED", "Addon is not published" )
     ENDIF
     hEntry := hCatalog[ cName ]
+    IF ! AddonPermitted( hEntry, hContext )
+        RETURN HBBridgeError( "FORBIDDEN", "Addon is not authorized on this channel" )
+    ENDIF
     IF lVersion .AND. hParams[ "version" ] != hEntry[ "version" ]
         RETURN HBBridgeError( "ADDON_VERSION", "Addon version is unavailable" )
     ENDIF
     xParams := hParams[ "params" ]
+    cType := hb_HGetDef( hEntry, "paramsType", "any" )
+    IF ! ( cType == "any" .OR. cType == ValType( xParams ) )
+        RETURN HBBridgeError( "INVALID_PARAMS", "Unsupported addon parameter type" )
+    ENDIF
+    IF ! AddonDependenciesAvailable( hEntry, hContext )
+        RETURN HBBridgeError( "ADDON_DEPENDENCY", "Required addon service is unavailable" )
+    ENDIF
     IF hEntry[ "contract" ] == "bundle-action-v1"
         xParams := { "action" => hEntry[ "action" ], "params" => xParams }
     ENDIF

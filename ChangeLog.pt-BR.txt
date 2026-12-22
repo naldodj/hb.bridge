@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-22 09:39 UTC naldodj (Publicar e aplicar metadados opcionais dos addons)
+  + Definir os metadados de listagem e verificar tipos de parâmetros,
+    dependências de serviços na versão 1 e permissões antes de carregar o HRB.
+
 2026-12-21 09:19 UTC naldodj (Validar formatos de módulo RPC do NETIO upstream)
   + Verificar carga de HB, PRG e HRB, eco tipado e parada no utilitário
     fixado, em Windows e WSL2. Documentar o ciclo de vida dos addons.

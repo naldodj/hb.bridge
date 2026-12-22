@@ -84,6 +84,48 @@ versão divergente retorna `ADDON_VERSION`. Um artefato ausente ou inelegível
 retorna `ADDON_UNAVAILABLE`. Consulte a [fixture de turnover](turnover-addon.pt-BR.md)
 para o contrato de parâmetros e SQL.
 
+## Descrever o contrato do addon
+
+Uma entrada publicada pode definir metadados públicos e requisitos de
+execução. Os mesmos campos valem no catálogo embutido e no INI dedicado.
+
+| Chave INI | Chave JSON | Regra |
+| --- | --- | --- |
+| `Description` | `description` | Linha opcional em UTF-8 com até 256 bytes. |
+| `ParamsType` | `paramsType` | Tipo de entrada do chamador, com padrão `any`. Use `U` para nulo, `C` para string, `L` para lógico, `N` para número, `A` para array ou `H` para objeto. |
+| `Dependencies` | `dependencies` | Nomes de serviços obrigatórios na versão 1. Use nomes separados por vírgula em INI e um array de strings em JSON. |
+| `Permission` | `permission` | Uma permissão existente do canal, além do controle de acesso `addon.execute`. O padrão é `addon.execute`. |
+
+As permissões aceitas são `addon.execute`, `service.call`, `core.call`,
+`capabilities.read` e `admin.read`. O chamador precisa ter a permissão
+configurada.
+
+O catálogo de exemplo descreve o benchmark SQL com `ParamsType=H`,
+`Dependencies=RPCRDD.Query` e `Permission=service.call`.
+[Catálogo de exemplo](../config/examples/hbbridge-addon.ini)
+
+`ADDON.List` inclui um objeto `metadata` nas entradas que o declaram. Ele
+informa `paramsType`, `resultType` (sempre `H`), `dependencies`,
+`permission` e `description` quando declarado. A listagem filtra as
+entradas pelas permissões do chamador. `available` também exige que
+cada dependência esteja registrada na versão 1 e disponível para o
+canal. Um serviço SQL registrado ainda pode retornar erros de conexão
+ou consulta quando for chamado. Use `ADDON.List` pelo `HBBridge.Call`
+do NETIO, TCP do Protheus ou HTTP.
+
+`ADDON.Execute` verifica a permissão adicional antes de carregar o HRB
+e retorna `FORBIDDEN` quando falta autorização. O tipo de entrada
+divergente retorna `INVALID_PARAMS`. Uma dependência ausente ou
+indisponível para o canal retorna `ADDON_DEPENDENCY`. Em HTTP, os
+códigos correspondem a 403, 400 e 503, respectivamente. Cada requisito
+usa as permissões do chamador original. O servidor valida o tipo dos
+`params` antes de o contrato do bundle acrescentar a ação configurada.
+
+Entradas com tipo obrigatório, dependências ou permissão adicional
+exigem o modo `auto` ou `catalog`. O modo `legacy` é inválido com esses
+requisitos. Metadados descritivos e requisitos com valores padrão
+são compatíveis com `legacy`.
+
 ## Migrar os chamadores atuais
 
 | `AddonModuleMode` em `[General]` | Chamadas legadas com `module` |

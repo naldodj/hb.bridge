@@ -81,6 +81,48 @@ returns `ADDON_VERSION`. A missing or ineligible artifact returns
 `ADDON_UNAVAILABLE`. See the [turnover fixture](turnover-addon.md) for SQL
 and parameter details.
 
+## Describe the addon contract
+
+A published entry can declare public metadata and execution requirements.
+The same fields work in an inline catalog and the dedicated addon INI.
+
+| INI key | JSON key | Rule |
+| --- | --- | --- |
+| `Description` | `description` | Optional single line of UTF-8, up to 256 bytes. |
+| `ParamsType` | `paramsType` | Caller input type, `any` by default. Use `U` for null, `C` for string, `L` for boolean, `N` for number, `A` for array or `H` for object. |
+| `Dependencies` | `dependencies` | Required version 1 service names. Use comma-separated names in INI and an array of strings in JSON. |
+| `Permission` | `permission` | An existing channel permission, in addition to the `addon.execute` gate. The default is `addon.execute`. |
+
+Accepted permissions are `addon.execute`, `service.call`, `core.call`,
+`capabilities.read` and `admin.read`. The caller must already have the
+configured permission.
+
+For example, the supplied catalog describes the SQL benchmark with
+`ParamsType=H`, `Dependencies=RPCRDD.Query` and `Permission=service.call`.
+[Example catalog](../config/examples/hbbridge-addon.ini)
+
+`ADDON.List` includes a `metadata` object for annotated entries. It
+reports `paramsType`, `resultType` (always `H`), `dependencies`,
+`permission`, and `description` if declared. The list filters entries
+by the caller's permissions. `available` also requires that each
+dependency is registered at version 1 and permitted on that channel.
+A registered SQL service can still report connection or query errors
+when called. Use `ADDON.List` through the existing NETIO `HBBridge.Call`,
+Protheus TCP or HTTP service invocation.
+
+`ADDON.Execute` checks the additional permission before loading the HRB
+and returns `FORBIDDEN` on denial. It returns `INVALID_PARAMS` when the
+input type differs from the declaration and `ADDON_DEPENDENCY` when a
+dependency is missing or unauthorized. HTTP maps these codes to 403, 400
+and 503, respectively. Each requirement uses the original caller's
+permissions. The type check applies to the caller's `params`, before the
+bundle contract wraps them with the configured action.
+
+Entries with an enforced type, dependencies or an additional permission
+require `auto` or `catalog` mode. A configured `legacy` mode is invalid
+with those requirements. Descriptive metadata and default requirements
+are compatible with `legacy`.
+
 ## Migrate existing callers
 
 | `AddonModuleMode` in `[General]` | Legacy calls using `module` |

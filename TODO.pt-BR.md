@@ -840,8 +840,9 @@ novas extensões entram conforme a necessidade e os resultados medidos.
 - [x] Revisar o reaproveitamento da compilação `.prg`/`.hb` e da carga de
   `.hrb` e validar `HBNETIOSRV_RPCMAIN` em `-rpc=<arquivo>` no Windows e
   no WSL2. Veja a [prova de compatibilidade](docs/validation/netio-rpc-modules.pt-BR.md).
-- [ ] Definir metadados de módulos, dependências, tipos, permissões e erros;
-  permitir consumo pelos dois perfis de cliente.
+- [x] Publicar metadados opcionais dos addons e aplicar tipos de parâmetros,
+  dependências, permissões e erros por NETIO, TCP do Protheus e HTTP.
+  Veja o [contrato de addons](docs/addon-publication.pt-BR.md#descrever-o-contrato-do-addon).
 - [ ] Configurar diretórios permitidos e canonicalização, publicação e política
   de confiança; preservar isolamento de símbolos/estáticos entre HRBs ativos
   simultaneamente. Recarga nativa pode conservar valores STATIC.

@@ -291,6 +291,8 @@ STATIC FUNCTION HBBridgeHTTPJSON( hResult, nStatus )
                 nStatus := 403
             CASE cCode == "SERVICE_NOT_FOUND"
                 nStatus := 404
+            CASE cCode == "ADDON_DEPENDENCY"
+                nStatus := 503
             CASE Left( cCode, 7 ) == "INVALID"
                 nStatus := 400
             OTHERWISE

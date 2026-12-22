@@ -168,6 +168,7 @@ STATIC PROCEDURE M1AddonCatalogServiceTests( nFailures, nChecks )
         M1Assert( ! File( cMarker ), "refused symlink artifacts never execute", @nFailures, @nChecks )
 #endif
 
+        M1AddonMetadataTests( hCatalog, hContext, cMarker, @nFailures, @nChecks )
         hRequest := { "name" => "direct", "params" => { "value" => 42, "action" => "caller" } }
         hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
         M1Assert( hReply[ "success" ] .AND. hReply[ "transport" ] == "catalog-test" .AND. ;
@@ -242,6 +243,86 @@ STATIC PROCEDURE M1AddonCatalogServiceTests( nFailures, nChecks )
         FErase( cSource )
         FErase( cMarker )
     END SEQUENCE
+
+RETURN
+
+STATIC PROCEDURE M1AddonMetadataTests( hCatalog, hContext, cMarker, nFailures, nChecks )
+
+    LOCAL hBundle := hb_HClone( hCatalog[ "bundle" ] ), hDirect := hb_HClone( hCatalog[ "direct" ] )
+    LOCAL hLimited := HBBridgeContext( "restricted", hContext[ "addonRoot" ] )
+    LOCAL hRequest := { "name" => "bundle", "params" => 17 }
+    LOCAL hRegistry, hReply, hEntry, hMetadata
+
+    hBundle[ "paramsType" ] := "N"
+    hBundle[ "permission" ] := "core.call"
+    hBundle[ "dependencies" ] := { "Echo", "Service.List" }
+    hRegistry := HBBridgeBuiltinRegistry( NIL, { "bundle" => hBundle }, "legacy" )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", ;
+        { "module" => hBundle[ "module" ], "params" => {=>} }, hContext )
+    M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_MODULE_DISABLED", ;
+        "direct registry construction cannot bypass addon constraints in legacy mode", @nFailures, @nChecks )
+
+    hRegistry := HBBridgeBuiltinRegistry( NIL, { "bundle" => hBundle } )
+    hBundle[ "dependencies" ][ 1 ] := "Missing"
+    hLimited[ "permissions" ] := { "addon.execute" }
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hLimited )
+    M1Assert( hReply[ "success" ] .AND. Empty( hReply[ "addons" ] ), ;
+        "discovery hides entries requiring an additional permission", @nFailures, @nChecks )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hLimited )
+    M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "FORBIDDEN", ;
+        "named execution enforces the additional permission", @nFailures, @nChecks )
+    hLimited[ "permissions" ] := { "addon.execute", "core.call", "service.call" }
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hLimited )
+    M1Assert( hReply[ "success" ] .AND. Len( hReply[ "addons" ] ) == 1 .AND. ! hReply[ "addons" ][ 1 ][ "available" ], ;
+        "discovery reports a denied service dependency as unavailable", @nFailures, @nChecks )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hLimited )
+    M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_DEPENDENCY", ;
+        "all service dependencies must be permitted", @nFailures, @nChecks )
+
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hContext )
+    IF hReply[ "success" ] .AND. Len( hReply[ "addons" ] ) == 1 .AND. hb_HHasKey( hReply[ "addons" ][ 1 ], "metadata" )
+        hEntry := hReply[ "addons" ][ 1 ]
+        hMetadata := hEntry[ "metadata" ]
+        M1Assert( hEntry[ "available" ] .AND. Len( hEntry ) == 5 .AND. Len( hMetadata ) == 4 .AND. ;
+            hMetadata[ "paramsType" ] == "N" .AND. hMetadata[ "resultType" ] == "H" .AND. ;
+            hMetadata[ "permission" ] == "core.call" .AND. ;
+            hb_jsonEncode( hMetadata[ "dependencies" ] ) == '["Echo","Service.List"]', ;
+            "discovery exposes an independent metadata snapshot without module or action", @nFailures, @nChecks )
+        hMetadata[ "paramsType" ] := "H"
+        hMetadata[ "dependencies" ][ 1 ] := "Missing"
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hContext )
+        hMetadata := hReply[ "addons" ][ 1 ][ "metadata" ]
+        M1Assert( hMetadata[ "paramsType" ] == "N" .AND. hMetadata[ "dependencies" ][ 1 ] == "Echo", ;
+            "mutating a discovery result cannot change the catalog", @nFailures, @nChecks )
+    ELSE
+        M1Assert( .F., "annotated bundle publishes metadata", @nFailures, @nChecks )
+    ENDIF
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", { "name" => "bundle", "params" => {=>} }, hContext )
+    M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "INVALID_PARAMS", ;
+        "bundle parameters are checked before constructing the action envelope", @nFailures, @nChecks )
+    M1Assert( ! File( cMarker ), "denied and invalid requests never execute the HRB", @nFailures, @nChecks )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
+    M1Assert( hReply[ "success" ] .AND. hReply[ "input" ][ "action" ] == "published" .AND. ;
+        hReply[ "input" ][ "params" ] == 17 .AND. File( cMarker ), ;
+        "typed bundle accepts the original numeric value and runs the configured action", @nFailures, @nChecks )
+    FErase( cMarker )
+
+    hDirect[ "description" ] := "Fixture"
+    hRegistry := HBBridgeBuiltinRegistry( NIL, { "direct" => hDirect } )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hContext )
+    hMetadata := hReply[ "addons" ][ 1 ][ "metadata" ]
+    M1Assert( Len( hMetadata ) == 5 .AND. hMetadata[ "description" ] == "Fixture" .AND. ;
+        hMetadata[ "paramsType" ] == "any" .AND. hMetadata[ "resultType" ] == "H" .AND. ;
+        hMetadata[ "permission" ] == "addon.execute" .AND. HB_ISARRAY( hMetadata[ "dependencies" ] ) .AND. ;
+        Empty( hMetadata[ "dependencies" ] ), "description-only metadata exposes contract defaults", @nFailures, @nChecks )
+    hDirect[ "dependencies" ] := { "echo" }
+    hRegistry := HBBridgeBuiltinRegistry( NIL, { "direct" => hDirect } )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hContext )
+    M1Assert( hReply[ "success" ] .AND. ! hReply[ "addons" ][ 1 ][ "available" ], ;
+        "dependency lookup requires the exact registered service name", @nFailures, @nChecks )
+    hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", { "name" => "direct", "params" => NIL }, hContext )
+    M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_DEPENDENCY" .AND. ! File( cMarker ), ;
+        "missing dependencies prevent direct HRB execution", @nFailures, @nChecks )
 
 RETURN
 
