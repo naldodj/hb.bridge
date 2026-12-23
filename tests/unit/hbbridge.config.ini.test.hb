@@ -126,6 +126,7 @@ PROCEDURE M1INIConfigTests( nFailures, nChecks )
 
     M1StructuredSQLConfigTests( @nFailures, @nChecks )
     M1AddonCatalogConfigTests( @nFailures, @nChecks )
+    M1AddonDirectoryConfigTests( @nFailures, @nChecks )
     M1AddonMetadataConfigTests( @nFailures, @nChecks )
     M1ExternalAddonCatalogTests( @nFailures, @nChecks )
 
@@ -443,6 +444,78 @@ STATIC PROCEDURE M1AddonCatalogConfigTests( nFailures, nChecks )
 
 RETURN
 
+STATIC PROCEDURE M1AddonDirectoryConfigTests( nFailures, nChecks )
+
+    LOCAL cPath := "config-test/addon-directories.ini", cJSON := "config-test/addon-directories.json"
+    LOCAL cEol := hb_eol(), cGeneral := "[General]" + cEol + "AddonAllowedDirectories="
+    LOCAL cEntry := cEol + "[Addon/test]" + cEol + "Module="
+    LOCAL cError, cBad
+
+    LOCAL hConfig, hInfo
+
+    hb_MemoWrit( cPath, cGeneral + "orders\public, report" + cEntry + "orders/public/v1/test.hrb" + ;
+        cEol + "[Addon/report]" + cEol + "Module=report/test.hrb" )
+    hConfig := HBBridgeConfig( { "-config=" + cPath, "--config-info" }, @cError )
+    M1Assert( hConfig != NIL .AND. hConfig[ "addonModuleMode" ] == "auto" .AND. ;
+        hb_jsonEncode( hConfig[ "addonAllowedDirectories" ] ) == '["orders/public","report"]', ;
+        "INI trims and normalizes directory subtrees in auto mode: " + cError, @nFailures, @nChecks )
+    IF hConfig != NIL
+        hInfo := HBBridgeConfigInfo( hConfig )
+        M1Assert( hInfo[ "addonAllowedDirectoryCount" ] == 2 .AND. ;
+            ! hb_HHasKey( hInfo, "addonAllowedDirectories" ) .AND. ! ( "orders" $ hb_jsonEncode( hInfo ) ), ;
+            "config-info reports only the allowed directory count", @nFailures, @nChecks )
+        M1Assert( HBBridgeConfigValid( hConfig, @cError ) .AND. ;
+            hb_jsonEncode( hConfig[ "addonAllowedDirectories" ] ) == '["orders/public","report"]', ;
+            "revalidation preserves normalized allowed directories", @nFailures, @nChecks )
+    ENDIF
+    hb_MemoWrit( cJSON, '{"addonModuleMode":"catalog","addonAllowedDirectories":["orders\\public","report"],' + ;
+        '"addonCatalog":{"test":{"module":"orders/public/v1/test.hrb"}}}' )
+    hConfig := HBBridgeConfig( { "-config=" + cJSON }, @cError )
+    M1Assert( hConfig != NIL .AND. hb_jsonEncode( hConfig[ "addonAllowedDirectories" ] ) == '["orders/public","report"]', ;
+        "typed JSON accepts the same subtrees in catalog mode: " + cError, @nFailures, @nChecks )
+
+    FOR EACH cBad IN { "[General]", cGeneral }
+        hb_MemoWrit( cPath, cBad + cEntry + "test.hrb" )
+        hConfig := HBBridgeConfig( { "-config=" + cPath }, @cError )
+        M1Assert( hConfig != NIL .AND. HB_ISARRAY( hConfig[ "addonAllowedDirectories" ] ) .AND. ;
+            Empty( hConfig[ "addonAllowedDirectories" ] ) .AND. HBBridgeConfigInfo( hConfig )[ "addonAllowedDirectoryCount" ] == 0, ;
+            "missing or empty INI directory policy preserves root modules", @nFailures, @nChecks )
+    NEXT
+    hb_MemoWrit( cJSON, '{"addonAllowedDirectories":[],"addonModuleMode":"legacy"}' )
+    hConfig := HBBridgeConfig( { "-config=" + cJSON }, @cError )
+    M1Assert( hConfig != NIL .AND. Empty( hConfig[ "addonAllowedDirectories" ] ), ;
+        "empty JSON directory policy preserves legacy mode", @nFailures, @nChecks )
+
+    FOR EACH cBad IN { ;
+        "empty first item" => ",orders", "empty middle item" => "orders, ,report", ;
+        "empty last item" => "orders,", "duplicate" => "orders,orders", ;
+        "normalized duplicate" => "orders\public,orders/public", ;
+        "duplicate key" => "orders" + cEol + "AddonAllowedDirectories=report", ;
+        "absolute" => "/orders", "drive" => "C:\orders", "UNC" => "\\server\orders", ;
+        "current component" => "orders/./public", "parent component" => "orders/../public", ;
+        "empty component" => "orders//public", "trailing separator" => "orders/", ;
+        "legacy without entries" => "orders" + cEol + "AddonModuleMode=legacy", ;
+        "root module" => "orders" + cEntry + "test.hrb", ;
+        "prefix sibling" => "orders" + cEntry + "orders-old/test.hrb", ;
+        "case mismatch" => "orders" + cEntry + "Orders/test.hrb", ;
+        "disabled outside subtree" => "orders" + cEntry + "report/test.hrb" + cEol + "Enabled=false" }
+        hb_MemoWrit( cPath, cGeneral + cBad )
+        M1Assert( HBBridgeConfig( { "-config=" + cPath }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "INI rejects addon directory policy " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+    FOR EACH cBad IN { ;
+        "CSV string" => '"orders,report"', "null" => "null", "object" => "{}", ;
+        "non-string item" => '["orders",1]', "empty item" => '[""]', ;
+        "normalized duplicate" => '["orders\\public","orders/public"]', ;
+        "outside subtree" => '["orders"],"addonCatalog":{"test":{"module":"report/test.hrb"}}', ;
+        "legacy" => '["orders"],"addonModuleMode":"legacy"' }
+        hb_MemoWrit( cJSON, '{"addonAllowedDirectories":' + cBad + '}' )
+        M1Assert( HBBridgeConfig( { "-config=" + cJSON }, @cError ) == NIL .AND. ! Empty( cError ), ;
+            "JSON rejects addon directory policy " + cBad:__enumKey(), @nFailures, @nChecks )
+    NEXT
+
+RETURN
+
 STATIC PROCEDURE M1AddonMetadataConfigTests( nFailures, nChecks )
 
     LOCAL cPath := "config-test/addon-catalog.ini", cJSONPath := "config-test/addon-catalog.json"
@@ -529,6 +602,7 @@ STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
     hb_DirBuild( "config-test/catalog" )
     hb_MemoWrit( cCatalog, Chr( 239 ) + Chr( 187 ) + Chr( 191 ) + cGeneral + ;
         "AddonRoot=published" + cEol + "AddonModuleMode=catalog" + cEol + ;
+        "AddonAllowedDirectories=build, trusted\tools" + cEol + ;
         "AddonCacheMaxBytes=8192" + cEol + "AddonCacheTTLms=750" + cEol + cEntry + ;
         "Description=Test publication" + cEol + "ParamsType=H" + cEol + ;
         "Dependencies=RPCRDD.QueryTyped" + cEol + "Permission=service.call" )
@@ -541,6 +615,8 @@ STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
         hConfig[ "addonCatalog" ][ "sample" ][ "module" ] == "build/sample.hrb", ;
         "external INI resolves each path from the declaring file: " + cError, @nFailures, @nChecks )
     IF hConfig != NIL
+        M1Assert( hb_jsonEncode( hConfig[ "addonAllowedDirectories" ] ) == '["build","trusted/tools"]', ;
+            "external INI applies directories relative to the addon root", @nFailures, @nChecks )
         M1Assert( hConfig[ "addonCatalog" ][ "sample" ][ "description" ] == "Test publication" .AND. ;
             hConfig[ "addonCatalog" ][ "sample" ][ "paramsType" ] == "H" .AND. ;
             hConfig[ "addonCatalog" ][ "sample" ][ "dependencies" ][ 1 ] == "RPCRDD.QueryTyped" .AND. ;
@@ -563,6 +639,7 @@ STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
 
     FOR EACH cBad IN { ;
         "root" => "AddonRoot=published", "mode" => "AddonModuleMode=catalog", ;
+        "allowed directories" => "AddonAllowedDirectories=build", ;
         "budget" => "AddonCacheMaxBytes=8192", "lifetime" => "AddonCacheTTLms=750", ;
         "inline entries" => "[Addon/other]" + cEol + "Module=other.hrb" }
         hb_MemoWrit( cPath, cMain + cBad )
@@ -599,6 +676,7 @@ STATIC PROCEDURE M1ExternalAddonCatalogTests( nFailures, nChecks )
         "duplicate alias" => cEntry + cEntry, ;
         "malformed dependency" => cEntry + "Dependencies=Echo/1", ;
         "unsafe module path" => "[Addon/sample]" + cEol + "Module=../sample.hrb", ;
+        "outside allowed directory" => cGeneral + "AddonAllowedDirectories=trusted" + cEol + cEntry, ;
         "invalid cache lifetime" => cGeneral + "AddonCacheTTLms=0" + cEol + cEntry }
         hb_MemoWrit( cCatalog, cBad )
         M1Assert( HBBridgeConfig( { cArg }, @cError ) == NIL .AND. ! Empty( cError ), ;

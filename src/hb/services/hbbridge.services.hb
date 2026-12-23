@@ -11,22 +11,41 @@ Released to Public Domain.
 
 /* Services exchange Harbour values. JSON conversions belong to external ABIs. */
 FUNCTION HBBridgeBuiltinRegistry( hSQLProfiles, hAddonCatalog, cAddonModuleMode, ;
-    nAddonCacheMaxBytes, nAddonCacheTTLms )
+    nAddonCacheMaxBytes, nAddonCacheTTLms, aAddonAllowedDirectories )
+
+    LOCAL aDirectories
+
+    LOCAL cName
 
     LOCAL hRegistry := HBBridgeRegistry()
     LOCAL hAddonCache := HBBridgeAddonCache( nAddonCacheMaxBytes, nAddonCacheTTLms )
+    LOCAL hEntry
+
+    LOCAL lDirectoryPolicy
 
     hb_default( @hAddonCatalog, {=>} )
     hb_default( @cAddonModuleMode, "auto" )
     hAddonCatalog := hb_HClone( hAddonCatalog )
     hb_HBinary( hAddonCatalog, .T. )
+    /* Filter the private snapshot once. A rejected policy cannot reopen auto mode. */
+    aDirectories := iif( PCount() < 6, {}, HBBridgeAddonDirectories( aAddonAllowedDirectories ) )
+    lDirectoryPolicy := aDirectories == NIL .OR. ! Empty( aDirectories )
+    IF lDirectoryPolicy
+        FOR EACH cName IN hb_HKeys( hAddonCatalog )
+            hEntry := hAddonCatalog[ cName ]
+            IF ! HB_ISHASH( hEntry ) .OR. ;
+                ! HBBridgeAddonDirectoryPermits( aDirectories, hb_HGetDef( hEntry, "module", NIL ) )
+                hb_HDel( hAddonCatalog, cName )
+            ENDIF
+        NEXT
+    ENDIF
 
     Builtin( hRegistry, "Health", "any", "service.call", { "hbbridge_zig" }, ;
         {| x, ctx | HBBridgeServiceHealth( x, ctx ) } )
     Builtin( hRegistry, "Echo", "any", "service.call", {}, ;
         {| x | { "success" => .T., "service" => "Echo", "params" => x } } )
     Builtin( hRegistry, "ADDON.Execute", "H", "addon.execute", { "hbcompiler", "hbhrb" }, ;
-        {| x, ctx | HBBridgeServiceAddon( x, ctx, hAddonCatalog, cAddonModuleMode, hAddonCache ) } )
+        {| x, ctx | HBBridgeServiceAddon( x, ctx, hAddonCatalog, cAddonModuleMode, hAddonCache, lDirectoryPolicy ) } )
     Builtin( hRegistry, "ADDON.List", "any", "addon.execute", {}, ;
         {| x, ctx | AddonList( x, ctx, hAddonCatalog, hAddonCache ) } )
     Builtin( hRegistry, "Service.List", "any", "capabilities.read", {}, ;
@@ -109,7 +128,7 @@ STATIC FUNCTION AddonDependenciesAvailable( hEntry, hContext )
 RETURN ! hb_HHasKey( hEntry, "dependencies" ) .OR. ;
     HBBridgeServicesPermitted( hEntry[ "dependencies" ], hContext, 1 )
 
-FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode, hCache )
+FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode, hCache, lDirectoryPolicy )
     LOCAL cName, cType
 
     LOCAL hEntry
@@ -128,7 +147,8 @@ FUNCTION HBBridgeServiceAddon( hParams, hContext, hCatalog, cMode, hCache )
         IF lVersion
             RETURN HBBridgeError( "INVALID_PARAMS", "Version requires a published addon name" )
         ENDIF
-        IF !( cMode == "legacy" .OR. ( cMode == "auto" .AND. Len( hCatalog ) == 0 ) ) .OR. ;
+        IF lDirectoryPolicy == .T. .OR. ;
+            !( cMode == "legacy" .OR. ( cMode == "auto" .AND. Len( hCatalog ) == 0 ) ) .OR. ;
             HBBridgeAddonRequiresCatalog( hCatalog )
             RETURN HBBridgeError( "ADDON_MODULE_DISABLED", "Module execution is disabled" )
         ENDIF

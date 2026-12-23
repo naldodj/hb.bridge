@@ -33,7 +33,7 @@ hbBridge's own settings.
 
 | Section | Keys |
 | --- | --- |
-| `[General]` | `MaxWorkers`, `AddonCatalogFile`, `AddonRoot`, `AddonModuleMode`, `AddonCacheMaxBytes`, `AddonCacheTTLms`. |
+| `[General]` | `MaxWorkers`, `AddonCatalogFile`, `AddonRoot`, `AddonAllowedDirectories`, `AddonModuleMode`, `AddonCacheMaxBytes`, `AddonCacheTTLms`. |
 | `[Addon/name]` | `Module`, `Enabled`, `Version`, `Contract`, `Action` for a published addon. |
 | `[Protheus]` | `Host`, `Port`, `MaxPayloadBytes`, `MaxWireBytes`, `ReadChunkBytes`, `TimeoutMs`. |
 | `[NETIO]` | `Host`, `Port`, `Root`, `Password`, `TimeoutMs`. |

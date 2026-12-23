@@ -18,6 +18,7 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError, lAddonOnly )
     hb_default( @lAddonOnly, .F. )
     hSections := { ;
         "GENERAL" => { "ADDONROOT" => "addonRoot", ;
+            "ADDONALLOWEDDIRECTORIES" => "addonAllowedDirectories", ;
             "ADDONMODULEMODE" => "addonModuleMode", "ADDONCACHEMAXBYTES" => "addonCacheMaxBytes", ;
             "ADDONCACHETTLMS" => "addonCacheTTLms" }, ;
         "SQL" => { "ODBCPOOLING" => "sqlODBCPooling" }, ;
@@ -188,7 +189,7 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError, lAddonOnly )
                 ENDIF
                 hFile[ cKind ][ cProfile ][ cTarget ] := Val( cValue )
             ELSEIF cTarget == "dependencies"
-                hFile[ cKind ][ cProfile ][ cTarget ] := INIAddonDependencies( cValue )
+                hFile[ cKind ][ cProfile ][ cTarget ] := INIAddonList( cValue )
             ELSE
                 hFile[ cKind ][ cProfile ][ cTarget ] := cValue
             ENDIF
@@ -213,7 +214,9 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError, lAddonOnly )
                 RETURN NIL
             ENDIF
             cTarget := hSections[ cSection ][ cKey ]
-            IF HB_ISLOGICAL( hDefaults[ cTarget ] )
+            IF cTarget == "addonAllowedDirectories"
+                hFile[ cTarget ] := INIAddonList( cValue )
+            ELSEIF HB_ISLOGICAL( hDefaults[ cTarget ] )
                 IF ! ( Lower( cValue ) == "true" .OR. Lower( cValue ) == "false" )
                     cError := "INI logical values must be true or false at line " + hb_ntos( nLine ) + "."
                     RETURN NIL
@@ -238,7 +241,7 @@ FUNCTION HBBridgeConfigINI( cContents, hDefaults, cError, lAddonOnly )
 
 RETURN hFile
 
-STATIC FUNCTION INIAddonDependencies( cValue )
+STATIC FUNCTION INIAddonList( cValue )
     LOCAL aNames
 
     LOCAL cName

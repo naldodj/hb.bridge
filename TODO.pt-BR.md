@@ -843,9 +843,10 @@ novas extensões entram conforme a necessidade e os resultados medidos.
 - [x] Publicar metadados opcionais dos addons e aplicar tipos de parâmetros,
   dependências, permissões e erros por NETIO, TCP do Protheus e HTTP.
   Veja o [contrato de addons](docs/addon-publication.pt-BR.md#descrever-o-contrato-do-addon).
-- [ ] Configurar diretórios permitidos e canonicalização, publicação e política
-  de confiança; preservar isolamento de símbolos/estáticos entre HRBs ativos
-  simultaneamente. Recarga nativa pode conservar valores STATIC.
+- [x] Restringir os HRBs publicados aos diretórios configurados e documentar
+  a confiança no operador. Verificar o isolamento de símbolos e de variáveis
+  STATIC entre HRBs ativos ao mesmo tempo.
+  Veja a [política de diretórios](docs/addon-publication.pt-BR.md#restringir-os-diretórios-dos-addons-publicados).
 - [ ] Definir cache, descarregamento e atualização sem invalidar chamadas ativas;
   avaliar isolamento por processo quando exigido pelo módulo.
 - [ ] Documentar separadamente Zig como toolchain e como linguagem das extensões.

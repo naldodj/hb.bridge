@@ -168,6 +168,7 @@ STATIC PROCEDURE M1AddonCatalogServiceTests( nFailures, nChecks )
         M1Assert( ! File( cMarker ), "refused symlink artifacts never execute", @nFailures, @nChecks )
 #endif
 
+        M1AddonDirectoryTests( hContext, cMarker, @nFailures, @nChecks )
         M1AddonMetadataTests( hCatalog, hContext, cMarker, @nFailures, @nChecks )
         hRequest := { "name" => "direct", "params" => { "value" => 42, "action" => "caller" } }
         hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", hRequest, hContext )
@@ -242,6 +243,132 @@ STATIC PROCEDURE M1AddonCatalogServiceTests( nFailures, nChecks )
         FErase( cFile )
         FErase( cSource )
         FErase( cMarker )
+    END SEQUENCE
+
+RETURN
+
+STATIC PROCEDURE M1AddonDirectoryTests( hContext, cMarker, nFailures, nChecks )
+
+    LOCAL aDirectories := { "scope" }
+
+    LOCAL cName, cMode, cModule
+    LOCAL cScope := hb_DirSepAdd( hContext[ "addonRoot" ] ) + "scope"
+    LOCAL cPair := hb_DirSepAdd( cScope ) + "pair"
+    LOCAL cBase := hb_DirSepAdd( cPair )
+
+    LOCAL hCatalog := {=>}, hRegistry, hReply
+    LOCAL hModules := { "alpha" => "scope/pair/alpha.hrb", "beta" => "scope/pair/beta.hrb", ;
+        "root" => "catalog.fixture.hrb", "sibling" => "scope-old/pair/alpha.hrb", ;
+        "uppercase" => "Scope/pair/alpha.hrb" }
+
+    BEGIN SEQUENCE WITH __BreakBlock()
+        IF ! hb_DirBuild( cPair ) .OR. ! M1BuildScopeFixture( cBase, "alpha" ) .OR. ! M1BuildScopeFixture( cBase, "beta" )
+            M1Assert( .F., "build both addon scope fixtures", @nFailures, @nChecks )
+            BREAK
+        ENDIF
+        FOR EACH cModule IN hModules
+            hCatalog[ cModule:__enumKey() ] := { "module" => cModule, "version" => 1, ;
+                "enabled" => .T., "contract" => "direct-v1" }
+        NEXT
+        hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "auto", NIL, NIL, aDirectories )
+        aDirectories[ 1 ] := "scope-old"
+        hCatalog[ "alpha" ][ "module" ] := "catalog.fixture.hrb"
+        hReply := HBBridgeDispatch( hRegistry, "ADDON.List", NIL, hContext )
+        M1Assert( hReply[ "success" ] .AND. Len( hReply[ "addons" ] ) == 2 .AND. ;
+            AScan( hReply[ "addons" ], {| h | h[ "name" ] == "alpha" .AND. h[ "available" ] } ) > 0 .AND. ;
+            AScan( hReply[ "addons" ], {| h | h[ "name" ] == "beta" .AND. h[ "available" ] } ) > 0, ;
+            "discovery snapshots the catalog and exposes only the allowed subtree", @nFailures, @nChecks )
+        FOR EACH cName IN { "root", "sibling", "uppercase" }
+            hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", { "name" => cName, "params" => NIL }, hContext )
+            M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_NOT_PUBLISHED", ;
+                "directory exclusion looks unpublished for " + cName, @nFailures, @nChecks )
+        NEXT
+        M1AddonScopeTests( hRegistry, hContext[ "addonRoot" ], @nFailures, @nChecks )
+
+        FOR EACH cMode IN { "auto", "legacy" }
+            aDirectories := { "scope" }
+            hRegistry := HBBridgeBuiltinRegistry( NIL, {=>}, cMode, NIL, NIL, aDirectories )
+            ASize( aDirectories, 0 )
+            FOR EACH cModule IN { "catalog.fixture.hrb", "scope/pair/alpha.hrb" }
+                hReply := HBBridgeDispatch( hRegistry, "ADDON.Execute", ;
+                    { "module" => cModule, "params" => NIL }, hContext )
+                M1Assert( ! hReply[ "success" ] .AND. hReply[ "code" ] == "ADDON_MODULE_DISABLED", ;
+                    "directory policy disables raw modules with an empty " + cMode + " catalog: " + cModule, ;
+                    @nFailures, @nChecks )
+            NEXT
+        NEXT
+        M1Assert( ! File( cMarker ), "directory exclusions never execute the root artifact", @nFailures, @nChecks )
+    ALWAYS
+        FErase( cBase + "alpha.hrb" )
+        FErase( cBase + "beta.hrb" )
+        hb_DirDelete( cPair )
+        hb_DirDelete( cScope )
+    END SEQUENCE
+
+RETURN
+
+STATIC FUNCTION M1BuildScopeFixture( cBase, cName )
+
+    LOCAL cEol := hb_eol(), cSource := cBase + cName + ".hb", cHRB, cBody
+
+    /* Initialize every call explicitly. An unloaded module may retain its STATIC frame. */
+    cBody := "STATIC s_cOwner, s_nCalls" + cEol + ;
+        "FUNCTION M1ScopeEntry( cInput, hContext )" + cEol + ;
+        "    LOCAL hGate := hContext[ 'state' ]" + cEol + ;
+        "    HB_SYMBOL_UNUSED( cInput )" + cEol + ;
+        "    s_cOwner := '" + cName + "'" + cEol + ;
+        "    s_nCalls := 0" + cEol + ;
+        "    hb_mutexNotify( hGate[ 'ready' ], M1ScopeSample() )" + cEol + ;
+        "    IF ! hb_mutexSubscribe( hGate[ 'release' ], 10 )" + cEol + ;
+        "        RETURN hb_jsonEncode( { 'success' => .F. } )" + cEol + ;
+        "    ENDIF" + cEol + ;
+        "RETURN hb_jsonEncode( { 'success' => .T., 'sample' => M1ScopeSample() } )" + cEol + ;
+        "FUNCTION M1ScopeSample()" + cEol + ;
+        "RETURN '" + cName + ":' + s_cOwner + ':' + hb_ntos( ++s_nCalls )" + cEol
+    BEGIN SEQUENCE
+        IF hb_MemoWrit( cSource, cBody )
+            cHRB := hb_compileBuf( hb_argv( 0 ), "-n2", "-w", "-es2", "-q0", cSource )
+        ENDIF
+    ALWAYS
+        FErase( cSource )
+    END SEQUENCE
+RETURN HB_ISSTRING( cHRB ) .AND. hb_MemoWrit( cBase + cName + ".hrb", cHRB )
+
+STATIC PROCEDURE M1AddonScopeTests( hRegistry, cRoot, nFailures, nChecks )
+
+    LOCAL cName, cSample
+
+    LOCAL hWorkers := {=>}, hGates := {=>}, hContext, hReply
+
+    LOCAL lReady, lJoined
+
+    BEGIN SEQUENCE
+        FOR EACH cName IN { "alpha", "beta" }
+            hGates[ cName ] := { "ready" => hb_mutexCreate(), "release" => hb_mutexCreate() }
+            hContext := HBBridgeContext( "scope-worker", cRoot, hGates[ cName ] )
+            hWorkers[ cName ] := hb_threadStart( 0, @HBBridgeDispatch(), hRegistry, "ADDON.Execute", ;
+                { "name" => cName, "params" => NIL }, hContext )
+            lReady := ! Empty( hWorkers[ cName ] ) .AND. hb_mutexSubscribe( hGates[ cName ][ "ready" ], 4, @cSample )
+            M1Assert( lReady .AND. cSample == cName + ":" + cName + ":1", ;
+                "ordinary helper reads its own initialized statics in " + cName, @nFailures, @nChecks )
+            IF ! lReady
+                BREAK
+            ENDIF
+        NEXT
+        M1Assert( hb_threadWait( hWorkers[ "alpha" ], 0 ) == 0 .AND. hb_threadWait( hWorkers[ "beta" ], 0 ) == 0 .AND. ;
+            ! hb_IsFunction( "M1SCOPESAMPLE" ), "both HRBs are active with no global helper binding", @nFailures, @nChecks )
+    ALWAYS
+        /* Run beta's helper while alpha waits, then recheck alpha after beta unloads. */
+        FOR EACH cName IN { "beta", "alpha" }
+            IF hb_HHasKey( hWorkers, cName )
+                hb_mutexNotify( hGates[ cName ][ "release" ], .T. )
+                lJoined := ! Empty( hWorkers[ cName ] ) .AND. hb_threadWait( hWorkers[ cName ], 5 ) != 0 .AND. ;
+                    hb_threadJoin( hWorkers[ cName ], @hReply )
+                M1Assert( lJoined .AND. HB_ISHASH( hReply ) .AND. hReply[ "success" ] .AND. ;
+                    hReply[ "sample" ] == cName + ":" + cName + ":2", ;
+                    "joined " + cName + " retains its own helper, owner and counter after overlap", @nFailures, @nChecks )
+            ENDIF
+        NEXT
     END SEQUENCE
 
 RETURN

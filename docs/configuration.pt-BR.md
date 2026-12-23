@@ -37,7 +37,7 @@ locais analisados; as chaves descrevem recursos próprios do hbBridge.
 
 | Seção | Chaves |
 | --- | --- |
-| `[General]` | `MaxWorkers`, `AddonCatalogFile`, `AddonRoot`, `AddonModuleMode`, `AddonCacheMaxBytes`, `AddonCacheTTLms` |
+| `[General]` | `MaxWorkers`, `AddonCatalogFile`, `AddonRoot`, `AddonAllowedDirectories`, `AddonModuleMode`, `AddonCacheMaxBytes`, `AddonCacheTTLms` |
 | `[Addon/name]` | `Module`, `Enabled`, `Version`, `Contract`, `Action` do addon publicado |
 | `[Protheus]` | `Host`, `Port`, `MaxPayloadBytes`, `MaxWireBytes`, `ReadChunkBytes`, `TimeoutMs` |
 | `[NETIO]` | `Host`, `Port`, `Root`, `Password`, `TimeoutMs` |

@@ -21,6 +21,7 @@
     "httpPrivateKey": "",
     "addonRoot": "../../addons",
     "addonModuleMode": "auto",
+    "addonAllowedDirectories": [],
     "addonCacheMaxBytes": 0,
     "addonCacheTTLms": 1000,
     "addonCatalog": {},

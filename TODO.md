@@ -606,9 +606,9 @@ and Oracle require their own evidence.
 - [x] Publish optional addon metadata and enforce declared parameter types,
   service dependencies and permissions over NETIO, Protheus TCP and HTTP.
   See the [addon contract](docs/addon-publication.md#describe-the-addon-contract).
-- [ ] Canonical allowed directories, publication/trust and isolation of
-  symbols/statics between simultaneously active HRBs. Native reload may
-  retain STATIC values.
+- [x] Restrict published HRBs to configured directories and document operator
+  trust. Verify symbol and STATIC isolation between simultaneously active HRBs.
+  See the [directory policy](docs/addon-publication.md#restrict-published-addon-directories).
 - [ ] Cache/unload/update without invalidating active calls; process isolation
   only where justified. Business inputs remain explicit caller parameters.
 - [ ] Distinguish Zig toolchain from extension language; versioned C ABI
