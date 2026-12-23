@@ -284,6 +284,7 @@ RETURN {;
     ,"httpCertificate" => "";
     ,"httpPrivateKey" => "";
     ,"addonRoot" => "addons";
+    ,"addonAllowedDirectories" => {};
     ,"addonCatalogFile" => "";
     ,"addonCatalog" => {=>};
     ,"addonModuleMode" => "auto";
@@ -314,6 +315,7 @@ RETURN { "configVersion" => 1, "protheusHost" => hConfig[ "protheusHost" ], ;
     "httpTLS" => hConfig[ "httpTLS" ], "addonModuleMode" => hConfig[ "addonModuleMode" ], ;
     "addonCatalogExternal" => ! Empty( hb_HGetDef( hConfig, "addonCatalogFile", "" ) ), ;
     "addonCatalogEntries" => Len( hConfig[ "addonCatalog" ] ), ;
+    "addonAllowedDirectoryCount" => Len( hb_HGetDef( hConfig, "addonAllowedDirectories", {} ) ), ;
     "addonCacheMaxBytes" => hConfig[ "addonCacheMaxBytes" ], ;
     "addonCacheTTLms" => hConfig[ "addonCacheTTLms" ], ;
     "sqlODBCPooling" => hConfig[ "sqlODBCPooling" ], "sqlProfiles" => hProfiles }
@@ -321,6 +323,7 @@ RETURN { "configVersion" => 1, "protheusHost" => hConfig[ "protheusHost" ], ;
 FUNCTION HBBridgeConfigValid( hConfig, cError )
 
     LOCAL aChannels := { "protheus", "netio" }
+    LOCAL aDirectories
 
     LOCAL cCR := Chr( 13 ), cLF := Chr( 10 ), cNul := Chr( 0 )
     LOCAL cKey, cLeft, cRight
@@ -551,18 +554,25 @@ FUNCTION HBBridgeConfigValid( hConfig, cError )
         NEXT
     NEXT
 
-    hCatalog := ConfigAddonCatalog( hConfig[ "addonCatalog" ], @cError )
+    aDirectories := HBBridgeAddonDirectories( hb_HGetDef( hConfig, "addonAllowedDirectories", {} ) )
+    IF aDirectories == NIL
+        cError := "Invalid addon allowed directories."
+        RETURN .F.
+    ENDIF
+    hCatalog := ConfigAddonCatalog( hConfig[ "addonCatalog" ], aDirectories, @cError )
     IF hCatalog == NIL
         RETURN .F.
     ENDIF
-    IF hConfig[ "addonModuleMode" ] == "legacy" .AND. HBBridgeAddonRequiresCatalog( hCatalog )
+    IF hConfig[ "addonModuleMode" ] == "legacy" .AND. ;
+        ( ! Empty( aDirectories ) .OR. HBBridgeAddonRequiresCatalog( hCatalog ) )
         cError := "Addon restrictions cannot be enforced in legacy module mode."
         RETURN .F.
     ENDIF
+    hConfig[ "addonAllowedDirectories" ] := aDirectories
     hConfig[ "addonCatalog" ] := hCatalog
 RETURN .T.
 
-STATIC FUNCTION ConfigAddonCatalog( hInput, cError )
+STATIC FUNCTION ConfigAddonCatalog( hInput, aDirectories, cError )
     LOCAL cCR := Chr( 13 ), cLF := Chr( 10 ), cNul := Chr( 0 )
     LOCAL cName, cKey, cModule, cContract
 
@@ -599,6 +609,10 @@ STATIC FUNCTION ConfigAddonCatalog( hInput, cError )
         cModule := HBBridgeAddonModulePath( hb_HGetDef( hEntry, "module", NIL ) )
         IF cModule == NIL
             cError := "Invalid addon module."
+            RETURN NIL
+        ENDIF
+        IF ! HBBridgeAddonDirectoryPermits( aDirectories, cModule )
+            cError := "Addon module outside allowed directories."
             RETURN NIL
         ENDIF
         nVersion := hb_HGetDef( hEntry, "version", 1 )

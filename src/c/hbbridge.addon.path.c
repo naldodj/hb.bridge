@@ -51,13 +51,13 @@ static HB_BOOL PortablePart( const char * part, HB_SIZE length )
         ( hb_strnicmp( part, "COM", 3 ) == 0 || hb_strnicmp( part, "LPT", 3 ) == 0 ) );
 }
 
-static char * ModulePath( int argument )
+static char * PortablePath( int argument, HB_BOOL module )
 {
     const char * input = hb_parc( argument );
     HB_SIZE length = hb_parclen( argument ), start = 0, i;
     char * path;
 
-    if( length <= 4 || hb_strnicmp( input + length - 4, ".hrb", 4 ) != 0 )
+    if( ! length || ( module && ( length <= 4 || hb_strnicmp( input + length - 4, ".hrb", 4 ) != 0 ) ) )
         return NULL;
     path = hb_strndup( input, length );
     for( i = 0; i < length; ++i )
@@ -82,7 +82,14 @@ static char * ModulePath( int argument )
 
 HB_FUNC( HBBRIDGEADDONMODULEPATH )
 {
-    char * path = ModulePath( 1 );
+    char * path = PortablePath( 1, HB_TRUE );
+    if( path )
+        hb_retc_buffer( path );
+}
+
+HB_FUNC( HBBRIDGEADDONDIRECTORYPATH )
+{
+    char * path = PortablePath( 1, HB_FALSE );
     if( path )
         hb_retc_buffer( path );
 }
@@ -222,7 +229,7 @@ static HB_FHANDLE OpenArtifact( const char * root, char * module )
 HB_FUNC( HBBRIDGEADDONARTIFACT )
 {
     const char * root = hb_parc( 1 );
-    char * module = ModulePath( 2 );
+    char * module = PortablePath( 2, HB_TRUE );
     HB_FHANDLE file = FS_ERROR;
     HB_BOOL readBytes = hb_parl( 3 );
 

@@ -11,6 +11,49 @@ Released to Public Domain.
 #include "hbhrb.ch"
 #include "fileio.ch"
 
+/* Keep the configured order and use binary keys to detect normalized duplicates. */
+FUNCTION HBBridgeAddonDirectories( aDirectories )
+    LOCAL aNormalized := {}
+
+    LOCAL cDirectory, cPath
+
+    LOCAL hSeen := {=>}
+
+    IF ! HB_ISARRAY( aDirectories )
+        RETURN NIL
+    ENDIF
+    hb_HBinary( hSeen, .T. )
+    FOR EACH cDirectory IN aDirectories
+        cPath := HBBridgeAddonDirectoryPath( cDirectory )
+        IF cPath == NIL .OR. hb_HHasKey( hSeen, cPath )
+            RETURN NIL
+        ENDIF
+        hSeen[ cPath ] := .T.
+        AAdd( aNormalized, cPath )
+    NEXT
+RETURN aNormalized
+
+/* Accept the normalized policy from HBBridgeAddonDirectories, including NIL on failure. */
+FUNCTION HBBridgeAddonDirectoryPermits( aDirectories, cModule )
+    LOCAL cDirectory, cPath
+
+    IF ! HB_ISARRAY( aDirectories )
+        RETURN .F.
+    ENDIF
+    IF Empty( aDirectories )
+        RETURN .T.
+    ENDIF
+    cPath := HBBridgeAddonModulePath( cModule )
+    IF cPath == NIL
+        RETURN .F.
+    ENDIF
+    FOR EACH cDirectory IN aDirectories
+        IF hb_BLeft( cPath, hb_BLen( cDirectory ) + 1 ) == cDirectory + "/"
+            RETURN .T.
+        ENDIF
+    NEXT
+RETURN .F.
+
 FUNCTION ExecuteAddonHRB( cAddonName, oParams, cAddonRoot, hContext )
     LOCAL cResult := "", cExt, cFile
 

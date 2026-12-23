@@ -5,6 +5,11 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-23 00:49 UTC naldodj (Restrict published addon directories)
+  + Add an optional directory allowlist for published HRBs and require named
+    execution when it is enabled. Verify symbol and STATIC isolation between
+    two concurrently active HRBs.
+
 2026-12-22 09:39 UTC naldodj (Publish and enforce optional addon metadata)
   + Define discovery metadata and check parameter types, version 1 service
     dependencies and channel permissions before loading an HRB.

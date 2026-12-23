@@ -49,10 +49,10 @@ AddonCatalogFile=hbbridge-addon.ini
 ```
 
 Caminhos relativos do catálogo partem da pasta da configuração principal.
-O INI próprio aceita `[Addon/name]` e quatro chaves opcionais em
-`[General]`: `AddonRoot`, `AddonModuleMode`, `AddonCacheMaxBytes` e
-`AddonCacheTTLms`. Um `AddonRoot` relativo parte da pasta do arquivo
-que o define. Cada `Module` continua relativo a essa raiz. Veja o
+O INI próprio aceita `[Addon/name]`. As chaves opcionais de `[General]` são
+`AddonRoot`, `AddonAllowedDirectories`, `AddonModuleMode`, `AddonCacheMaxBytes`
+e `AddonCacheTTLms`. Um `AddonRoot` relativo parte da pasta do arquivo que o
+define. Cada `Module` continua relativo a essa raiz. Veja o
 [catálogo de exemplo](../config/examples/hbbridge-addon.ini).
 
 Um arquivo ausente ou inválido reprova a validação de inicialização.
@@ -60,6 +60,37 @@ Combinar entradas no arquivo principal e um catálogo externo é erro.
 Defina cada opção de addons em um dos arquivos. Os parâmetros de linha
 de comando se aplicam à configuração efetiva. O catálogo é lido na
 inicialização.
+
+## Restringir os diretórios dos addons publicados
+
+Defina `AddonAllowedDirectories` em `[General]` do INI principal ou do INI
+dedicado. A chave opcional recebe diretórios separados por vírgula. Em
+JSON, use o array `addonAllowedDirectories`.
+
+```ini
+[General]
+AddonModuleMode=auto
+AddonAllowedDirectories=examples,published/reports
+```
+
+Cada diretório é relativo a `AddonRoot` e cobre suas subpastas. Use as
+mesmas regras de componentes portáveis dos módulos. O servidor normaliza
+os separadores para `/` e compara componentes completos, distinguindo
+maiúsculas de minúsculas. Por exemplo, `examples` permite
+`examples/demo.hrb` e `examples/reports/demo.hrb`. Uma lista vazia admite
+toda a raiz configurada.
+
+A inicialização rejeita entradas do catálogo fora da lista, inclusive
+as desabilitadas. Com uma lista preenchida, use `auto` ou `catalog`.
+A execução então seleciona addons pelo nome, mesmo com catálogo vazio.
+O `--config-info` informa `addonAllowedDirectoryCount`. A execução por
+nome exige uma entrada publicada e a abertura verificada do artefato.
+
+O administrador controla a configuração, os diretórios de instalação
+e os HRBs publicados. O código publicado executa com os privilégios do
+processo servidor. Cada handle HRB ativo usa símbolos locais. O Harbour
+pode reutilizar valores STATIC inicializados após a descarga do módulo.
+[Fixture de contrato](../tests/contract/hbbridge.services.test.hb)
 
 ## Descobrir e executar
 
@@ -130,7 +161,7 @@ são compatíveis com `legacy`.
 
 | `AddonModuleMode` em `[General]` | Chamadas legadas com `module` |
 | --- | --- |
-| `auto` (padrão) | Permitidas enquanto o catálogo está vazio. Entradas desabilitadas também contam. |
+| `auto` (padrão) | Permitidas com catálogo e lista de diretórios vazios. Entradas desabilitadas também contam. |
 | `catalog` | Recusadas com `ADDON_MODULE_DISABLED`. |
 | `legacy` | Permitidas junto das chamadas por nome durante a migração. |
 

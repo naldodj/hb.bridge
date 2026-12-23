@@ -47,16 +47,46 @@ AddonCatalogFile=hbbridge-addon.ini
 ```
 
 Relative catalog paths start at the main configuration's directory.
-The dedicated INI accepts `[Addon/name]` and four optional keys in
-`[General]`: `AddonRoot`, `AddonModuleMode`, `AddonCacheMaxBytes` and
-`AddonCacheTTLms`. A relative `AddonRoot` starts at the directory of
-the file that defines it. Each `Module` stays relative to that root.
+The dedicated INI accepts `[Addon/name]`. The optional `[General]` keys are
+`AddonRoot`, `AddonAllowedDirectories`, `AddonModuleMode`, `AddonCacheMaxBytes`
+and `AddonCacheTTLms`. A relative `AddonRoot` starts at the directory of the
+file that defines it. Each `Module` stays relative to that root.
 See the [example catalog](../config/examples/hbbridge-addon.ini).
 
 A missing or invalid file fails startup validation. Defining inline
 entries together with an external catalog is an error. Each addon
 setting may be defined in one of the files. CLI overrides still apply
 to the effective settings. The catalog is read at startup.
+
+## Restrict published addon directories
+
+Set `AddonAllowedDirectories` to an optional comma-separated list under
+`[General]` in the main INI or the dedicated addon INI. JSON uses an array
+named `addonAllowedDirectories`.
+
+```ini
+[General]
+AddonModuleMode=auto
+AddonAllowedDirectories=examples,published/reports
+```
+
+Each directory is relative to `AddonRoot` and covers its subtree.
+Use the portable path component rules for module paths. Separators are
+normalized to `/`. Matching is case-sensitive and uses complete directory
+components. For example, `examples` admits `examples/demo.hrb` and
+`examples/reports/demo.hrb`. An empty list allows the whole configured root.
+
+Startup validation rejects a catalog entry outside the list, including a
+disabled entry. A nonempty list uses `auto` or `catalog` mode, with name
+selection for execution even when the catalog is empty. `--config-info`
+reports `addonAllowedDirectoryCount`. An addon has to be published in the
+catalog and pass verified artifact opening for its named execution.
+
+The administrator controls the addon configuration, storage directories,
+and the installation of the HRBs. Published code executes with the server
+process privileges. Each active HRB handle uses local symbol binding.
+Harbour may reuse initialized STATIC values after a module unloads.
+[Contract fixture](../tests/contract/hbbridge.services.test.hb)
 
 ## Discover and execute
 
@@ -127,7 +157,7 @@ are compatible with `legacy`.
 
 | `AddonModuleMode` in `[General]` | Legacy calls using `module` |
 | --- | --- |
-| `auto` (default) | Allowed while the catalog is empty. Disabled entries also count. |
+| `auto` (default) | Allowed with an empty catalog and directory list. Disabled entries also count. |
 | `catalog` | Rejected with `ADDON_MODULE_DISABLED`. |
 | `legacy` | Allowed alongside named calls during migration. |
 
