@@ -869,8 +869,10 @@ novas extensões entram conforme a necessidade e os resultados medidos.
   a confiança no operador. Verificar o isolamento de símbolos e de variáveis
   STATIC entre HRBs ativos ao mesmo tempo.
   Veja a [política de diretórios](docs/addon-publication.pt-BR.md#restringir-os-diretórios-dos-addons-publicados).
-- [ ] Definir cache, descarregamento e atualização sem invalidar chamadas ativas;
-  avaliar isolamento por processo quando exigido pelo módulo.
+- [x] Verificar a troca de HRBs com chamadas ativas, com e sem cache de bytes,
+  a rejeição tardia de versões antigas e a parada após a descarga. Documentar
+  a atualização, a reversão e as condições que justificam isolamento por processo.
+  [Ciclo de vida dos HRBs](docs/addon-publication.pt-BR.md#substituir-ou-restaurar-um-hrb-publicado).
 - [ ] Documentar separadamente Zig como toolchain e como linguagem das extensões.
 - [ ] Formalizar ABI C versionada: ponteiro + tamanho, propriedade/liberação,
   erros, alinhamento, concorrência e ciclo de vida dos resultados.

@@ -3,6 +3,7 @@
 #define MT_TIMEOUT_MS 3000
 
 STATIC s_hAddonGate
+STATIC s_hDrainExits
 
 // Build hbbridgeservertest.hbp or run scripts/test-hbbridge.ps1 from the project root.
 PROCEDURE MTTests( cMode )
@@ -38,6 +39,7 @@ PROCEDURE MTTests( cMode )
 
     MTWorkerLimit( @nFailures, @nChecks )
     MTGracefulStop( @nFailures, @nChecks )
+    MTAddonStop( @nFailures, @nChecks )
 
     M1ConfigTests( @nFailures, @nChecks )
     M1INIConfigTests( @nFailures, @nChecks )
@@ -323,6 +325,88 @@ STATIC PROCEDURE MTGracefulStop( nFailures, nChecks )
     MTAssert( MTConnectionRefused( hServer[ "port" ] ), "stopped port refuses new clients", @nFailures, @nChecks )
 
 RETURN
+
+STATIC PROCEDURE MTAddonStop( nFailures, nChecks )
+
+    LOCAL cRoot := HBBridgeAbsolutePath( "addons", hb_cwd() ), cModule := "shutdown.fixture.hrb"
+    LOCAL cFile := hb_DirSepAdd( cRoot ) + cModule, cEol := hb_eol(), cBody, cHRB
+
+    LOCAL hGate := { "ready" => hb_mutexCreate(), "release" => hb_mutexCreate() }
+    LOCAL hCatalog := { "drain" => { "module" => cModule, "version" => 1, "enabled" => .T., "contract" => "direct-v1" } }
+    LOCAL hRegistry, hServer, hClient, hStop, hResponse
+
+    LOCAL lStopped, lReady
+
+    /* Harbour can recycle an HRB's STATIC frame and skip its EXIT hook on
+     * reload. Keep the observer in the test host and the HRB state local. */
+    cBody := "FUNCTION MTDrainFixture( cInput, hContext )" + cEol + ;
+        "    LOCAL aEmpty := {}" + cEol + ;
+        "    LOCAL hGate := hContext[ 'state' ]" + cEol + ;
+        "    IF cInput == 'true'" + cEol + ;
+        "        RETURN aEmpty[ 1 ]" + cEol + ;
+        "    ENDIF" + cEol + ;
+        "    hb_mutexNotify( hGate[ 'ready' ], .T. )" + cEol + ;
+        "RETURN hb_jsonEncode( { 'success' => hb_mutexSubscribe( hGate[ 'release' ], 5 ) } )" + cEol + ;
+        "EXIT PROCEDURE MTDrainExit()" + cEol + ;
+        "    MTDrainUnloaded()" + cEol + ;
+        "RETURN" + cEol
+    cHRB := hb_compileFromBuf( cBody, hb_argv( 0 ), "-n2", "-w3", "-es2", "-q0" )
+    IF ! HB_ISSTRING( cHRB ) .OR. File( cFile )
+        MTAssert( .F., "prepare a new shutdown HRB fixture", @nFailures, @nChecks )
+        RETURN
+    ENDIF
+    BEGIN SEQUENCE WITH __BreakBlock()
+        IF ! hb_MemoWrit( cFile, cHRB )
+            MTAssert( .F., "write shutdown HRB fixture", @nFailures, @nChecks )
+            BREAK
+        ENDIF
+        s_hDrainExits := hb_mutexCreate()
+        hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog", hb_BLen( cHRB ), 60000 )
+        hServer := HBBridgeServerStart( 0, 2, "127.0.0.1", hRegistry, HBBridgeContext( "protheus", cRoot, hGate ) )
+        MTAssert( HB_ISHASH( hServer ), "shutdown fixture starts with a published HRB", @nFailures, @nChecks )
+        IF ! HB_ISHASH( hServer )
+            BREAK
+        ENDIF
+        hResponse := MTRequest( hServer[ "port" ], '{"service":"ADDON.Execute","params":{"name":"drain","params":true}}' )
+        MTAssert( MTIsError( hResponse ) .AND. hResponse[ "code" ] == "SERVICE_ERROR" .AND. ;
+            hb_mutexSubscribe( s_hDrainExits, 0 ) .AND. ! hb_mutexSubscribe( s_hDrainExits, 0 ), ;
+            "published HRB unloads once after a runtime error", @nFailures, @nChecks )
+
+        hClient := hb_threadStart( @MTRequest(), hServer[ "port" ], ;
+            '{"service":"ADDON.Execute","params":{"name":"drain","params":false}}' )
+        lReady := ! Empty( hClient ) .AND. hb_mutexSubscribe( hGate[ "ready" ], 2 )
+        MTAssert( lReady, "next published call enters the HRB before shutdown", @nFailures, @nChecks )
+        IF lReady
+            hStop := hb_threadStart( @MTStopAfterUnload(), hServer )
+            MTAssert( ! Empty( hStop ) .AND. MTWait( {|| MTConnectionRefused( hServer[ "port" ] ) }, 1000 ) .AND. ;
+                hb_threadWait( hStop, 0 ) == 0 .AND. ! hb_mutexSubscribe( s_hDrainExits, 0 ), ;
+                "shutdown closes admission and waits for the active HRB", @nFailures, @nChecks )
+        ENDIF
+    ALWAYS
+        hb_mutexNotify( hGate[ "release" ], .T. )
+        IF ! Empty( hStop )
+            MTAssert( MTJoin( hStop, @lStopped ) .AND. lStopped == .T., ;
+                "shutdown returns after exactly one normal HRB unload", @nFailures, @nChecks )
+        ELSEIF HB_ISHASH( hServer )
+            HBBridgeServerStop( hServer )
+        ENDIF
+        IF ! Empty( hClient )
+            MTAssert( MTJoin( hClient, @hResponse ) .AND. MTIsSuccess( hResponse ), ;
+                "the admitted addon call completes during shutdown", @nFailures, @nChecks )
+        ENDIF
+        s_hDrainExits := NIL
+        FErase( cFile )
+    END SEQUENCE
+
+RETURN
+
+PROCEDURE MTDrainUnloaded()
+    hb_mutexNotify( s_hDrainExits, .T. )
+RETURN
+
+STATIC FUNCTION MTStopAfterUnload( hServer )
+RETURN HBBridgeServerStop( hServer ) .AND. HBBridgeServerActive( hServer ) == 0 .AND. ;
+    hb_mutexSubscribe( s_hDrainExits, 0 ) .AND. ! hb_mutexSubscribe( s_hDrainExits, 0 )
 
 STATIC FUNCTION MTConnect( nPort )
 

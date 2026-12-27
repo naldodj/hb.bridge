@@ -462,11 +462,10 @@ RETURN iif( hReply[ "success" ], hb_HGetDef( hReply, "revision", "" ), "" )
 STATIC PROCEDURE M1AddonCacheTests( hCatalog, hContext, cFile, cV1, cV2, nFailures, nChecks )
 
     LOCAL cOther := hb_DirSepAdd( hContext[ "addonRoot" ] ) + "catalog.fixture.other.hrb"
-    LOCAL cRevision
 
-    LOCAL hRegistry, hReply, hWorker, hBlocked, hGate, hEntry
+    LOCAL hRegistry, hReply, hEntry
 
-    LOCAL lReady, lJoined, lAvailable
+    LOCAL lAvailable
 
     LOCAL nBytes := hb_BLen( cV1 ), nTTL := 100
 
@@ -518,26 +517,10 @@ STATIC PROCEDURE M1AddonCacheTests( hCatalog, hContext, cFile, cV1, cV2, nFailur
         hb_HDel( hCatalog, "other" )
     END SEQUENCE
 
-    /* Only the worker receives the gate. Its HRB must stay live across replacement and expiry. */
-    hGate := { "ready" => hb_mutexCreate(), "release" => hb_mutexCreate() }
-    hBlocked := HBBridgeContext( "cache-worker", hContext[ "addonRoot" ], hGate )
+    hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog" )
+    M1ActiveReplacement( hRegistry, hContext, cFile, cV1, cV2, 0, @nFailures, @nChecks )
     hRegistry := HBBridgeBuiltinRegistry( NIL, hCatalog, "catalog", nBytes, nTTL )
-    M1Assert( hb_MemoWrit( cFile, cV1 ), "publish the initial worker HRB", @nFailures, @nChecks )
-    BEGIN SEQUENCE
-        hWorker := hb_threadStart( 0, @M1CacheRevision(), hRegistry, hBlocked, "direct" )
-        lReady := ! Empty( hWorker ) .AND. hb_mutexSubscribe( hGate[ "ready" ], 5 )
-        M1Assert( lReady, "first call entered the HRB before replacement", @nFailures, @nChecks )
-        IF lReady
-            M1Assert( hb_MemoWrit( cFile, cV2 ), "replace the HRB during execution", @nFailures, @nChecks )
-            hb_idleSleep( ( nTTL + 50 ) / 1000 )
-            M1Assert( M1CacheRevision( hRegistry, hContext, "direct" ) == "v2" .AND. hb_threadWait( hWorker, 0 ) == 0, ;
-                "a concurrent call executes the replacement after expiry while v1 is active", @nFailures, @nChecks )
-        ENDIF
-    ALWAYS
-        hb_mutexNotify( hGate[ "release" ], .T. )
-        lJoined := ! Empty( hWorker ) .AND. hb_threadWait( hWorker, 6 ) != 0 .AND. hb_threadJoin( hWorker, @cRevision )
-        M1Assert( lJoined .AND. cRevision == "v1", "in-flight call completes on its original HRB", @nFailures, @nChecks )
-    END SEQUENCE
+    M1ActiveReplacement( hRegistry, hContext, cFile, cV1, cV2, nTTL, @nFailures, @nChecks )
 
     M1Assert( FErase( cFile ) == 0, "remove the published replacement", @nFailures, @nChecks )
     hb_idleSleep( ( nTTL + 50 ) / 1000 )
@@ -552,6 +535,65 @@ STATIC PROCEDURE M1AddonCacheTests( hCatalog, hContext, cFile, cV1, cV2, nFailur
         "the VM rejects an incomplete HRB", @nFailures, @nChecks )
     M1Assert( hb_MemoWrit( cFile, cV1 ) .AND. M1CacheRevision( hRegistry, hContext, "direct" ) == "v1", ;
         "a failed VM load cannot keep a repaired HRB out of the cache", @nFailures, @nChecks )
+    M1CacheRejection( hContext[ "addonRoot" ], hCatalog[ "direct" ][ "module" ], cFile, cV1, cV2, @nFailures, @nChecks )
+
+RETURN
+
+STATIC PROCEDURE M1ActiveReplacement( hRegistry, hContext, cFile, cV1, cV2, nTTL, nFailures, nChecks )
+
+    LOCAL cMode := iif( nTTL == 0, "uncached", "cached" ), cRevision
+
+    LOCAL hGate := { "ready" => hb_mutexCreate(), "release" => hb_mutexCreate() }
+    LOCAL hBlocked := HBBridgeContext( "cache-worker", hContext[ "addonRoot" ], hGate ), hWorker
+
+    LOCAL lReady, lJoined
+
+    /* Only the worker receives the gate. Replace the fixture after it has loaded v1. */
+    M1Assert( hb_MemoWrit( cFile, cV1 ), cMode + " worker starts with v1 on disk", @nFailures, @nChecks )
+    BEGIN SEQUENCE
+        hWorker := hb_threadStart( 0, @M1CacheRevision(), hRegistry, hBlocked, "direct" )
+        lReady := ! Empty( hWorker ) .AND. hb_mutexSubscribe( hGate[ "ready" ], 5 )
+        M1Assert( lReady, cMode + " call entered the HRB before replacement", @nFailures, @nChecks )
+        IF lReady
+            M1Assert( hb_MemoWrit( cFile, cV2 ), cMode + " HRB replaced during execution", @nFailures, @nChecks )
+            IF nTTL > 0
+                hb_idleSleep( ( nTTL + 50 ) / 1000 )
+            ENDIF
+            M1Assert( M1CacheRevision( hRegistry, hContext, "direct" ) == "v2" .AND. hb_threadWait( hWorker, 0 ) == 0, ;
+                cMode + " call completes on v2 while v1 is active", @nFailures, @nChecks )
+        ENDIF
+    ALWAYS
+        hb_mutexNotify( hGate[ "release" ], .T. )
+        lJoined := ! Empty( hWorker ) .AND. hb_threadWait( hWorker, 6 ) != 0 .AND. hb_threadJoin( hWorker, @cRevision )
+        M1Assert( lJoined .AND. cRevision == "v1", cMode + " in-flight call completes on v1", @nFailures, @nChecks )
+    END SEQUENCE
+
+RETURN
+
+STATIC PROCEDURE M1CacheRejection( cRoot, cModule, cFile, cV1, cV2, nFailures, nChecks )
+
+    LOCAL hCache := HBBridgeAddonCache( hb_BLen( cV1 ), 60000 ), hFirst, hLate, hCurrent
+
+    /* Model two failed loads of the same snapshot with one rejection arriving after repair. */
+    M1Assert( HBBridgeAddonCachedArtifact( hCache, cRoot, cModule, .T., @hFirst ) == cV1 .AND. ;
+        HBBridgeAddonCachedArtifact( hCache, cRoot, cModule, .T., @hLate ) == cV1 .AND. hFirst == hLate, ;
+        "two readers hold the same cached generation", @nFailures, @nChecks )
+    IF hFirst == NIL .OR. hLate == NIL
+        RETURN
+    ENDIF
+    HBBridgeAddonCacheReject( hCache, hFirst )
+    M1Assert( hb_MemoWrit( cFile, cV2 ) .AND. ;
+        HBBridgeAddonCachedArtifact( hCache, cRoot, cModule, .T., @hCurrent ) == cV2, ;
+        "a new generation replaces the rejected snapshot under the same key", @nFailures, @nChecks )
+    IF hCurrent == NIL
+        RETURN
+    ENDIF
+    HBBridgeAddonCacheReject( hCache, hLate )
+    M1Assert( hb_MemoWrit( cFile, cV1 ) .AND. HBBridgeAddonCachedArtifact( hCache, cRoot, cModule, .T. ) == cV2, ;
+        "late rejection preserves the cached replacement", @nFailures, @nChecks )
+    HBBridgeAddonCacheReject( hCache, hCurrent )
+    M1Assert( HBBridgeAddonCachedArtifact( hCache, cRoot, cModule, .T. ) == cV1, ;
+        "rejecting the current replacement reloads the repaired artifact", @nFailures, @nChecks )
 
 RETURN
 

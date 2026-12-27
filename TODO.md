@@ -631,8 +631,10 @@ and Oracle require their own evidence.
 - [x] Restrict published HRBs to configured directories and document operator
   trust. Verify symbol and STATIC isolation between simultaneously active HRBs.
   See the [directory policy](docs/addon-publication.md#restrict-published-addon-directories).
-- [ ] Cache/unload/update without invalidating active calls; process isolation
-  only where justified. Business inputs remain explicit caller parameters.
+- [x] Verify replacement during active HRB calls with and without byte caching,
+  late rejection of old snapshots and graceful stop after unload. Document
+  deployment, rollback and the conditions that warrant process isolation.
+  [HRB lifecycle](docs/addon-publication.md#replace-or-roll-back-a-published-hrb).
 - [ ] Distinguish Zig toolchain from extension language; versioned C ABI
   pointer+length/ownership/free/errors/alignment/threading/result lifetime.
 - [ ] Static libraries first; dynamic libraries only for justified independent

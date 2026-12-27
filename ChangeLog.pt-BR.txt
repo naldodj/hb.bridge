@@ -6,6 +6,12 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-27 10:22 UTC naldodj (Validar a substituição e a parada de HRBs publicados)
+  + Cobrir troca com e sem cache, rejeição tardia, descarga após erro de
+    execução e parada coordenada com addon ativo.
+  * Documentar a atualização de HRBs, os achados operacionais e a futura
+    concorrência SQL.
+
 2026-12-23 00:49 UTC naldodj (Restringir os diretórios dos addons publicados)
   + Adicionar uma lista opcional de diretórios para HRBs publicados e exigir
     execução por nome quando ativa. Verificar o isolamento de símbolos e de

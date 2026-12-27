@@ -180,18 +180,43 @@ HRB handle. Legacy calls using `module` continue to read their artifact
 per call. `ADDON.List` can use a fresh entry and leaves cache population to
 `ADDON.Execute`.
 
-A replacement at the same path can take up to the configured TTL to become
-visible to new calls. After expiry the next execution reads and checks the
-file again. A missing or ineligible artifact then returns `ADDON_UNAVAILABLE`.
-Calls already in progress continue using their original handle. Deploy with
-a file replacement when possible so a refresh sees a complete artifact.
-Changes to catalog entries, including the configured public `version`,
-take effect at server startup.
-
 The budget covers retained artifact bytes. Cache metadata, reads in progress
 and per-call handles use additional memory. Artifacts that exceed the
 available budget run without being retained. Cache misses serialize the
 artifact read, while HRB loading and execution run outside the cache lock.
+
+## Replace or roll back a published HRB
+
+1. Build and verify the complete HRB before publishing. Keep a copy of the
+   previous artifact and stage the new file on the same filesystem.
+2. Replace the published file at its current path in one filesystem operation.
+   A Windows read can briefly prevent replacement. Retry once the read ends.
+3. Verify a call by published name against the expected result of the new HRB.
+   To roll back, publish the previous artifact the same way and verify it again.
+
+With the cache disabled, a call opening the file after a successful
+replacement reads the new bytes. With the cache enabled, each entry's TTL
+runs from the end of its verified read. A read already underway at the time
+of replacement can still populate the cache with the previous bytes until
+that entry expires. The first execution after expiry reads the published
+file again. If the file is missing or the read or VM load fails, the call
+returns `ADDON_UNAVAILABLE`. VM load failures evict only the rejected
+snapshot, so a later call can read a repaired file.
+
+An executing call owns its original handle until completion and unload.
+The catalog name, path, public `version` and permissions come from the
+server's startup configuration. To change them, stop and restart the server
+with the updated configuration. Use a replacement at the same path for a
+revision that preserves the published contract.
+
+Trusted addons run in the server process. Graceful shutdown waits for the
+executing code to return to its worker. A separate process is warranted
+when an addon needs crash containment, a different privilege boundary or a
+hard deadline enforced independently of the Harbour VM.
+
+The pinned Harbour runtime can reuse a module's `STATIC` frame across
+loads and skip its `EXIT` procedure on a later unload. Use local state and
+`BEGIN SEQUENCE`/`ALWAYS` inside the addon for resources owned by each call.
 
 ## Upstream NETIO module entry point
 
