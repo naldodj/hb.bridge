@@ -520,6 +520,28 @@ per-value limits; tested slow-consumer/invalid-decode/disconnect behavior.
 - [ ] Explicit transaction scope/commit/rollback/failure, isolated connections/
   workareas, reuse/concurrency/batch lifecycle. No implicit Protheus rule/lock.
 
+### Future package: SQL concurrency
+
+- [ ] Measure wait for `s_hSQLMutex`, SQL execution and end-to-end latency
+  with overlapping calls on the same profile and on independent profiles.
+  Keep the lifecycle lock on the SQLMIX route. Use valid single `SELECT`
+  fixtures and compare throughput, p50 and p95 with equivalent results.
+- [ ] Prototype an opt-in direct executor for `RPCRDD.QueryTyped` with a
+  file-backed SQLite profile and an owned connection per call. Reuse typed
+  conversion. Release the Harbour VM lock only around blocking calls that
+  use native-owned data. Preserve bindings, types, NULL, page totals, wire
+  envelopes and per-call `:memory:` semantics. Leave the journal mode to
+  database configuration.
+- [ ] Validate MSSQL on Windows and Linux. Preserve the existing process
+  pooling policy, session cleanup, timeouts and protected profile handling.
+  Evaluate per-profile and total admission bounds and a structured `SQL_BUSY`
+  before submission. Verify shutdown/drain, saturation, recovery and
+  continued progress of independent requests and the GC.
+- [ ] Extend to `RPCRDD.Query` and `RPCRDD.Execute` after separate parity tests.
+  Include Protheus-owned temporary tables, affected rows and outcomes after
+  submission. Keep `HBBRIDGE/1`, client contracts and DML retry rules.
+  [Operational review](docs/operational-review.md).
+
 ### DBF and VF IO
 
 - [ ] Root/net: native RDD access; DBF/index/memo open/read/seek/write/lock/
@@ -609,8 +631,10 @@ and Oracle require their own evidence.
 - [x] Restrict published HRBs to configured directories and document operator
   trust. Verify symbol and STATIC isolation between simultaneously active HRBs.
   See the [directory policy](docs/addon-publication.md#restrict-published-addon-directories).
-- [ ] Cache/unload/update without invalidating active calls; process isolation
-  only where justified. Business inputs remain explicit caller parameters.
+- [x] Verify replacement during active HRB calls with and without byte caching,
+  late rejection of old snapshots and graceful stop after unload. Document
+  deployment, rollback and the conditions that warrant process isolation.
+  [HRB lifecycle](docs/addon-publication.md#replace-or-roll-back-a-published-hrb).
 - [ ] Distinguish Zig toolchain from extension language; versioned C ABI
   pointer+length/ownership/free/errors/alignment/threading/result lifetime.
 - [ ] Static libraries first; dynamic libraries only for justified independent

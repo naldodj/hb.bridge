@@ -2,9 +2,9 @@
 
 [English](operational-review.md) · [Roadmap](../TODO.pt-BR.md) · [Pacote atual](../WIP.pt-BR.md)
 
-Esta revisão registra ideias aproveitáveis de uma avaliação externa do projeto.
-Ela não representa implementação ou aceite de produção. As atividades ficam
-no roadmap; esta análise não altera o pacote ativo nem define novos padrões.
+Esta revisão registra achados conferidos no código, incluindo os da avaliação
+de 2026-12-26 sobre o commit `43e6fd0`. O roadmap acompanha implementação e
+homologação separadamente.
 
 ## Limites existentes
 
@@ -31,6 +31,20 @@ no roadmap; esta análise não altera o pacote ativo nem define novos padrões.
   prazo universal de ponta a ponta. Não repetir automaticamente uma operação
   que possa ter produzido efeitos apenas porque a resposta se perdeu. Ver
   [execução SQL](sql-execution.pt-BR.md) e [enquadramento TCP](milestone2-framing.pt-BR.md).
+- O TCP Protheus atende uma requisição por conexão. O servidor fecha o socket
+  ao atingir o limite de workers, e a parada aguarda os workers admitidos.
+  O timeout padrão de 30 segundos é de I/O e não estabelece prazo para SQL ou
+  addons. Os eventos de exaustão de portas no Windows vieram de um teste de
+  carga específico. [Servidor TCP](../src/hb/transports/protheus/hbbridge.server.hb) · [Evidência de carga](sql-connections.pt-BR.md).
+- `RPCRDD.Query`, `RPCRDD.QueryTyped` e `RPCRDD.Execute` compartilham um mutex
+  do processo ao longo do ciclo de conexão SQLMIX. Chamadas de perfis
+  independentes esperam pelo mesmo bloqueio. O gerenciador ODBC pode reutilizar
+  conexões físicas enquanto as consultas continuam serializadas.
+  [Executor SQL](../src/hb/services/hbbridge.query.hb).
+- O orçamento do cache de addons cobre os bytes retidos. A leitura ainda
+  pode alocar o HRB inteiro. O mutex ordena consultas e atualizações do cache,
+  e uma leitura lenta pode atrasar buscas por outros artefatos. Cada execução
+  tem seu próprio handle HRB. [Cache e atualização](addon-publication.pt-BR.md).
 
 ## Oportunidades para pacotes futuros
 
@@ -40,6 +54,10 @@ no roadmap; esta análise não altera o pacote ativo nem define novos padrões.
    429 quando existir política explícita de taxa por cliente. Testar clientes
    lentos, sobrecarga concorrente, recuperação e carga normal. São políticas
    operacionais, sem criar limites fixos de payload.
+   Medir o GC completo em recusas NETIO antes de alterá-lo. Incluir liberação
+   de sockets, latência da recusa e recuperação após sobrecarga no aceite.
+   Avaliar prazo de parada separadamente do I/O e preservar os resultados de
+   operações SQL já enviadas. [Listener NETIO](../src/hb/transports/netio/hbbridge.netio.hb).
 2. **Telemetria operacional:** definir contadores e histogramas limitados de
    latência por serviço, transporte e resultado, permitindo calcular percentis.
    Distinguir trabalho admitido/ativo/rejeitado, espera pelo SQL ou conexão e
@@ -47,6 +65,8 @@ no roadmap; esta análise não altera o pacote ativo nem define novos padrões.
    fonte comprovada. Limitar a cardinalidade, excluir SQL/credenciais/dados
    pessoais, testar falha do coletor e medir overhead. Avaliar exportador
    Prometheus opcional e protegido depois de definir o contrato interno.
+   Definir quem possui o socket do Syslog e validar os argumentos de abertura
+   antes de integrá-lo aos workers. [Syslog](../src/hb/telemetry/hbbridge.syslog.hb).
 3. **Resiliência do cliente:** avaliar circuit breaker opcional por endpoint,
    com limiares, espera, sondas de recuperação e estado visível ao chamador.
    Separar reconexão de reenvio; respeitar o prazo total e permitir nova tentativa
@@ -61,8 +81,20 @@ no roadmap; esta análise não altera o pacote ativo nem define novos padrões.
    e revisando upstream antes de atualizar. Comparar desempenho com cargas
    equivalentes e metodologia documentada; um addon que devolve somente métricas
    não equivale à transferência de todo o dataset.
+6. **Limites de recursos nativos:** avaliar um teto de leitura por artefato,
+   separado do orçamento do cache. Medir a contenção do mutex antes de dividir
+   a atualização por chave e testar a ordem das versões e a rejeição tardia
+   sob leituras concorrentes. [Leitor de artefatos](../src/c/hbbridge.addon.path.c).
+7. **Durabilidade da criação da chave no Linux:** tratar interrupções da
+   sincronização e sincronizar o diretório após publicar o nome da chave.
+   Testar a falha após a entrada ficar visível e garantir que uma nova
+   tentativa preserve a chave existente. [Armazenamento da chave](../src/c/hbbridge.credentials.native.c) · [Manual de fsync no Linux](https://man7.org/linux/man-pages/man2/fsync.2.html).
+8. **Entrega reproduzível:** executar a suíte nativa existente em CI no
+   Windows e no Linux, com dependências fixadas e fixtures sintéticas.
+   Tratar os aceites de banco e AppServer separadamente. Registrar a decisão
+   dos titulares sobre a licença e os avisos de terceiros antes de distribuir
+   releases. [Executor da suíte](../scripts/test-hbbridge.ps1) · [Licenciamento](licensing.pt-BR.md).
 
-As atividades relacionadas já constam no [TODO](../TODO.pt-BR.md); escopo e
-aceite concretos pertencem a um WIP futuro. Esta revisão não altera a decisão
-sobre rotação de senha SQL nem a fronteira entre o hbBridge genérico e addons
-de aplicação.
+A [proposta de concorrência SQL](../TODO.pt-BR.md#pacote-futuro-concorrência-sql)
+fica em um WIP próprio. A medição do caminho atual precede o protótipo, e a
+rota SQLMIX mantém o mutex do ciclo de conexão.

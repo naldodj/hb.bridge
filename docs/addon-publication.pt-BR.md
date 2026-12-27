@@ -184,19 +184,46 @@ seu próprio handle HRB. Chamadas legadas com `module` continuam lendo o
 artefato a cada chamada. `ADDON.List` pode consultar uma entrada válida,
 e `ADDON.Execute` preenche o cache.
 
-A troca de um HRB no mesmo caminho pode levar até o TTL configurado para
-aparecer em novas chamadas. Após expirar, a próxima execução lê e valida
-o arquivo novamente. Um artefato ausente ou inelegível passa a retornar
-`ADDON_UNAVAILABLE`. Chamadas em andamento continuam com o handle original.
-Ao publicar, prefira substituir o arquivo pronto para que a leitura
-encontre o artefato completo. Alterações no catálogo, incluindo a
-`version` pública configurada, entram em vigor na inicialização do servidor.
-
 O limite cobre os bytes dos artefatos retidos. Metadados do cache, leituras
 em andamento e handles de chamadas usam memória adicional. Artefatos que
 excedem o espaço disponível são executados sem ficar retidos. A leitura em
 caso de falta no cache é serializada. A carga e a execução do HRB ocorrem
 fora do bloqueio do cache.
+
+## Substituir ou restaurar um HRB publicado
+
+1. Compile e valide o HRB completo antes de publicar. Guarde uma cópia do
+   artefato anterior e prepare o novo arquivo no mesmo sistema de arquivos.
+2. Substitua o arquivo publicado no caminho atual em uma única operação.
+   No Windows, uma leitura pode impedir a troca por instantes. Repita após
+   o fechamento do arquivo.
+3. Verifique uma chamada pelo nome publicado com o resultado esperado do
+   novo HRB. Para reverter, publique o artefato anterior pelo mesmo processo
+   e confira o resultado novamente.
+
+Com o cache desligado, uma chamada que abrir o arquivo após a troca lê os
+novos bytes. Com o cache ligado, o TTL de cada entrada começa ao fim da
+leitura verificada. Uma leitura em andamento no momento da troca ainda pode
+preencher o cache com os bytes anteriores até a entrada expirar. A primeira
+execução após a expiração volta a ler o arquivo publicado. Se o arquivo
+estiver ausente ou se a leitura ou a carga pela VM falhar, a execução retorna
+`ADDON_UNAVAILABLE`. Uma falha na carga remove somente os bytes rejeitados
+do cache, permitindo ler o arquivo reparado numa chamada seguinte.
+
+A chamada em andamento mantém o handle original até concluir e descarregar
+o módulo. Nome, caminho, `version` pública e permissões do catálogo vêm da
+configuração lida na inicialização. Para alterá-los, pare e reinicie o servidor
+com a configuração atualizada. Substitua no mesmo caminho quando a revisão
+preservar o contrato publicado.
+
+Addons confiáveis rodam no processo do servidor. A parada coordenada aguarda
+o código em execução devolver o controle ao worker. Um processo separado
+se justifica quando o addon exige contenção de falhas, privilégios próprios
+ou um prazo máximo imposto independentemente da VM do Harbour.
+
+O Harbour fixado pode reutilizar as variáveis `STATIC` do módulo em cargas
+seguintes e omitir o `EXIT` em uma descarga posterior. Use estado local e
+`BEGIN SEQUENCE`/`ALWAYS` no addon para liberar os recursos de cada chamada.
 
 ## Entrada de módulo do NETIO upstream
 

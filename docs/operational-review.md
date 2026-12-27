@@ -2,9 +2,9 @@
 
 [Português](operational-review.pt-BR.md) · [Roadmap](../TODO.md) · [Current package](../WIP.md)
 
-This review records useful follow-up ideas from an external project assessment.
-It is not an implementation or a production acceptance. Work remains in the
-roadmap; this note does not change the active package or prescribe new defaults.
+This review records findings checked against the source, including the
+2026-12-26 assessment of commit `43e6fd0`. The roadmap tracks implementation
+and acceptance separately.
 
 ## Existing boundaries
 
@@ -30,6 +30,19 @@ roadmap; this note does not change the active package or prescribe new defaults.
   universal end-to-end deadline. Never automatically replay a potentially
   side-effecting operation merely because its response was lost. See
   [SQL execution](sql-execution.md) and [TCP framing](milestone2-framing.md).
+- Protheus TCP uses one request per connection. The server closes the socket
+  at worker capacity, and graceful stop joins admitted workers. The default
+  30-second socket I/O timeout does not bound SQL or addon execution. The
+  reported Windows port-exhaustion events came from a specific load test.
+  [TCP server](../src/hb/transports/protheus/hbbridge.server.hb) · [Load evidence](sql-connections.md).
+- `RPCRDD.Query`, `RPCRDD.QueryTyped` and `RPCRDD.Execute` share a process-wide
+  mutex for the SQLMIX connection lifecycle. Calls on independent profiles
+  wait behind the same lock. The driver manager can reuse physical connections
+  while execution remains serialized. [SQL executor](../src/hb/services/hbbridge.query.hb).
+- The addon cache budget covers retained bytes. Reading an artifact can
+  still allocate the full eligible HRB. The cache mutex orders lookups and
+  refreshes, and a slow read can delay lookups for other artifacts. Each
+  invocation has its own HRB handle. [Cache and deployment](addon-publication.md).
 
 ## Worth considering in future packages
 
@@ -39,6 +52,11 @@ roadmap; this note does not change the active package or prescribe new defaults.
    service capacity and 429 when an explicit per-client rate policy applies.
    Test slow clients, concurrent overload, recovery and normal workloads.
    These are policy choices, not fixed payload limits.
+   Measure full GC on rejected NETIO connections before changing it. Include
+   socket reclamation, rejection latency and recovery after overload in the
+   acceptance criteria. Assess shutdown deadlines independently of I/O and
+   preserve outcomes of SQL operations already submitted.
+   [NETIO listener](../src/hb/transports/netio/hbbridge.netio.hb).
 2. **Operational telemetry:** define counters and bounded latency histograms by
    service, transport and outcome, so percentiles are derived from observations.
    Distinguish admitted/active/rejected work, SQL lock or connection wait and
@@ -46,6 +64,8 @@ roadmap; this note does not change the active package or prescribe new defaults.
    them. Limit label cardinality, exclude SQL/credentials/personal data, test
    collector failure and measure overhead. Evaluate a protected, optional
    Prometheus exporter after the internal contract exists.
+   Define ownership of the Syslog socket and validate startup arguments before
+   integrating it with worker threads. [Syslog](../src/hb/telemetry/hbbridge.syslog.hb).
 3. **Client resilience:** assess an optional per-endpoint circuit breaker with
    bounded thresholds, cooldown, recovery probes and caller-visible state. Keep
    it separate from connection retry and operation replay; preserve total budget
@@ -60,7 +80,20 @@ roadmap; this note does not change the active package or prescribe new defaults.
    patch application and review upstream changes before each upgrade. Compare
    performance only with equivalent work and published methodology; an addon
    returning metrics alone is not equivalent to transferring a full dataset.
+6. **Native resource limits:** assess a per-artifact read limit independently
+   of the cache budget. Measure cache lock contention before splitting refresh
+   by key, and test replacement ordering and late rejection under concurrent
+   reads. [Artifact reader](../src/c/hbbridge.addon.path.c).
+7. **Linux key creation durability:** handle interrupted synchronization and
+   sync the containing directory after installing the key name. Test failure
+   after the directory entry becomes visible and ensure a retry preserves an
+   existing key. [Key storage](../src/c/hbbridge.credentials.native.c) · [Linux fsync documentation](https://man7.org/linux/man-pages/man2/fsync.2.html).
+8. **Repeatable delivery:** run the existing native suite on Windows and Linux
+   in CI with pinned dependencies and synthetic fixtures. Scope database and
+   AppServer acceptance separately. Record the copyright holders' license
+   decision and third-party notices before distributing releases.
+   [Native runner](../scripts/test-hbbridge.ps1) · [Licensing](licensing.md).
 
-Relevant tasks already exist in [TODO](../TODO.md); concrete scope and acceptance
-belong to a future WIP package. No change to the SQL password-rotation decision
-or to the generic hbBridge/application-addon boundary is implied.
+The [SQL concurrency proposal](../TODO.md#future-package-sql-concurrency)
+belongs to a separate WIP. Baseline measurements precede a prototype, and
+the SQLMIX route retains its lifecycle lock.
