@@ -733,6 +733,28 @@ testado; somente versões e capacidades efetivamente implementadas são anunciad
 - [ ] Ampliar homologação para PostgreSQL (`sddpg`/`hbpgsql`) e MySQL/MariaDB
   (`sddmy`), registrando diferenças dos conectores e bibliotecas cliente.
 
+### Pacote futuro: concorrência SQL
+
+- [ ] Medir a espera pelo `s_hSQLMutex`, o tempo de SQL e a latência total
+  com chamadas sobrepostas no mesmo perfil e em perfis independentes.
+  Preservar o mutex do ciclo SQLMIX. Usar fixtures válidas de `SELECT` único
+  e comparar vazão, p50 e p95 com resultados equivalentes.
+- [ ] Prototipar um executor direto opcional para `RPCRDD.QueryTyped` com
+  perfil SQLite em arquivo e conexão própria por chamada. Reusar a conversão
+  tipada e liberar o bloqueio da VM do Harbour apenas em operações bloqueantes
+  com dados nativos de propriedade definida. Preservar bindings, tipos, NULL,
+  totais, envelopes e o ciclo por chamada de `:memory:`. Deixar o modo de
+  journal na configuração do banco.
+- [ ] Validar MSSQL em Windows e Linux. Preservar a política de pooling do
+  processo, a limpeza de sessão, os timeouts e a resolução de perfis
+  protegidos. Avaliar limites de admissão por perfil e total, com `SQL_BUSY`
+  estruturado antes do envio. Verificar parada, saturação, recuperação e
+  progresso do GC e das chamadas independentes.
+- [ ] Estender `RPCRDD.Query` e `RPCRDD.Execute` após testes próprios de
+  equivalência. Incluir temporárias do Protheus, linhas afetadas e resultados
+  após envio. Preservar `HBBRIDGE/1`, contratos dos clientes e regras de
+  repetição de DML. [Revisão operacional](docs/operational-review.pt-BR.md).
+
 ### DBF e arquivos nativos
 
 - [ ] Habilitar diretório raiz e acesso `net:` para RDDs nativos no cliente Harbour.

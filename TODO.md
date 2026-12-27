@@ -520,6 +520,28 @@ per-value limits; tested slow-consumer/invalid-decode/disconnect behavior.
 - [ ] Explicit transaction scope/commit/rollback/failure, isolated connections/
   workareas, reuse/concurrency/batch lifecycle. No implicit Protheus rule/lock.
 
+### Future package: SQL concurrency
+
+- [ ] Measure wait for `s_hSQLMutex`, SQL execution and end-to-end latency
+  with overlapping calls on the same profile and on independent profiles.
+  Keep the lifecycle lock on the SQLMIX route. Use valid single `SELECT`
+  fixtures and compare throughput, p50 and p95 with equivalent results.
+- [ ] Prototype an opt-in direct executor for `RPCRDD.QueryTyped` with a
+  file-backed SQLite profile and an owned connection per call. Reuse typed
+  conversion. Release the Harbour VM lock only around blocking calls that
+  use native-owned data. Preserve bindings, types, NULL, page totals, wire
+  envelopes and per-call `:memory:` semantics. Leave the journal mode to
+  database configuration.
+- [ ] Validate MSSQL on Windows and Linux. Preserve the existing process
+  pooling policy, session cleanup, timeouts and protected profile handling.
+  Evaluate per-profile and total admission bounds and a structured `SQL_BUSY`
+  before submission. Verify shutdown/drain, saturation, recovery and
+  continued progress of independent requests and the GC.
+- [ ] Extend to `RPCRDD.Query` and `RPCRDD.Execute` after separate parity tests.
+  Include Protheus-owned temporary tables, affected rows and outcomes after
+  submission. Keep `HBBRIDGE/1`, client contracts and DML retry rules.
+  [Operational review](docs/operational-review.md).
+
 ### DBF and VF IO
 
 - [ ] Root/net: native RDD access; DBF/index/memo open/read/seek/write/lock/
