@@ -873,9 +873,10 @@ novas extensões entram conforme a necessidade e os resultados medidos.
   a rejeição tardia de versões antigas e a parada após a descarga. Documentar
   a atualização, a reversão e as condições que justificam isolamento por processo.
   [Ciclo de vida dos HRBs](docs/addon-publication.pt-BR.md#substituir-ou-restaurar-um-hrb-publicado).
-- [ ] Documentar separadamente Zig como toolchain e como linguagem das extensões.
-- [ ] Formalizar ABI C versionada: ponteiro + tamanho, propriedade/liberação,
-  erros, alinhamento, concorrência e ciclo de vida dos resultados.
+- [x] Distinguir Zig como toolchain e linguagem das extensões. Definir e
+  verificar a ABI C numérica v1 com ponteiro e tamanho em bytes, status de
+  largura fixa, alinhamento, propriedade, tempo de vida e reentrância.
+  [ABI C nativa](docs/native-abi.pt-BR.md).
 - [ ] Manter bibliotecas vinculadas no build inicial. Avaliar bibliotecas dinâmicas
   quando atualização independente justificar ABI e ciclo de carga próprios, evitando
   duplicação incompatível do runtime Harbour; processo separado exige caso de isolamento.

@@ -48,7 +48,7 @@ try {
     $executable = $target + $toolchain.ExecutableExtension
     & $toolchain.Hbmk2 "-comp=$($toolchain.Compiler)" -hbexe -mt -gtstd -w3 -es2 `
         tests/probes/hbbridge.json.benchmark.hb (Join-Path $runRoot 'baseline.c') `
-        (Join-Path $runRoot 'optimized.c') src/c/hbbridge.time.c -Lzig-out/lib -lhbbridge_zig `
+        (Join-Path $runRoot 'optimized.c') src/c/hbbridge.time.c -Iincludes -Lzig-out/lib -lhbbridge_zig `
         "-o$target" "-workdir=$(Join-Path $runRoot 'build')"
     if ($LASTEXITCODE -ne 0) { throw 'JSON benchmark build failed.' }
     $info = [Diagnostics.ProcessStartInfo]::new()

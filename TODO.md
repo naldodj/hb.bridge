@@ -635,8 +635,10 @@ and Oracle require their own evidence.
   late rejection of old snapshots and graceful stop after unload. Document
   deployment, rollback and the conditions that warrant process isolation.
   [HRB lifecycle](docs/addon-publication.md#replace-or-roll-back-a-published-hrb).
-- [ ] Distinguish Zig toolchain from extension language; versioned C ABI
-  pointer+length/ownership/free/errors/alignment/threading/result lifetime.
+- [x] Distinguish the Zig toolchain from the extension language. Define and
+  verify the numeric C ABI v1 with pointer and byte lengths, fixed-width status,
+  alignment, caller ownership, result lifetime and reentrant execution.
+  [Native C ABI](docs/native-abi.md).
 - [ ] Static libraries first; dynamic libraries only for justified independent
   update/ABI lifecycle, avoiding duplicate incompatible Harbour runtimes. Any
   adopted native-addon execution must be validated on both Windows and Linux.
