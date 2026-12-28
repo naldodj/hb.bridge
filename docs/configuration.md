@@ -446,7 +446,9 @@ failure/clock/type scenarios remain pending.
 credential reference, a plaintext username/password, or a raw ODBC connection
 string. Integrated authentication uses the server process identity. AppServer
 uses `SQLProfile` to select a database profile. The [credential contract](credentials.md#structured-sql-credential-contract)
-defines the protected profile and file-key settings.
+defines the protected profile and file-key settings. To use an existing key
+for multiple profiles, follow the
+[setup and testing guide](credentials.md#configure-protected-mssql-profiles).
 
 This database boundary does not eliminate other client secrets: AppServer's
 `HTTPToken` is currently plaintext too. The same provider design must cover

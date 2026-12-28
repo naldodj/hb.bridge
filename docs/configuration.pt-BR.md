@@ -472,7 +472,9 @@ com argumentos omitidos, Linux e falhas/relógio/tipos ampliados permanecem pend
 de credencial cifrada, usuário/senha em texto aberto ou string de conexão ODBC.
 A autenticação integrada usa a identidade do processo servidor. O AppServer
 usa `SQLProfile` para selecionar o perfil. O [contrato de credenciais](credentials.pt-BR.md#contrato-de-credencial-sql-estruturada)
-define as configurações do perfil protegido e da chave em arquivo.
+define as configurações do perfil protegido e da chave em arquivo. Para
+usar uma chave existente em mais de um perfil, siga o
+[roteiro de configuração e teste](credentials.pt-BR.md#configurar-perfis-mssql-protegidos).
 
 Essa separação do banco não elimina outros segredos cliente: `HTTPToken` no
 AppServer também está em texto aberto. O mesmo desenho de provedores deve
