@@ -2,13 +2,109 @@
 
 [English](credentials.md)
 
-A configuração aceita campos MSSQL estruturados ou `connectionString` ODBC.
-Na autenticação SQL estruturada é possível usar uma referência cifrada com
-chave em arquivo separado ou a forma existente `Username`/`Password` em texto
-aberto. A autenticação integrada omite credenciais SQL. O editor local e seu
-comando de teste de conexão ainda não foram implementados; textos de exemplo
-não são credenciais cifradas válidas. Protheus envia o alias do perfil e a
-consulta, sem credenciais de banco. Elas pertencem ao servidor hbBridge.
+A configuração aceita perfis MSSQL com credencial protegida, com
+`Username`/`Password` no perfil, com autenticação integrada ou com uma
+string ODBC. O Protheus envia o alias e a consulta. O hbBridge resolve a
+credencial na máquina do servidor.
+
+Para seguir o padrão de um perfil que já usa `Credential`, comece pelo
+[roteiro abaixo](#configurar-perfis-mssql-protegidos). Para trocar a senha de
+um perfil já protegido, consulte a atualização local no
+[Windows](#atualização-local-de-senha-no-windows) ou no
+[Linux](#atualização-local-de-senha-no-linux).
+
+## Configurar perfis MSSQL protegidos
+
+O perfil `MSSQL/pData` serve de referência para `MSSQL/P1212610` e
+`MSSQL/P1212510`. Cada perfil a proteger precisa de sua própria seção
+`[Credential/...]` e de um envelope cifrado para aquele alias. As duas
+credenciais podem usar a mesma chave em arquivo de `MSSQL/pData`. O mesmo
+usuário SQL pode atender os dois perfis se tiver acesso aos dois bancos.
+
+| Seção | Conteúdo |
+| --- | --- |
+| `[SQL/<alias>]` | Parâmetros da conexão. `Credential` aponta para o nome da seção `[Credential/...]`. |
+| `[Credential/<id>]` | `User` é o login SQL. `KeyId` aponta para `[Key/...]`. `Password` recebe o envelope `enc:v1:` próprio do perfil. |
+| `[Key/<id>]` | `Provider=file` e `Location` identificam o arquivo de chave mestra. Várias credenciais podem usar esse `KeyId`. |
+
+### Preparar a configuração
+
+1. Abra uma cópia privada do INI. Siga o `Credential` de `MSSQL/pData` até
+   a seção correspondente e anote seu `KeyId`. Use a seção `[Key/...]` que já
+   existe. Se `Location` for relativo, mantenha a cópia no mesmo diretório
+   controlado ou use o caminho absoluto da chave na cópia de teste.
+2. Nos dois perfis a proteger, preserve `Driver`, `Authentication=sql`, DSN ou
+   servidor, banco, opções de TLS e timeouts. Substitua as linhas
+   `Username` e `Password` dos perfis por `Credential=<id>`, com um ID
+   distinto para cada perfil. Use o nome do login SQL em `User` na seção
+   de credencial correspondente.
+3. Use um envelope gerado para o alias exato, o ID da credencial, o `KeyId`
+   e o `User` do perfil. Preserve maiúsculas e minúsculas. O envelope de
+   `MSSQL/pData` só é válido no contexto em que foi gerado, mesmo que os
+   outros perfis usem a mesma senha.
+
+No exemplo, edite as seções `[SQL/...]` existentes e acrescente apenas as
+seções `[Credential/...]`. Substitua os valores entre `<` e `>` pelos da
+instalação. Preserve os demais campos de conexão de cada perfil.
+
+```ini
+[SQL/MSSQL/P1212610]
+Authentication=sql
+Credential=sql-p1212610
+
+[SQL/MSSQL/P1212510]
+Authentication=sql
+Credential=sql-p1212510
+
+[Credential/sql-p1212610]
+User=<login SQL do P1212610>
+KeyId=<KeyId existente usado pelo MSSQL/pData>
+Password=<envelope enc:v1: gerado para MSSQL/P1212610 e sql-p1212610>
+
+[Credential/sql-p1212510]
+User=<login SQL do P1212510>
+KeyId=<KeyId existente usado pelo MSSQL/pData>
+Password=<envelope enc:v1: gerado para MSSQL/P1212510 e sql-p1212510>
+```
+
+**Primeiro cadastro.** A CLI atual cria o arquivo de chave, testa uma
+credencial salva e atualiza a senha de uma credencial protegida existente.
+Ainda falta um comando para cadastrar o primeiro envelope. A geração
+inicial requer um provisionador local que use o
+[serviço interno de credenciais](../src/hb/services/hbbridge.credentials.hb).
+Se você ainda não tem os dois envelopes, mantenha os perfis existentes até
+concluir o provisionamento. `--credential-update` exige um envelope que já
+possa ser autenticado.
+
+### Testar antes de ativar
+
+Use `--config-info` para conferir se o INI é aceito. Depois teste cada perfil
+com `--credential-test`, que resolve a chave, decifra a senha e faz login no
+MSSQL para executar `SELECT 1 AS ID`. O comando retorna `PASS` ou `FAIL` e
+roda sem abrir listeners. Execute com a mesma identidade do serviço hbBridge
+para conferir o acesso à chave e ao DSN ODBC.
+
+No PowerShell, a partir da raiz do projeto ou com o caminho do executável
+instalado, informe o caminho da cópia que deseja validar. O exemplo usa
+`C:\tmp\hbBridge.ini` quando os perfis protegidos já estão completos.
+
+```powershell
+$exe = '.\out\hbbridge.exe'
+$ini = 'C:\tmp\hbBridge.ini'
+& $exe --config-info "-config=$ini"
+& $exe --credential-test "--config=$ini" '--profile=MSSQL/pData'
+& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212610'
+& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212510'
+```
+
+Se `MSSQL/pData` passar e um perfil novo falhar, confira primeiro o alias,
+o ID, o login e o `KeyId` usados ao gerar o envelope. Em seguida, confira o
+DSN, o banco e as permissões do login. No Windows, o DSN deve estar
+disponível para o processo na arquitetura correspondente ao executável.
+Ative a configuração após os testes e reinicie o hbBridge para carregá-la.
+[Administrador de fontes de dados ODBC](https://learn.microsoft.com/en-us/sql/odbc/admin/odbc-data-source-administrator).
+
+## Permissões do arquivo de chave
 
 O provedor local Harbour/C/Zig está ligado ao caminho SQL estruturado. No Windows,
 45 verificações passaram com DACL protegida; outras 45 passaram como root no
@@ -404,6 +500,12 @@ e NETIO exigem aceites separados. Esta é uma evolução posterior, não um
 pré-requisito da entrega atual do provedor local de credenciais SQL.
 
 ## Utilitário de administração
+
+Para uso diário, veja o [roteiro inicial](#configurar-perfis-mssql-protegidos)
+e as condições da atualização local no
+[Windows](#atualização-local-de-senha-no-windows) e no
+[Linux](#atualização-local-de-senha-no-linux). As provas de publicação abaixo
+registram os limites dos candidatos nas respectivas etapas de validação.
 
 Para criar localmente uma chave aleatória do provedor de arquivos:
 

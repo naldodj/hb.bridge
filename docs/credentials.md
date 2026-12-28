@@ -2,13 +2,105 @@
 
 [Português](credentials.pt-BR.md)
 
-Configuration supports structured MSSQL fields or an ODBC `connectionString`.
-Structured SQL authentication can use a protected credential reference with a
-separate file key, or the existing plaintext `Username`/`Password` form.
-Integrated authentication omits SQL credentials. The local credential editor
-and its connection-test command are not implemented yet; placeholders are not
-valid encrypted values. Protheus sends the profile alias and query, not database
-credentials. These credentials belong to the hbBridge server installation.
+MSSQL profiles support a protected credential reference, `Username`/`Password`
+in the profile, integrated authentication or an ODBC connection string.
+Protheus sends the alias and query. hbBridge resolves credentials on the
+server machine.
+
+To follow the pattern of a profile that already uses `Credential`, start with
+the [setup guide below](#configure-protected-mssql-profiles). To replace the
+password of an already protected profile, see local updates on
+[Windows](#local-password-update-on-windows) or [Linux](#local-password-update-on-linux).
+
+## Configure protected MSSQL profiles
+
+Use `MSSQL/pData` as the reference for `MSSQL/P1212610` and `MSSQL/P1212510`.
+Each profile being protected needs its own `[Credential/...]` section and a password
+envelope generated for that alias. Both credentials can use the same key
+file as `MSSQL/pData`. The same SQL login can serve both profiles if it
+has access to both databases.
+
+| Section | Contents |
+| --- | --- |
+| `[SQL/<alias>]` | Connection settings. `Credential` points to the name of a `[Credential/...]` section. |
+| `[Credential/<id>]` | `User` is the SQL login. `KeyId` points to `[Key/...]`. `Password` holds the profile's `enc:v1:` envelope. |
+| `[Key/<id>]` | `Provider=file` and `Location` identify the master key file. Multiple credentials can use this `KeyId`. |
+
+### Prepare the configuration
+
+1. Open a private copy of the INI. Follow the `Credential` in `MSSQL/pData`
+   to its section and note its `KeyId`. Use the existing `[Key/...]` section.
+   If `Location` is relative, keep the copy in the same controlled directory
+   or use the absolute key path in the test copy.
+2. In both profiles, preserve `Driver`, `Authentication=sql`, the DSN
+   or server, database, TLS settings and timeouts. Replace the profile's
+   `Username` and `Password` lines with `Credential=<id>`, using a distinct
+   ID for each profile. Put the SQL login name in `User` in its credential
+   section.
+3. Use an envelope generated for the exact profile alias, credential ID,
+   `KeyId` and `User`. Preserve their case. The `MSSQL/pData` envelope is
+   valid only in the context for which it was generated, even when the
+   other profiles use the same password.
+
+In the example, edit the existing `[SQL/...]` sections and add just the new
+`[Credential/...]` sections. Substitute the values in angle brackets and
+retain the rest of each profile's connection settings.
+
+```ini
+[SQL/MSSQL/P1212610]
+Authentication=sql
+Credential=sql-p1212610
+
+[SQL/MSSQL/P1212510]
+Authentication=sql
+Credential=sql-p1212510
+
+[Credential/sql-p1212610]
+User=<P1212610 SQL login>
+KeyId=<existing KeyId used by MSSQL/pData>
+Password=<enc:v1: envelope generated for MSSQL/P1212610 and sql-p1212610>
+
+[Credential/sql-p1212510]
+User=<P1212510 SQL login>
+KeyId=<existing KeyId used by MSSQL/pData>
+Password=<enc:v1: envelope generated for MSSQL/P1212510 and sql-p1212510>
+```
+
+**First enrollment.** The current CLI creates a key file, tests a saved
+credential and changes the password of an existing protected credential.
+First enrollment has no CLI command yet. It requires a local tool using the
+[internal credential service](../src/hb/services/hbbridge.credentials.hb).
+Keep the existing profiles until the two envelopes are provisioned.
+`--credential-update` requires an envelope that already authenticates.
+
+### Test before activating
+
+Use `--config-info` to check that the INI is accepted. Then use
+`--credential-test` for each profile. It resolves the key, decrypts the
+password, and logs in to MSSQL to execute `SELECT 1 AS ID`. The command returns
+`PASS` or `FAIL` without opening listeners. Run it under the hbBridge service
+identity to verify access to the key and ODBC DSN.
+
+In PowerShell, start at the project root or provide the installed executable
+path. Set the INI path to the copy being validated. The example uses
+`C:\tmp\hbBridge.ini` after the protected profiles are complete.
+
+```powershell
+$exe = '.\out\hbbridge.exe'
+$ini = 'C:\tmp\hbBridge.ini'
+& $exe --config-info "-config=$ini"
+& $exe --credential-test "--config=$ini" '--profile=MSSQL/pData'
+& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212610'
+& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212510'
+```
+
+If `MSSQL/pData` passes and a new profile fails, first check the alias, ID,
+login and `KeyId` used to generate its envelope. Then check the DSN, database
+and login permissions. On Windows the DSN must be available to the process
+at the executable's bitness. Activate the configuration after testing and
+restart hbBridge to load it. [ODBC Data Source Administrator](https://learn.microsoft.com/en-us/sql/odbc/admin/odbc-data-source-administrator).
+
+## Key file permissions
 
 The Harbour/C/Zig local provider is connected to the structured SQL path. The first
 45 checks passed on Windows with a protected DACL; 45 also passed as root on
@@ -400,6 +492,11 @@ HTTP, TCP and NETIO protections require separate validation. This is later work,
 not a prerequisite for the current local SQL credential-provider slice.
 
 ## Management utility
+
+For day-to-day operation, see the [setup guide](#configure-protected-mssql-profiles)
+and the local update requirements on [Windows](#local-password-update-on-windows)
+and [Linux](#local-password-update-on-linux). The publication probes below
+record the limits of each candidate at its validation stage.
 
 Create a new random file-provider key locally:
 
