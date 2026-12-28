@@ -16,6 +16,18 @@ PROCEDURE HBBridgeJSONTests( nFailures, nChecks )
     cUnicode := hb_HexToStr( "C3A7E6BCA2F09F9880" )
 
     hb_cdpSelect( "UTF8EX" )
+    M1Assert( HBBridgeJSONTestNativeContract(), "Native number ABI v1 constants and status width", @nFailures, @nChecks )
+    M1Assert( HBBridgeJSONTestNativeParse(), ;
+        "Native number ABI v1 bounded slice, signed zero and invalid arguments", @nFailures, @nChecks )
+    FOR EACH cInvalid IN { "1e999", "1e-999", "nan", "1e+", "1" + Chr( 0 ) + "2" }
+        M1Assert( HBBridgeJSONTestNativeInvalid( cInvalid ), ;
+            "Native number ABI v1 parse preserves output on error " + hb_StrToHex( cInvalid ), @nFailures, @nChecks )
+    NEXT
+    FOR EACH cBits IN { "7FF0000000000000", "7FF8000000000000" }
+        M1Assert( HBBridgeJSONTestNativeFormatErrors( HBBridgeJSONTestDouble( cBits ) ), ;
+            "Native number ABI v1 format errors preserve storage and length " + cBits, @nFailures, @nChecks )
+    NEXT
+    NativeNumberThreads( @nFailures, @nChecks )
     hCases := { "fraction" => "405EDD3A92A30553", "negative" => "C05EDD3A92A30553", ;
         "tenth" => "3FB999999999999A", "digits" => "3FF3C0CA428C59FB", ;
         "small" => "3BC79CA10C924223", "large" => "4415AF1D78B58C40", ;
@@ -23,6 +35,8 @@ PROCEDURE HBBridgeJSONTests( nFailures, nChecks )
         "maxFinite" => "7FEFFFFFFFFFFFFF", "negativeZero" => "8000000000000000" }
     FOR EACH cBits IN hCases
         xValue := HBBridgeJSONTestDouble( cBits )
+        M1Assert( HBBridgeJSONTestNativeRoundTrip( xValue ), ;
+            "Native number ABI v1 exact fit and binary64 round trip " + cBits:__enumKey(), @nFailures, @nChecks )
         cJSON := HBBridgeJSONEncode( { "value" => xValue } )
         nConsumed := HBBridgeJSONDecode( cJSON, @xDecoded )
         M1Assert( HBBridgeJSONComplete( cJSON, nConsumed ) .AND. ;
@@ -80,3 +94,54 @@ PROCEDURE HBBridgeJSONTests( nFailures, nChecks )
     hb_cdpSelect( cPrevious )
 
 RETURN
+
+STATIC PROCEDURE NativeNumberThreads( nFailures, nChecks )
+
+    LOCAL aThreads := {}
+
+    LOCAL hReady := hb_mutexCreate(), hStart := hb_mutexCreate(), hThread
+
+    LOCAL lResult, lJoined
+
+    LOCAL nWorker, nThreads
+
+    FOR nWorker := 1 TO 2
+        hThread := hb_threadStart( 0, @NativeNumberWorker(), hReady, hStart, nWorker )
+        IF ! Empty( hThread )
+            AAdd( aThreads, hThread )
+        ENDIF
+    NEXT
+    nThreads := Len( aThreads )
+    M1Assert( nThreads == 2 .AND. hb_mutexSubscribe( hReady, 2 ) .AND. hb_mutexSubscribe( hReady, 2 ), ;
+        "Native number ABI v1 both workers reach the start barrier", @nFailures, @nChecks )
+    FOR nWorker := 1 TO nThreads
+        hb_mutexNotify( hStart, .T. )
+    NEXT
+    IF nThreads > 0
+        M1Assert( hb_threadWait( aThreads, 5, .T. ) == nThreads, ;
+            "Native number ABI v1 workers finish within five seconds", @nFailures, @nChecks )
+    ENDIF
+    FOR EACH hThread IN aThreads
+        lResult := .F.
+        lJoined := hb_threadWait( hThread, 0 ) != 0 .AND. hb_threadJoin( hThread, @lResult )
+        M1Assert( lJoined .AND. lResult == .T., ;
+            "Native number ABI v1 independent worker buffers " + hb_ntos( hThread:__enumIndex() ), @nFailures, @nChecks )
+    NEXT
+
+RETURN
+
+STATIC FUNCTION NativeNumberWorker( hReady, hStart, nWorker )
+
+    LOCAL nBase := nWorker * 100000, nSample
+
+    hb_mutexNotify( hReady, .T. )
+    IF ! hb_mutexSubscribe( hStart, 5 )
+        RETURN .F.
+    ENDIF
+    FOR nSample := 1 TO 1024
+        IF ! HBBridgeJSONTestNativeRoundTrip( nBase + nSample * 0.125 )
+            RETURN .F.
+        ENDIF
+    NEXT
+
+RETURN .T.

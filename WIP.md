@@ -2,28 +2,29 @@
 
 [Português](WIP.pt-BR.md) · [Roadmap](TODO.md) · [Acceptance](docs/acceptance.md)
 
-## Package 012 — Published HRB lifecycle
+## Package 013 — Versioned native ABI
 
-Verify replacement, cache expiry and unload while published addons are in
-use. Document deployment and the conditions that warrant process isolation.
+Distinguish the build toolchain from the language used to implement native
+extensions. Define the first versioned C ABI for the existing numeric codec.
 
-- [x] H01 — Verify replacement during an active call with the cache enabled
-  and disabled, and ensure a late cache rejection preserves a newer snapshot.
-- [x] H02 — Verify unload after an execution error and graceful stop with an
-  active published addon over loopback Protheus TCP.
-- [x] H03 — Run the native suites on Windows and WSL2 and document the
-  deployment and process isolation decision.
+- [x] I01 — Document the C ABI version, pointer and length conventions,
+  statuses, alignment, ownership, lifetime and threading.
+- [x] I02 — Use v1 in the shared JSON codec and verify the contract from C
+  with independent buffers, including concurrent calls and error paths.
+- [x] I03 — Run the native suites on Windows and WSL2 and record the results.
 
-The native suite (`scripts/test-hbbridge.ps1`) passed with 1,183 checks on
-Windows and 1,187 on WSL2, with zero failures. An active call completed on
-the original HRB while a second call executed the replacement in both cache
-modes. Late rejection preserved the replacement snapshot. Protheus TCP stop
-closed admission, drained the active worker and returned after HRB unload.
-The exit observer uses an HRB without module statics so VM reuse cannot
-suppress the observation. See [replacement and rollback](docs/addon-publication.md#replace-or-roll-back-a-published-hrb).
+The Zig 0.16.0 codec passed all three unit tests on Windows and WSL2. The
+native suite passed 1,206 checks on Windows and 1,210 on WSL2, with zero
+failures. The C fixture exercised length-bounded reads, exact-fit writes,
+binary64 round trips including signed zero and unchanged outputs on errors.
+Two Harbour workers ran 1,024 rounds each with independent buffers.
+The standalone JSON benchmark smoke run produced byte-identical results
+between serializer variants on both platforms.
+See the [native ABI contract](docs/native-abi.md).
 
 ## Previous packages
 
+- [012 — Published HRB lifecycle](docs/validation/package-012.md)
 - [011 — Addon directory policy](docs/validation/package-011.md)
 - [010 — Published addon metadata](docs/validation/package-010.md)
 - [009 — Upstream NETIO RPC modules](docs/validation/package-009.md)

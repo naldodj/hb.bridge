@@ -3,11 +3,8 @@
 #include "hbapiitm.h"
 #include "hbapicdp.h"
 #include "hbjson.h"
+#include "hbbridge.native.abi.h"
 #include <string.h>
-#include <stdbool.h>
-
-extern HB_SIZE HBBridgeNumberFormat( double value, char * output, HB_SIZE capacity );
-extern bool HBBridgeNumberParse( const char * input, HB_SIZE length, double * output );
 
 typedef struct
 {
@@ -102,12 +99,13 @@ static HB_BOOL HBBridgeJSONWrite( PHB_ITEM value, HBBridgeJSONBuffer * buffer )
     }
     else if( HB_IS_NUMERIC( value ) )
     {
-        char shortest[ 64 ];
+        char shortest[ HBBRIDGE_NATIVE_NUMBER_BUFFER_V1 ];
 
         double number = hb_itemGetND( value ), parsed;
 
-        HB_SIZE size = HBBridgeNumberFormat( number, shortest, sizeof( shortest ) );
-        if( size == 0 )
+        size_t size;
+
+        if( HBBridgeNumberFormatV1( number, shortest, sizeof( shortest ), &size ) != HBBRIDGE_NATIVE_OK )
             return HB_FALSE;
         else
         {
@@ -120,7 +118,7 @@ static HB_BOOL HBBridgeJSONWrite( PHB_ITEM value, HBBridgeJSONBuffer * buffer )
              * actual double. Zero decimal metadata must not truncate FLOAT.
              * Compare bits so that negative zero remains negative zero. */
             if( ( fixedSize <= 18 || strchr( fixed, '.' ) != NULL ) &&
-                HBBridgeNumberParse( fixed, fixedSize, &parsed ) &&
+                HBBridgeNumberParseV1( fixed, fixedSize, &parsed ) == HBBRIDGE_NATIVE_OK &&
                 memcmp( &number, &parsed, sizeof( number ) ) == 0 )
                 HBBridgeJSONAppend( buffer, fixed, fixedSize );
             else
@@ -271,7 +269,7 @@ static HB_BOOL HBBridgeJSONNumber( HBBridgeJSONReader * reader, PHB_ITEM value )
         }
         /* A JSON -0 token is a binary64 negative zero, not integer zero. */
     }
-    if( ! HBBridgeNumberParse( reader->data + start, reader->position - start, &number ) )
+    if( HBBridgeNumberParseV1( reader->data + start, reader->position - start, &number ) != HBBRIDGE_NATIVE_OK )
         return HB_FALSE;
     decimals = fraction > 65535 ? 65535 : ( int ) fraction;
     decimals -= exponentSign * exponent;

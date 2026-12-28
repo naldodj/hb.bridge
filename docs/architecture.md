@@ -80,6 +80,10 @@ loading lifecycle justify it. A separate process may isolate a specific
 workload. Neither is required to embed NETIO. Database connectors and installed
 ODBC drivers remain dependencies of their selected profiles/builds.
 
+The binary64 codec uses versioned C symbols linked into the host. The
+[native ABI contract](native-abi.md) records buffers, statuses, ownership and
+threading and distinguishes the Zig build toolchain from the extension code.
+
 `HBBRIDGE/1` belongs to the Protheus endpoint; Harbour clients use the separate
 native NETIO endpoint. Changing a TLPP client's port from 1512 to 2941 does not
 make it a NETIO client. Sharing a port would require explicit multiplexing and

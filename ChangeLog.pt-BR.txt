@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-27 18:15 UTC naldodj (Versionar a ABI C numérica)
+  + Adotar comprimentos explícitos em bytes e status de largura fixa para
+    conversão binary64. Verificar propriedade e reentrância a partir do C.
+
 2026-12-27 10:22 UTC naldodj (Validar a substituição e a parada de HRBs publicados)
   + Cobrir troca com e sem cache, rejeição tardia, descarga após erro de
     execução e parada coordenada com addon ativo.

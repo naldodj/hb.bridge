@@ -1,0 +1,58 @@
+# ABI C nativa v1
+
+[English](native-abi.md) · [Arquitetura](architecture.pt-BR.md) · [Cabeçalho](../includes/hbbridge.native.abi.h)
+
+## Toolchain e linguagem de implementação
+
+O toolchain Zig fixado gera a biblioteca estática `hbbridge_zig` com
+`zig build`. O perfil gerenciado do Windows também usa Zig para compilar e
+vincular o C gerado pelo Harbour e os adaptadores C. No Linux, `hbmk2` pode
+usar o perfil GCC gerenciado enquanto Zig compila a biblioteca Zig. Veja as
+[dependências de compilação](dependencies.pt-BR.md#seleção-de-compilador-no-linux).
+
+Zig implementa o codec binary64 na biblioteca estática. O adaptador C do
+Harbour converte valores da VM e chama o codec pela convenção de chamada C
+da plataforma. Chamadores C e C++ com alvo compatível usam o mesmo cabeçalho
+e ABI. A versão abrange esses símbolos nativos. Os contratos dos serviços e
+o enquadramento `HBBRIDGE/1` têm versões próprias. [Interoperabilidade C no Zig](https://ziglang.org/documentation/0.16.0/#Exporting-a-C-Library).
+
+## Interface e propriedade dos resultados
+
+O cabeçalho declara `HBBRIDGE_NATIVE_ABI_VERSION` e os símbolos versionados
+`HBBridgeNumberFormatV1` e `HBBridgeNumberParseV1`. Mudanças incompatíveis
+exigem uma nova versão e novos símbolos. `HBBridgeNativeStatus` é um inteiro
+de 32 bits com sinal. Comprimentos e capacidades são `size_t` no C e `usize`
+no Zig. O valor usa `double` de C nos alvos IEEE 754 binary64 suportados.
+
+| Função | Resultado em caso de sucesso |
+| --- | --- |
+| `HBBridgeNumberFormatV1` | Grava notação científica ASCII com a menor mantissa que preserva o valor na reconversão e informa seu tamanho em bytes por `written`. O buffer pode ter a capacidade exata. A função grava os bytes do valor, sem terminador NUL. `HBBRIDGE_NATIVE_NUMBER_BUFFER_V1` comporta qualquer valor aceito. |
+| `HBBridgeNumberParseV1` | Lê o intervalo fornecido e grava um binary64 finito, preservando o zero com sinal. O chamador fornece o token numérico. O adaptador JSON verifica a gramática numérica de JSON antes de chamar a função. |
+
+O chamador possui as áreas de entrada e de saída e fornece intervalos legíveis
+ou graváveis para os tamanhos informados. Buffers de bytes usam alinhamento de
+um byte. As saídas `size_t *` e `double *` exigem alinhamento nativo. O buffer
+de destino ocupa uma área distinta de `written`, e `value` fica fora do
+intervalo de entrada. A entrada é emprestada ao codec pelo tempo da chamada. As
+saídas valem enquanto a memória do chamador estiver viva e podem ser usadas
+após o retorno. O codec deixa os ponteiros e as alocações sob propriedade do
+chamador, dispensando uma função de liberação pela ABI.
+
+## Status e concorrência
+
+| Código | Significado |
+| --- | --- |
+| `HBBRIDGE_NATIVE_OK` (0) | Resultados gravados. |
+| `HBBRIDGE_NATIVE_INVALID_ARGUMENT` (1) | Ponteiro obrigatório nulo ou comprimento zero no parser. |
+| `HBBRIDGE_NATIVE_BUFFER_TOO_SMALL` (2) | Capacidade de formatação menor que o resultado. |
+| `HBBRIDGE_NATIVE_INVALID_VALUE` (3) | Valor não finito na formatação ou falha no parser, estouro ou arredondamento de um valor não zero para zero. |
+
+Toda falha preserva o buffer e as variáveis de saída. As funções são
+reentrantes com áreas de saída independentes. Uma entrada imutável pode ser
+compartilhada entre threads. O codec opera com tipos nativos. A entrada na
+VM, a conversão e a publicação do resultado cabem ao adaptador C na thread
+do Harbour que o chamou. [Adaptador JSON](../src/c/hbbridge.json.c) · [Codec](../src/zig/runtime/hbbridge.number.zig).
+
+As verificações em `scripts/test-hbbridge.ps1` chamam a ABI vinculada
+estaticamente a partir de C, inclusive em workers Harbour. A mesma suíte
+cobre o codec JSON e os contratos dos transportes. [Fixture C](../tests/unit/hbbridge.json.fixture.c) · [Suíte nativa](../scripts/test-hbbridge.ps1).

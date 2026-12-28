@@ -84,6 +84,10 @@ separado poderá isolar alguma carga específica. Nenhuma dessas opções é
 necessária para incorporar NETIO. Conectores de banco e drivers ODBC instalados
 continuam como dependências dos perfis/builds escolhidos.
 
+O codec binary64 usa símbolos C versionados vinculados ao host. O
+[contrato da ABI nativa](native-abi.pt-BR.md) registra buffers, status,
+propriedade e concorrência e distingue o toolchain Zig do código da extensão.
+
 `HBBRIDGE/1` pertence ao endpoint Protheus; clientes Harbour usam o endpoint
 NETIO nativo separado. Alterar a porta do cliente TLPP de 1512 para 2941 não
 o torna cliente NETIO. Compartilhar porta exigiria multiplexação explícita e

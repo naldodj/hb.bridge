@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-27 18:15 UTC naldodj (Version the numeric C ABI)
+  + Adopt explicit byte lengths and fixed-width statuses for binary64
+    conversion. Test caller ownership and reentrancy from the C adapter.
+
 2026-12-27 10:22 UTC naldodj (Validate published HRB replacement and shutdown)
   + Cover replacement with and without the cache, late cache rejection,
     unload after an execution error and graceful stop of an active addon.

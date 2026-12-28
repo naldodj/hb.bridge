@@ -2,31 +2,29 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 012 — Ciclo de vida dos HRBs publicados
+## Pacote 013 — ABI nativa versionada
 
-Verificar a substituição, a expiração do cache e a descarga de addons
-publicados durante o uso. Documentar a atualização e as condições que
-justificam isolamento por processo.
+Distinguir o toolchain de compilação da linguagem das extensões nativas.
+Definir a primeira versão da ABI C para o codec numérico existente.
 
-- [x] H01 — Verificar a substituição com uma chamada ativa, com o cache
-  ligado e desligado, e conferir se uma rejeição tardia preserva os bytes
-  mais recentes.
-- [x] H02 — Verificar a descarga após erro de execução e a parada com um
-  addon publicado ativo via TCP Protheus em loopback.
-- [x] H03 — Rodar as suítes nativas no Windows e no WSL2 e documentar
-  a atualização e a decisão sobre isolamento por processo.
+- [x] I01 — Documentar versão, ponteiros e comprimentos, status,
+  alinhamento, propriedade, tempo de vida e concorrência da ABI C.
+- [x] I02 — Usar a v1 no codec JSON compartilhado e verificar o contrato
+  a partir de C, incluindo falhas e chamadas concorrentes com buffers próprios.
+- [x] I03 — Rodar as suítes nativas no Windows e no WSL2 e registrar o aceite.
 
-A suíte nativa (`scripts/test-hbbridge.ps1`) passou com 1.183 verificações
-no Windows e 1.187 no WSL2, sem falhas. Uma chamada ativa terminou no HRB
-original enquanto outra executou o substituto nos dois modos de cache.
-A rejeição tardia preservou os bytes do substituto. A parada do TCP Protheus
-encerrou a admissão, aguardou o worker ativo e retornou após a descarga.
-A fixture observa `EXIT` em um HRB sem variáveis `STATIC`, para que a VM
-execute o procedimento em cada descarga do teste.
-Veja [substituição e reversão](docs/addon-publication.pt-BR.md#substituir-ou-restaurar-um-hrb-publicado).
+O codec passou nos três testes unitários do Zig 0.16.0 no Windows e no WSL2.
+A suíte nativa passou com 1.206 verificações no Windows e 1.210 no WSL2,
+sem falhas. A fixture C verificou leitura pelo comprimento informado,
+escrita com capacidade exata, conversão binary64 com preservação inclusive
+do zero com sinal e saídas intactas em caso de erro. Dois workers Harbour
+executaram 1.024 rodadas cada com buffers próprios. O teste rápido do
+benchmark JSON produziu saídas idênticas byte a byte entre as duas variantes
+do serializador nos dois ambientes. Veja o [contrato da ABI nativa](docs/native-abi.pt-BR.md).
 
 ## Pacotes anteriores
 
+- [012 — Ciclo de vida dos HRBs publicados](docs/validation/package-012.pt-BR.md)
 - [011 — Política de diretórios dos addons](docs/validation/package-011.pt-BR.md)
 - [010 — Metadados dos addons publicados](docs/validation/package-010.pt-BR.md)
 - [009 — Módulos RPC do NETIO upstream](docs/validation/package-009.pt-BR.md)
