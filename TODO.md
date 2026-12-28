@@ -639,9 +639,10 @@ and Oracle require their own evidence.
   verify the numeric C ABI v1 with pointer and byte lengths, fixed-width status,
   alignment, caller ownership, result lifetime and reentrant execution.
   [Native C ABI](docs/native-abi.md).
-- [ ] Static libraries first; dynamic libraries only for justified independent
-  update/ABI lifecycle, avoiding duplicate incompatible Harbour runtimes. Any
-  adopted native-addon execution must be validated on both Windows and Linux.
+- [x] Select the exact static Zig archive at build time on Windows and Linux.
+  Verify executable dependencies and document the ABI, VM and lifecycle
+  requirements for a future independently updated native module.
+  [Static linkage](docs/native-abi.md#static-linkage-and-native-modules).
 - [ ] Replace demonstration NUL-string ABI with binary/large buffers/streams,
   VM entry rules and synchronized resource ownership; integrate hb_vf/hb_file
   buffers where needed.

@@ -2,28 +2,34 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 013 — ABI nativa versionada
+## Pacote 014 — Vinculação nativa estática
 
-Distinguir o toolchain de compilação da linguagem das extensões nativas.
-Definir a primeira versão da ABI C para o codec numérico existente.
+Vincular o runtime Zig pelo caminho exato do arquivo estático e verificar
+os executáveis no Windows e no Linux. Registrar as condições para
+vinculação dinâmica.
 
-- [x] I01 — Documentar versão, ponteiros e comprimentos, status,
-  alinhamento, propriedade, tempo de vida e concorrência da ABI C.
-- [x] I02 — Usar a v1 no codec JSON compartilhado e verificar o contrato
-  a partir de C, incluindo falhas e chamadas concorrentes com buffers próprios.
-- [x] I03 — Rodar as suítes nativas no Windows e no WSL2 e registrar o aceite.
+- [x] J01 — Selecionar o arquivo estático pelo caminho exato em
+  `hbbridge.hbm` e nos launchers que vinculam o runtime Zig separadamente.
+- [x] J02 — Verificar as entradas do linker, as importações do executável
+  e a inicialização isolada no Windows e no WSL2.
+- [x] J03 — Rodar as suítes nativas e documentar quando se justifica
+  carregar um módulo nativo separadamente.
 
-O codec passou nos três testes unitários do Zig 0.16.0 no Windows e no WSL2.
+Os builds x64 do produto com Zig 0.16.0 no Windows e GCC com Zig no WSL2
+usaram os caminhos exatos nos comandos de vinculação do `hbmk2 -trace`.
+O `PEReader` encontrou 21 importações no Windows e o `readelf -dW`, sete
+dependências no Linux, todas de bibliotecas da plataforma. Cada executável
+retornou sucesso para `--help` em um diretório contendo apenas o binário.
+
 A suíte nativa passou com 1.206 verificações no Windows e 1.210 no WSL2,
-sem falhas. A fixture C verificou leitura pelo comprimento informado,
-escrita com capacidade exata, conversão binary64 com preservação inclusive
-do zero com sinal e saídas intactas em caso de erro. Dois workers Harbour
-executaram 1.024 rodadas cada com buffers próprios. O teste rápido do
-benchmark JSON produziu saídas idênticas byte a byte entre as duas variantes
-do serializador nos dois ambientes. Veja o [contrato da ABI nativa](docs/native-abi.pt-BR.md).
+sem falhas, incluindo `Health` via C/Zig e a ABI numérica versionada. O
+teste rápido do benchmark JSON passou nos dois sistemas. O teste do
+provedor de credenciais no Windows também passou com 48 verificações
+sintéticas. [Vinculação estática](docs/native-abi.pt-BR.md#vinculação-estática-e-módulos-nativos).
 
 ## Pacotes anteriores
 
+- [013 — ABI nativa versionada](docs/validation/package-013.pt-BR.md)
 - [012 — Ciclo de vida dos HRBs publicados](docs/validation/package-012.pt-BR.md)
 - [011 — Política de diretórios dos addons](docs/validation/package-011.pt-BR.md)
 - [010 — Metadados dos addons publicados](docs/validation/package-010.pt-BR.md)

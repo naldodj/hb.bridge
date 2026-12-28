@@ -2,8 +2,8 @@
 -w3 -es2 -gc3
 -mt
 -head=full
--Lzig-out/lib
--lhbbridge_zig
+{win}zig-out/lib/hbbridge_zig.a
+{!win}zig-out/lib/libhbbridge_zig.a
 -lhbnetio
 -prgflag=-DHB_EXTERN
 -Isrc/c/third_party/zlib

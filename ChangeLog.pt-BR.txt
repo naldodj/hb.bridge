@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-28 10:28 UTC naldodj (Selecionar o arquivo estático Zig pelo caminho exato)
+  * Vincular o arquivo instalado no Windows e no Linux em builds comuns e
+    launchers independentes. Verificar importações e inicialização.
+
 2026-12-27 18:15 UTC naldodj (Versionar a ABI C numérica)
   + Adotar comprimentos explícitos em bytes e status de largura fixa para
     conversão binary64. Verificar propriedade e reentrância a partir do C.

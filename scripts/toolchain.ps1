@@ -99,6 +99,7 @@ function Resolve-HBBridgeToolchain {
         Hbmk2 = $hbmk2
         Hbrun = $hbrun
         Zig = [System.IO.Path]::GetFullPath($ZigPath)
+        ZigArchiveName = if ($IsWindows) { 'hbbridge_zig.a' } else { 'libhbbridge_zig.a' }
         Compiler = $profile.Compiler
         Profile = $profile.Name
         HarbourPlatform = $profile.Platform
