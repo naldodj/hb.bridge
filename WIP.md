@@ -2,28 +2,33 @@
 
 [Português](WIP.pt-BR.md) · [Roadmap](TODO.md) · [Acceptance](docs/acceptance.md)
 
-## Package 013 — Versioned native ABI
+## Package 014 — Static native linkage
 
-Distinguish the build toolchain from the language used to implement native
-extensions. Define the first versioned C ABI for the existing numeric codec.
+Link the Zig runtime by its exact archive path and verify the resulting
+Windows and Linux executables. Record the conditions for dynamic linkage.
 
-- [x] I01 — Document the C ABI version, pointer and length conventions,
-  statuses, alignment, ownership, lifetime and threading.
-- [x] I02 — Use v1 in the shared JSON codec and verify the contract from C
-  with independent buffers, including concurrent calls and error paths.
-- [x] I03 — Run the native suites on Windows and WSL2 and record the results.
+- [x] J01 — Select the exact static archive in `hbbridge.hbm` and standalone
+  launchers that link the Zig runtime.
+- [x] J02 — Validate the linker inputs, executable imports and isolated
+  startup on Windows and WSL2.
+- [x] J03 — Run the native suites and document when a separately loaded
+  native module would be justified.
 
-The Zig 0.16.0 codec passed all three unit tests on Windows and WSL2. The
-native suite passed 1,206 checks on Windows and 1,210 on WSL2, with zero
-failures. The C fixture exercised length-bounded reads, exact-fit writes,
-binary64 round trips including signed zero and unchanged outputs on errors.
-Two Harbour workers ran 1,024 rounds each with independent buffers.
-The standalone JSON benchmark smoke run produced byte-identical results
-between serializer variants on both platforms.
-See the [native ABI contract](docs/native-abi.md).
+The x64 product builds using Zig 0.16.0 on Windows and GCC with Zig on
+WSL2 used the exact archive paths in the `hbmk2 -trace` linker commands.
+`PEReader` found 21 Windows import libraries and `readelf -dW` found seven
+Linux dependencies, all platform libraries. Each executable returned
+success for `--help` from a directory containing only that executable.
+
+The native suite passed 1,206 checks on Windows and 1,210 on WSL2 with
+zero failures, including Health via C/Zig and the versioned numeric ABI.
+The standalone JSON benchmark smoke run passed on both systems. The Windows
+credential provider probe also passed all 48 checks with synthetic inputs.
+[Static linkage](docs/native-abi.md#static-linkage-and-native-modules).
 
 ## Previous packages
 
+- [013 — Versioned native ABI](docs/validation/package-013.md)
 - [012 — Published HRB lifecycle](docs/validation/package-012.md)
 - [011 — Addon directory policy](docs/validation/package-011.md)
 - [010 — Published addon metadata](docs/validation/package-010.md)

@@ -15,5 +15,9 @@ pub fn build(b: *std.Build) void {
         }),
     });
 
-    b.installArtifact(lib);
+    // hbmk2 accepts explicit .a paths. Keep Windows and Linux archives distinct.
+    const install = b.addInstallArtifact(lib, .{
+        .dest_sub_path = if (target.result.os.tag == .windows) "hbbridge_zig.a" else null,
+    });
+    b.getInstallStep().dependOn(&install.step);
 }

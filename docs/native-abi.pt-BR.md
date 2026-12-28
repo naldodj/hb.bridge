@@ -16,6 +16,24 @@ da plataforma. Chamadores C e C++ com alvo compatível usam o mesmo cabeçalho
 e ABI. A versão abrange esses símbolos nativos. Os contratos dos serviços e
 o enquadramento `HBBRIDGE/1` têm versões próprias. [Interoperabilidade C no Zig](https://ziglang.org/documentation/0.16.0/#Exporting-a-C-Library).
 
+## Vinculação estática e módulos nativos
+
+O build gerenciado instala `zig-out/lib/hbbridge_zig.a` no Windows e
+`zig-out/lib/libhbbridge_zig.a` no Linux. O arquivo Windows contém objetos
+COFF. Os dois caminhos usam a extensão `.a`, que o `hbmk2` aceita para
+arquivos estáticos explícitos. Os nomes distinguem as saídas de Windows
+e Linux. `hbbridge.hbm` vincula o arquivo pelo caminho exato. Os launchers
+independentes usam o mesmo nome dentro do prefixo Zig selecionado.
+[Build Zig](../build.zig) · [Entradas do linker](../hbbridge.hbm).
+
+O arquivo estático é usado na vinculação. O executável pode depender de
+bibliotecas da plataforma, inclusive do gerenciador ODBC. Um módulo
+nativo dinâmico exige uma necessidade concreta de atualização independente,
+uma interface versionada com propriedade explícita e um ciclo coordenado
+de carga e descarga. A integração com o Harbour deve usar a VM compatível
+do host e ser validada no Windows e no Linux. Um processo separado cabe
+quando há uma necessidade específica de isolamento. [Análise de addon nativo](addon-publication.pt-BR.md#análise-da-ideia-de-addon-nativo).
+
 ## Interface e propriedade dos resultados
 
 O cabeçalho declara `HBBRIDGE_NATIVE_ABI_VERSION` e os símbolos versionados

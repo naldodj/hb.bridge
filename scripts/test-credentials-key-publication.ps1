@@ -28,7 +28,7 @@ try {
     & $toolchain.Hbmk2 "-comp=$($toolchain.Compiler)" -hbexe -mt -gtstd -w3 -es2 `
         -cflag=-DHBBRIDGE_CREDENTIAL_TEST_PAUSE tests/probes/hbbridge.credentials.interruption.test.hb `
         src/hb/services/hbbridge.credentials.hb src/c/hbbridge.credentials.native.c src/c/hbbridge.utf8.c `
-        "-L$(Join-Path $zigPrefix 'lib')" -lhbbridge_zig "-o$target" "-workdir=$buildDirectory"
+        (Join-Path $zigPrefix "lib/$($toolchain.ZigArchiveName)") "-o$target" "-workdir=$buildDirectory"
     if ($LASTEXITCODE -ne 0) { throw 'Credential publication probe executable build failed.' }
     $keyPath = Join-Path $fixtureDirectory 'synthetic.key'
     $markerPath = Join-Path $fixtureDirectory 'ready.marker'

@@ -877,10 +877,10 @@ novas extensões entram conforme a necessidade e os resultados medidos.
   verificar a ABI C numérica v1 com ponteiro e tamanho em bytes, status de
   largura fixa, alinhamento, propriedade, tempo de vida e reentrância.
   [ABI C nativa](docs/native-abi.pt-BR.md).
-- [ ] Manter bibliotecas vinculadas no build inicial. Avaliar bibliotecas dinâmicas
-  quando atualização independente justificar ABI e ciclo de carga próprios, evitando
-  duplicação incompatível do runtime Harbour; processo separado exige caso de isolamento.
-  Qualquer execução adotada de addon nativo deve ser validada no Windows e no Linux.
+- [x] Selecionar o arquivo estático Zig pelo caminho exato no build de
+  Windows e Linux. Verificar as dependências do executável e documentar os
+  requisitos de ABI, VM e ciclo de vida para um futuro módulo nativo com
+  atualização independente. [Vinculação estática](docs/native-abi.pt-BR.md#vinculação-estática-e-módulos-nativos).
 - [ ] Evoluir o adaptador demonstrativo de string terminada em zero para suportar
   binários e buffers grandes, integrando resultados ao contrato de streams.
 - [ ] Definir acesso à VM Harbour a partir de código nativo e evitar compartilhar

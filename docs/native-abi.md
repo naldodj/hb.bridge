@@ -16,6 +16,23 @@ C calling convention. A C or C++ caller with the matching target uses the
 same header and ABI. The version applies to these native symbols. The service
 contract and `HBBRIDGE/1` framing have their own versions. [Zig C interop](https://ziglang.org/documentation/0.16.0/#Exporting-a-C-Library).
 
+## Static linkage and native modules
+
+The managed build installs `zig-out/lib/hbbridge_zig.a` on Windows and
+`zig-out/lib/libhbbridge_zig.a` on Linux. The Windows archive contains COFF
+objects. Both paths use the `.a` suffix accepted by `hbmk2` for explicit
+archive inputs. The names keep the Windows and Linux outputs distinct.
+`hbbridge.hbm` links the exact archive path. Standalone launchers use the
+same installed name under their chosen Zig prefix. [Zig build](../build.zig) · [Link inputs](../hbbridge.hbm).
+
+The archive is used at link time. The executable can still depend on
+platform libraries, including the ODBC driver manager. A dynamic native
+module needs a concrete independent update requirement and a versioned
+interface with explicit ownership and a coordinated load and unload
+lifecycle. Any integration with Harbour must use the host's compatible VM
+and be validated on Windows and Linux. A separate process is suitable when
+there is a specific isolation requirement. [Native addon notes](addon-publication.md#review-of-the-native-addon-idea).
+
 ## Interface and result ownership
 
 The header declares `HBBRIDGE_NATIVE_ABI_VERSION` and the versioned symbols
