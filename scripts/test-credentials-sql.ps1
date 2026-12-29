@@ -109,13 +109,13 @@ try {
         $productTestArguments = @(($productTarget + $toolchain.ExecutableExtension), $executable)
         if ($ProductUpdate -or $RequireWindowsProductUpdate) {
             $productTest = Join-Path $projectRoot 'tests/probes/hbbridge.credential.update.cli.py'
-            $updateOptions = if ($RequireWindowsProductUpdate) { '--require-windows-audit' }
+            $updateOptions = @(if ($RequireWindowsProductUpdate) { '--require-windows-audit' })
             & $pythonName $productTest @productTestArguments @updateOptions
             if ($LASTEXITCODE -ne 0) { throw 'Credential update product checks failed.' }
         }
         if ($ProductCreate -or $RequireWindowsProductCreate) {
             $productTest = Join-Path $projectRoot 'tests/probes/hbbridge.credential.create.cli.py'
-            $createOptions = if ($RequireWindowsProductCreate) { '--require-windows-audit' }
+            $createOptions = @(if ($RequireWindowsProductCreate) { '--require-windows-audit' })
             & $pythonName $productTest @productTestArguments @createOptions
             if ($LASTEXITCODE -ne 0) { throw 'Credential creation product checks failed.' }
         }
