@@ -165,6 +165,16 @@ def exercise_write(product, fixture, directory, require_audit):
     expect_refusal(run(product, wrong_login, directory, PASSWORD + b"\n"))
     if ini.read_bytes() != original:
         raise AssertionError("rejected login changed the INI")
+    if os.name == "nt":
+        stage = directory / (CONFIG + ".stage")
+        sentinel = b"existing synthetic stage"
+        with stage.open("xb") as existing:
+            existing.write(sentinel)
+        expect_refusal(run(product, args, directory, PASSWORD + b"\n"),
+                       b"FAIL [stage=replace.createStage code=80]")
+        if ini.read_bytes() != original or stage.read_bytes() != sentinel:
+            raise AssertionError("stage collision changed the INI or the existing stage")
+        stage.unlink()
     code, stdout, stderr = run(product, args, directory, PASSWORD + b"\n")
     if code != 0 or stderr or stdout.strip() != b"Credential creation: PASS":
         raise AssertionError(f"credential enrollment did not publish the INI (exit {code})")

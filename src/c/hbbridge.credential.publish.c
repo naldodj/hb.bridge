@@ -757,8 +757,12 @@ static HB_BOOL HBBridgeAuditSameDescriptor( PSECURITY_DESCRIPTOR a, PSECURITY_DE
      * protected and inheritance flags. Only absolute vs relative is layout. */
     if( ( ca ^ cb ) & ~SE_SELF_RELATIVE )
     {
+#if defined( HBBRIDGE_PUBLISH_TEST )
         hb_snprintf( detail->comparison, sizeof( detail->comparison ), "%s.control.expected%04X.actual%04X",
             phase, ( unsigned ) ca, ( unsigned ) cb );
+#else
+        hb_snprintf( detail->comparison, sizeof( detail->comparison ), "%s.control", phase );
+#endif
         goto report;
     }
     component = "rmControl";
@@ -787,9 +791,11 @@ static HB_BOOL HBBridgeAuditSameDescriptor( PSECURITY_DESCRIPTOR a, PSECURITY_DE
     }
     return HB_TRUE;
 mismatch:
+#if defined( HBBRIDGE_PUBLISH_TEST )
     if( difference && strcmp( difference, "ace" ) == 0 )
         hb_snprintf( detail->comparison, sizeof( detail->comparison ), "%s.%s.ace%lu", phase, component, ( unsigned long ) index );
     else
+#endif
         hb_snprintf( detail->comparison, sizeof( detail->comparison ), "%s.%s%s%s",
             phase, component, difference ? "." : "", difference ? difference : "" );
 report:
@@ -1917,8 +1923,15 @@ HB_FUNC( HBBRIDGECREDENTIALPUBLISH )
 #if defined( HBBRIDGE_LINUX_PUBLISH )
         status = HBBridgePublishLinux( path, expected, expectedSize, replacement, replacementSize );
 #elif defined( HBBRIDGE_WINDOWS_PUBLISH ) && defined( HBBRIDGE_CREDENTIAL_UPDATE )
-        HB_AUDIT_DIAGNOSTIC detail = { "arguments", 0, { 0 } };
-        if( hb_pcount() == 4 ) status = HBBridgeNTFSPublish( HB_TRUE, &detail );
+        HB_AUDIT_DIAGNOSTIC detail = { "publish.arguments", 0, { 0 } };
+        HB_BOOL diagnostics = hb_pcount() == 6 && HB_ISBYREF( 5 ) && HB_ISBYREF( 6 );
+        if( hb_pcount() == 4 || diagnostics ) status = HBBridgeNTFSPublish( HB_TRUE, &detail );
+        if( diagnostics )
+        {
+            /* Only fixed stage identifiers and numeric error codes leave the publisher. */
+            hb_storc( detail.stage, 5 );
+            hb_stornint( ( HB_MAXINT ) detail.code, 6 );
+        }
 #else
         status = HB_PUBLISH_UNSUPPORTED;
 #endif

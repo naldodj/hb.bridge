@@ -920,6 +920,15 @@ reproduzir o proprietário, grupo e ACLs observados. O token do operador
 deve ter `SeSecurityPrivilege` atribuído. A operação ativa o privilégio
 apenas em um token privativo da thread.
 
+Feche leitores do INI que impedem o compartilhamento para exclusão antes de
+publicar. No PowerShell, um retorno antecipado de um laço sobre
+`[IO.File]::ReadLines()` pode deixar o arquivo aberto. Use
+`[IO.File]::ReadAllLines()` para carregar as linhas antes de procurar valores.
+Quando o Windows recusa a publicação no cadastro inicial, uma falha
+genérica pode mostrar a etapa nativa e o código de erro. Na etapa
+`replace.FileRenameInfoEx`, o código 32 indica conflito de compartilhamento
+durante a substituição.
+
 Mantenha `<arquivo>.hbbridge.lock` no lugar. O publicador reconfere o INI
 e o lock antes da troca. Todos os editores devem respeitar a janela de
 manutenção até a renomeação. O comando retorna `PASS` e código 0 após

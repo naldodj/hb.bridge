@@ -894,6 +894,13 @@ The replacement must reproduce the observed owner, group and ACLs. The
 operator's token must be assigned `SeSecurityPrivilege`, which the
 operation enables only on a private thread token.
 
+Close INI readers that deny delete sharing before publishing. A PowerShell
+loop that returns early from `[IO.File]::ReadLines()` can leave the file open.
+Use `[IO.File]::ReadAllLines()` to load the lines before looking up values.
+When Windows refuses publication during initial enrollment, a generic failure
+can include the native stage and error code. A `replace.FileRenameInfoEx`
+failure with code 32 indicates a sharing violation during replacement.
+
 Keep `<file>.hbbridge.lock` in place. The publisher rechecks the target
 and lock before replacing the INI. All writers must honor the maintenance
 window through the rename. The command reports `PASS` with exit code 0

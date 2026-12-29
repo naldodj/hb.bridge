@@ -32,9 +32,15 @@ STATIC FUNCTION CredentialCreate( hOptions, cMessage )
     LOCAL cCredential := hOptions[ "--credential" ], cEnvelope, cError, cExpected
     LOCAL cKeyId := hOptions[ "--key-id" ], cKeyPath := hb_HGetDef( hOptions, "--key", NIL )
     LOCAL cPlan, cProfile := hOptions[ "--profile" ], cUser := hOptions[ "--user" ]
+#if defined( __PLATFORM__WINDOWS )
+    LOCAL cStage
+#endif
     LOCAL hDefaults
     LOCAL lWrite := hb_HHasKey( hOptions, "--write" )
-    LOCAL nSize, nStatus
+#if defined( __PLATFORM__WINDOWS )
+    LOCAL nCode
+#endif
+    LOCAL nExit, nSize, nStatus
 
     IF cConfig != NIL
         IF Lower( hb_BRight( cConfig, 4 ) ) != ".ini"
@@ -93,11 +99,20 @@ STATIC FUNCTION CredentialCreate( hOptions, cMessage )
         RETURN 1
     ENDIF
     /* Publish rechecks the original bytes under its lock after the prompts. */
+#if defined( __PLATFORM__WINDOWS )
+    HBBridgeCredentialPublish( cConfig, cExpected, cPlan, @nStatus, @cStage, @nCode )
+#else
     HBBridgeCredentialPublish( cConfig, cExpected, cPlan, @nStatus )
+#endif
+    nExit := HBBridgeCredentialPublishStatus( nStatus, @cMessage )
     IF nStatus == 0
         OutStd( "Credential creation: PASS" + hb_eol() )
+#if defined( __PLATFORM__WINDOWS )
+    ELSEIF cMessage == "FAIL" .AND. HB_ISSTRING( cStage ) .AND. HB_ISNUMERIC( nCode )
+        cMessage += " [stage=" + cStage + " code=" + hb_ntos( nCode ) + "]"
+#endif
     ENDIF
-RETURN HBBridgeCredentialPublishStatus( nStatus, @cMessage )
+RETURN nExit
 
 STATIC FUNCTION CredentialCreateEnvelope( cKeyPath, cProfile, cCredential, cKeyId, cUser, lStdin, cMessage )
     LOCAL cEnvelope, cError, cPassword, cVerified
