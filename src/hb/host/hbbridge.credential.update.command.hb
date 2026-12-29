@@ -40,6 +40,21 @@ FUNCTION HBBridgeCredentialUpdateCommand( aArgs, cMessage )
     RECOVER
         RETURN 1
     END SEQUENCE
+RETURN HBBridgeCredentialPublishStatus( nStatus, @cMessage )
+#else
+    IF ! ( hb_BLeft( cConfig, 1 ) == "/" .OR. hb_BLeft( cConfig, 2 ) == "\\" .OR. ;
+        ( Upper( hb_BLeft( cConfig, 1 ) ) $ "ABCDEFGHIJKLMNOPQRSTUVWXYZ" .AND. ;
+        hb_BSubStr( cConfig, 2, 1 ) == ":" .AND. hb_BSubStr( cConfig, 3, 1 ) $ "\/" ) )
+        RETURN 1
+    ENDIF
+    cMessage := "UNSUPPORTED"
+RETURN 1
+#endif
+
+#if defined( __PLATFORM__LINUX ) .OR. defined( __PLATFORM__WINDOWS )
+/* Creation and rotation share the publisher's post-rename outcomes. */
+FUNCTION HBBridgeCredentialPublishStatus( nStatus, cMessage )
+    cMessage := "FAIL"
     DO CASE
     CASE nStatus == 0
         cMessage := "PASS"
@@ -57,17 +72,8 @@ FUNCTION HBBridgeCredentialUpdateCommand( aArgs, cMessage )
         cMessage := "PUBLISHED; verification incomplete"
         RETURN 2
     ENDCASE
-#else
-    IF ! ( hb_BLeft( cConfig, 1 ) == "/" .OR. hb_BLeft( cConfig, 2 ) == "\\" .OR. ;
-        ( Upper( hb_BLeft( cConfig, 1 ) ) $ "ABCDEFGHIJKLMNOPQRSTUVWXYZ" .AND. ;
-        hb_BSubStr( cConfig, 2, 1 ) == ":" .AND. hb_BSubStr( cConfig, 3, 1 ) $ "\/" ) )
-        RETURN 1
-    ENDIF
-    cMessage := "UNSUPPORTED"
-#endif
 RETURN 1
 
-#if defined( __PLATFORM__LINUX ) .OR. defined( __PLATFORM__WINDOWS )
 STATIC FUNCTION CredentialUpdateFromTerminal( cConfig, cProfile )
     LOCAL cBase, cError, cExpected, cObserved, cPassword, cPlan
     LOCAL nStatus

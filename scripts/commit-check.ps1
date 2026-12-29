@@ -71,8 +71,9 @@ function Test-ProjectConventions {
         foreach ($declaration in [regex]::Matches($declarationSource, $declarationPattern)) {
             $name = $declaration.Groups[1].Value
             if (-not $name) { $name = $declaration.Groups[2].Value }
-            # Zig requires this exact build entry point; U_ is the Protheus test prefix.
+            # Preserve compiler-required entry points and the Protheus test prefix.
             if ($relativePath -ceq 'build.zig' -and $name -ceq 'build') { continue }
+            if ($relativePath.EndsWith('.c', [StringComparison]::Ordinal) -and $name -ceq 'main') { continue }
             if ($name.StartsWith('U_', [StringComparison]::Ordinal)) { $name = $name.Substring(2) }
             foreach ($segment in ($name -split '[.-]')) {
                 if ($segment -cnotmatch '^_*[A-Z?][A-Za-z0-9?_]*$') {

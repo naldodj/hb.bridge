@@ -12,7 +12,7 @@ Released to Public Domain.
 #include "inkey.ch"
 #include "hbinkey.ch"
 
-#if defined( __PLATFORM__WINDOWS )
+#if defined( __PLATFORM__WINDOWS ) .OR. defined( __PLATFORM__LINUX )
 REQUEST HB_GT_CGI
 #endif
 
@@ -40,7 +40,22 @@ PROCEDURE Main( ... )
         ErrorLevel( nExit )
         RETURN
     ENDIF
+    IF AScan( aArgs, {| cArg | hb_BLeft( cArg, 19 ) == "--credential-create" .AND. ;
+        !( cArg == "--credential-create-key" ) } ) > 0
+#if defined( __PLATFORM__WINDOWS )
+        aArgs := HBBridgeCredentialWindowsArgs()
+#endif
+        nExit := HBBridgeCredentialCreateCommand( aArgs, @cError )
+        IF nExit != 0
+            OutErr( "Credential creation: " + cError + cHBEOL )
+        ENDIF
+        ErrorLevel( nExit )
+        RETURN
+    ENDIF
     IF AScan( aArgs, {| cArg | cArg == "--credential-create-key" } ) > 0
+#if defined( __PLATFORM__WINDOWS )
+        aArgs := HBBridgeCredentialWindowsArgs()
+#endif
         IF HBBridgeCredentialKeyCommand( aArgs )
             OutStd( "Credential key creation: PASS" + cHBEOL )
         ELSE

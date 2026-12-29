@@ -1,7 +1,83 @@
-/* Released to Public Domain. Prepare an existing credential update in memory. */
+/* Released to Public Domain. Prepare credential INI edits in memory. */
+
+FUNCTION HBBridgeCredentialCreateBlock( cCredential, cUser, cKeyId, cEnvelope, cEOL )
+RETURN "[Credential/" + cCredential + "]" + cEOL + "User=" + cUser + cEOL + ;
+    "KeyId=" + cKeyId + cEOL + "Password=" + cEnvelope + cEOL
+
+/* The caller checks both parsed configurations. Copy untouched byte ranges,
+ * including any BOM, comments and original line endings, without decoding. */
+FUNCTION HBBridgeCredentialInsertINI( cContents, cProfile, cCredential, cKeyId, cUser, cEnvelope )
+    LOCAL cBOM := Chr( 239 ) + Chr( 187 ) + Chr( 191 ), cCR := Chr( 13 ), cLF := Chr( 10 )
+    LOCAL cEOL := cLF, cLine, cName, cOutput := "", cSection
+    LOCAL lTarget := .F.
+    LOCAL nCopy := 1, nEnd, nLength := hb_BLen( cContents ), nStart := 1
+
+    IF ! CredentialEnvelopeValid( cEnvelope )
+        RETURN NIL
+    ENDIF
+    IF hb_BLeft( cContents, 3 ) == cBOM
+        nStart := 4
+    ENDIF
+    DO WHILE nStart <= nLength
+        nEnd := hb_BAt( cLF, cContents, nStart )
+        IF nEnd == 0
+            nEnd := nLength + 1
+        ENDIF
+        cLine := hb_BSubStr( cContents, nStart, nEnd - nStart )
+        IF hb_BRight( cLine, 1 ) == cCR
+            cLine := hb_BLeft( cLine, hb_BLen( cLine ) - 1 )
+        ENDIF
+        cLine := CredentialINITrim( cLine )
+        IF ! Empty( cLine ) .AND. ! ( hb_BLeft( cLine, 1 ) $ ";#" )
+            IF hb_BLeft( cLine, 1 ) == "["
+                IF lTarget
+                    EXIT
+                ENDIF
+                cSection := CredentialINITrim( hb_BSubStr( cLine, 2, hb_BLen( cLine ) - 2 ) )
+                lTarget := Upper( hb_BLeft( cSection, 4 ) ) == "SQL/" .AND. hb_BSubStr( cSection, 5 ) == cProfile
+                IF lTarget .AND. hb_BSubStr( cContents, nEnd - 1, 1 ) == cCR
+                    cEOL := cCR + cLF
+                ENDIF
+            ELSEIF lTarget
+                cName := Upper( CredentialINITrim( hb_BLeft( cLine, hb_BAt( "=", cLine ) - 1 ) ) )
+                IF cName == "USERNAME" .OR. cName == "PASSWORD"
+                    cOutput += hb_BSubStr( cContents, nCopy, nStart - nCopy )
+                    nCopy := nEnd + 1
+                ENDIF
+            ENDIF
+        ENDIF
+        nStart := nEnd + 1
+    ENDDO
+    IF ! lTarget
+        RETURN NIL
+    ENDIF
+    cOutput += hb_BSubStr( cContents, nCopy, nStart - nCopy )
+    IF hb_BRight( cOutput, 1 ) != cLF
+        cOutput += cEOL
+    ENDIF
+    cOutput += "Credential=" + cCredential + cEOL + hb_BSubStr( cContents, nStart )
+    IF hb_BRight( cOutput, 1 ) != cLF
+        cOutput += cEOL
+    ENDIF
+    cOutput += HBBridgeCredentialCreateBlock( cCredential, cUser, cKeyId, cEnvelope, cEOL )
+    IF hb_BRight( cContents, 1 ) != cLF
+        cOutput := hb_BLeft( cOutput, hb_BLen( cOutput ) - hb_BLen( cEOL ) )
+    ENDIF
+RETURN cOutput
+
+STATIC FUNCTION CredentialEnvelopeValid( cEnvelope )
+    LOCAL cBody, cDecoded
+
+    IF ! HB_ISSTRING( cEnvelope ) .OR. hb_BLeft( cEnvelope, 7 ) != "enc:v1:" .OR. hb_BLen( cEnvelope ) > 5523
+        RETURN .F.
+    ENDIF
+    cBody := hb_BSubStr( cEnvelope, 8 )
+    cDecoded := hb_base64Decode( cBody )
+RETURN HB_ISSTRING( cDecoded ) .AND. hb_BLen( cDecoded ) >= 41 .AND. ;
+    hb_BLen( cDecoded ) <= 4136 .AND. hb_base64Encode( cDecoded ) == cBody
 
 FUNCTION HBBridgeCredentialPlanINI( cContents, cCredential, cEnvelope, hDefaults, cError )
-    LOCAL cBefore, cBody, cDecoded, cLine, cLineRaw, cName, cOutput, cSection
+    LOCAL cBefore, cBody, cLine, cLineRaw, cName, cOutput, cSection
     LOCAL cBOM := Chr( 239 ) + Chr( 187 ) + Chr( 191 ), cCR := Chr( 13 ), cLF := Chr( 10 )
     LOCAL cWhitespace := " " + Chr( 9 ), cParseError
     LOCAL hBefore, hAfter, hCredentials, hCredential
@@ -10,17 +86,9 @@ FUNCTION HBBridgeCredentialPlanINI( cContents, cCredential, cEnvelope, hDefaults
 
     cError := "INVALID_CREDENTIAL_UPDATE"
     IF ! HB_ISSTRING( cContents ) .OR. ! HB_ISSTRING( cCredential ) .OR. Empty( cCredential ) .OR. ;
-        ! HB_ISSTRING( cEnvelope ) .OR. ! HB_ISHASH( hDefaults ) .OR. ;
-        hb_BLeft( cEnvelope, 7 ) != "enc:v1:" .OR. hb_BLen( cEnvelope ) > 5523
+        ! HB_ISHASH( hDefaults ) .OR. ! CredentialEnvelopeValid( cEnvelope )
         RETURN NIL
     ENDIF
-    cBody := hb_BSubStr( cEnvelope, 8 )
-    cDecoded := hb_base64Decode( cBody )
-    IF ! HB_ISSTRING( cDecoded ) .OR. hb_BLen( cDecoded ) < 41 .OR. ;
-        hb_BLen( cDecoded ) > 4136 .OR. hb_base64Encode( cDecoded ) != cBody
-        RETURN NIL
-    ENDIF
-    cDecoded := NIL
     cBefore := cContents
     nStart := 1
     IF hb_BLeft( cBefore, 3 ) == cBOM

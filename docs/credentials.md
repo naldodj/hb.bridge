@@ -28,50 +28,46 @@ has access to both databases.
 
 ### Prepare the configuration
 
-1. Open a private copy of the INI. Follow the `Credential` in `MSSQL/pData`
-   to its section and note its `KeyId`. Use the existing `[Key/...]` section.
-   If `Location` is relative, keep the copy in the same controlled directory
-   or use the absolute key path in the test copy.
-2. In both profiles, preserve `Driver`, `Authentication=sql`, the DSN
-   or server, database, TLS settings and timeouts. Replace the profile's
-   `Username` and `Password` lines with `Credential=<id>`, using a distinct
-   ID for each profile. Put the SQL login name in `User` in its credential
-   section.
-3. Use an envelope generated for the exact profile alias, credential ID,
-   `KeyId` and `User`. Preserve their case. The `MSSQL/pData` envelope is
-   valid only in the context for which it was generated, even when the
-   other profiles use the same password.
+1. In a private copy of the INI, follow the `Credential` reference from
+   `MSSQL/pData` to its section and note its `KeyId`. If `Location` is
+   relative, keep the copy in the same controlled directory or use the
+   absolute key path in the copy.
+2. Verify that each profile has `Driver=MSSQL`, `Authentication=sql` and its
+   connection settings. Choose a new credential ID per profile. If the
+   profile has a `Username` entry, use that SQL login.
+3. With the service stopped, run `--credential-create` for each profile and
+   enter the password at the prompt, which disables echo. The command reads
+   the existing `[Key/...]` section, seals the password and confirms that
+   the envelope decrypts. Use the exact spelling and case of the profile
+   alias, credential ID, `KeyId` and SQL login to bind to this context.
 
-In the example, edit the existing `[SQL/...]` sections and add just the new
-`[Credential/...]` sections. Substitute the values in angle brackets and
-retain the rest of each profile's connection settings.
+In PowerShell, substitute your installation's path, key ID and logins.
+Use an absolute path on the drive where the copy is stored.
 
-```ini
-[SQL/MSSQL/P1212610]
-Authentication=sql
-Credential=sql-p1212610
-
-[SQL/MSSQL/P1212510]
-Authentication=sql
-Credential=sql-p1212510
-
-[Credential/sql-p1212610]
-User=<P1212610 SQL login>
-KeyId=<existing KeyId used by MSSQL/pData>
-Password=<enc:v1: envelope generated for MSSQL/P1212610 and sql-p1212610>
-
-[Credential/sql-p1212510]
-User=<P1212510 SQL login>
-KeyId=<existing KeyId used by MSSQL/pData>
-Password=<enc:v1: envelope generated for MSSQL/P1212510 and sql-p1212510>
+```powershell
+$exe = '.\out\hbbridge.exe'
+$ini = 'F:\tmp\hbBridge-test.ini'
+$keyId = '<KeyId used by MSSQL/pData>'
+$common = @('--credential-create', "--config=$ini", "--key-id=$keyId", '--write')
+& $exe @common '--profile=MSSQL/P1212610' '--credential=sql-p1212610' '--user=<P1212610 login>'
+& $exe @common '--profile=MSSQL/P1212510' '--credential=sql-p1212510' '--user=<P1212510 login>'
 ```
 
-**First enrollment.** The current CLI creates a key file, tests a saved
-credential and changes the password of an existing protected credential.
-First enrollment has no CLI command yet. It requires a local tool using the
-[internal credential service](../src/hb/services/hbbridge.credentials.hb).
-Keep the existing profiles until the two envelopes are provisioned.
-`--credential-update` requires an envelope that already authenticates.
+`--write` adds the `[Credential/<id>]` section, links the profile to it and
+removes any inline `Username` and `Password` entries from that profile in
+one publication. It requires a profile without `Credential` and an unused
+credential ID. Publication follows the same path, filesystem and metadata
+requirements as local password updates on [Windows](#local-password-update-on-windows)
+and [Linux](#local-password-update-on-linux). On Windows, use the direct path
+on a local NTFS volume and a session with `SeSecurityPrivilege`.
+
+For review or manual editing, omit `--write`. Standard output contains the
+`[Credential/<id>]` section with the envelope. Add it to the INI and
+replace the profile's `Username` and `Password` with `Credential=<id>`.
+In this mode, `--key=<key-path>` is an alternative to `--config`.
+For automation, `--password-stdin` reads a single UTF-8 password from
+redirected standard input. Use a secret source that passes the value
+directly to the process.
 
 ### Test before activating
 

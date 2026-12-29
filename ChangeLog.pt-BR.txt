@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-29 08:58 UTC naldodj (Cadastrar credenciais SQL protegidas pela CLI)
+  + Cifrar a senha para o contexto exato do perfil e gerar sua seção no INI.
+  + Cadastrar um perfil SQL existente com publicação segura do INI.
+
 2026-12-28 10:28 UTC naldodj (Selecionar o arquivo estático Zig pelo caminho exato)
   * Vincular o arquivo instalado no Windows e no Linux em builds comuns e
     launchers independentes. Verificar importações e inicialização.

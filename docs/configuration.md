@@ -468,9 +468,10 @@ would securely store and provide read access to that installed credential.
 OpenBao, a database secrets engine, dynamic credentials and an MSSQL plugin
 are not prerequisites for the initial provider or current MSSQL acceptance.
 
-The local CLI creates a new external file key with
-`--credential-create-key --key=<path>` and tests an existing protected MSSQL
-profile with `--credential-test --config=<file.ini-or-json> --profile=<alias>`.
+The local CLI creates the external file key with `--credential-create-key --key=<path>`.
+`--credential-create` uses an existing key to seal the password and can
+enroll the credential in the INI with `--write`. To test the protected
+connection, use `--credential-test --config=<file.ini-or-json> --profile=<alias>`.
 During offline maintenance, `--credential-update --config=<absolute-ini-path>
 --profile=<alias>` reads a replacement password from the local terminal and
 replaces the existing encrypted password in the INI. Database password changes
@@ -480,7 +481,7 @@ filesystems on Linux, with platform-specific path, file metadata and permission
 checks. For deployment validation under the service identity, migration,
 rollback and update recovery, see the [credential guide](credentials.md).
 
-Credential addition and removal, optional master-key replacement and an
+Credential removal, optional master-key replacement and an
 administration GUI remain future work. Optional OpenBao still requires protected
 authentication bootstrap, CA and hostname validation, provider deadlines and
 defined refresh and failure behavior. The Windows Credential Manager is an

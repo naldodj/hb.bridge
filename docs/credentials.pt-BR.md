@@ -29,52 +29,46 @@ usuário SQL pode atender os dois perfis se tiver acesso aos dois bancos.
 
 ### Preparar a configuração
 
-1. Abra uma cópia privada do INI. Siga o `Credential` de `MSSQL/pData` até
-   a seção correspondente e anote seu `KeyId`. Use a seção `[Key/...]` que já
-   existe. Se `Location` for relativo, mantenha a cópia no mesmo diretório
-   controlado ou use o caminho absoluto da chave na cópia de teste.
-2. Nos dois perfis a proteger, preserve `Driver`, `Authentication=sql`, DSN ou
-   servidor, banco, opções de TLS e timeouts. Substitua as linhas
-   `Username` e `Password` dos perfis por `Credential=<id>`, com um ID
-   distinto para cada perfil. Use o nome do login SQL em `User` na seção
-   de credencial correspondente.
-3. Use um envelope gerado para o alias exato, o ID da credencial, o `KeyId`
-   e o `User` do perfil. Preserve maiúsculas e minúsculas. O envelope de
-   `MSSQL/pData` só é válido no contexto em que foi gerado, mesmo que os
-   outros perfis usem a mesma senha.
+1. Em uma cópia privada do INI, siga o `Credential` de `MSSQL/pData` até a
+   seção correspondente e anote seu `KeyId`. Se `Location` for relativo,
+   mantenha a cópia no mesmo diretório controlado ou use o caminho absoluto
+   da chave na cópia.
+2. Confirme que cada perfil a proteger já tem `Driver=MSSQL`,
+   `Authentication=sql` e a configuração de conexão. Escolha um ID novo
+   por perfil e informe o mesmo login SQL da linha `Username`, se existir.
+3. Execute `--credential-create` para cada perfil, com o serviço parado,
+   e digite a senha no prompt sem eco. O comando usa a seção `[Key/...]`
+   existente, cifra a senha e confirma que o envelope pode ser decifrado.
+   Preserve a grafia exata do alias, do ID da credencial, do `KeyId` e do
+   login. São os quatro valores aos quais o envelope fica vinculado.
 
-No exemplo, edite as seções `[SQL/...]` existentes e acrescente apenas as
-seções `[Credential/...]`. Substitua os valores entre `<` e `>` pelos da
-instalação. Preserve os demais campos de conexão de cada perfil.
+No PowerShell, substitua o caminho, o ID da chave e os logins pelos da
+instalação. Use um caminho absoluto no volume onde a cópia está armazenada.
 
-```ini
-[SQL/MSSQL/P1212610]
-Authentication=sql
-Credential=sql-p1212610
-
-[SQL/MSSQL/P1212510]
-Authentication=sql
-Credential=sql-p1212510
-
-[Credential/sql-p1212610]
-User=<login SQL do P1212610>
-KeyId=<KeyId existente usado pelo MSSQL/pData>
-Password=<envelope enc:v1: gerado para MSSQL/P1212610 e sql-p1212610>
-
-[Credential/sql-p1212510]
-User=<login SQL do P1212510>
-KeyId=<KeyId existente usado pelo MSSQL/pData>
-Password=<envelope enc:v1: gerado para MSSQL/P1212510 e sql-p1212510>
+```powershell
+$exe = '.\out\hbbridge.exe'
+$ini = 'F:\tmp\hbBridge-teste.ini'
+$keyId = '<KeyId usado pelo MSSQL/pData>'
+$common = @('--credential-create', "--config=$ini", "--key-id=$keyId", '--write')
+& $exe @common '--profile=MSSQL/P1212610' '--credential=sql-p1212610' '--user=<login do P1212610>'
+& $exe @common '--profile=MSSQL/P1212510' '--credential=sql-p1212510' '--user=<login do P1212510>'
 ```
 
-**Primeiro cadastro.** A CLI atual cria o arquivo de chave, testa uma
-credencial salva e atualiza a senha de uma credencial protegida existente.
-Ainda falta um comando para cadastrar o primeiro envelope. A geração
-inicial requer um provisionador local que use o
-[serviço interno de credenciais](../src/hb/services/hbbridge.credentials.hb).
-Se você ainda não tem os dois envelopes, mantenha os perfis existentes até
-concluir o provisionamento. `--credential-update` exige um envelope que já
-possa ser autenticado.
+`--write` adiciona a seção `[Credential/<id>]`, vincula o perfil a ela e
+remove dele as linhas `Username` e `Password`, se existirem, na mesma
+publicação. Requer um perfil sem `Credential` e um ID de credencial novo.
+A publicação usa as mesmas exigências de caminho, sistema de arquivos e
+metadados da atualização local no [Windows](#atualização-local-de-senha-no-windows)
+e no [Linux](#atualização-local-de-senha-no-linux). No Windows, use o caminho
+direto no volume NTFS local e uma sessão com `SeSecurityPrivilege`.
+
+Para revisar ou editar manualmente, omita `--write`. A saída padrão contém
+a seção `[Credential/<id>]` com o envelope. Insira o bloco no INI e
+substitua `Username` e `Password` no perfil por `Credential=<id>`.
+Neste modo, também é possível usar `--key=<caminho-da-chave>` no lugar de
+`--config`. Para automação, `--password-stdin` lê uma única senha UTF-8
+da entrada redirecionada. Use uma fonte de segredo que entregue o valor
+diretamente ao processo.
 
 ### Testar antes de ativar
 
