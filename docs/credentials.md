@@ -28,50 +28,44 @@ has access to both databases.
 
 ### Prepare the configuration
 
-1. Open a private copy of the INI. Follow the `Credential` in `MSSQL/pData`
-   to its section and note its `KeyId`. Use the existing `[Key/...]` section.
-   If `Location` is relative, keep the copy in the same controlled directory
-   or use the absolute key path in the test copy.
-2. In both profiles, preserve `Driver`, `Authentication=sql`, the DSN
-   or server, database, TLS settings and timeouts. Replace the profile's
-   `Username` and `Password` lines with `Credential=<id>`, using a distinct
-   ID for each profile. Put the SQL login name in `User` in its credential
-   section.
-3. Use an envelope generated for the exact profile alias, credential ID,
-   `KeyId` and `User`. Preserve their case. The `MSSQL/pData` envelope is
-   valid only in the context for which it was generated, even when the
-   other profiles use the same password.
+1. In a private copy of the INI, follow the `Credential` reference from
+   `MSSQL/pData` to its section and note its `KeyId`. If `Location` is
+   relative, keep the copy in the same controlled directory or use the
+   absolute key path in the copy.
+2. Verify that each profile has `Driver=MSSQL`, `Authentication=sql` and its
+   connection settings. Choose a new credential ID per profile. If the
+   profile has a `Username` entry, use that SQL login.
+3. With the service stopped, run `--credential-create` for each profile and
+   enter the password at the prompt, which disables echo. The command reads
+   the existing `[Key/...]` section, seals the password and confirms that
+   the envelope decrypts. Use the exact spelling and case of the profile
+   alias, credential ID, `KeyId` and SQL login to bind to this context.
 
-In the example, edit the existing `[SQL/...]` sections and add just the new
-`[Credential/...]` sections. Substitute the values in angle brackets and
-retain the rest of each profile's connection settings.
+Run the executable directly in a console, such as Command Prompt on Windows.
+PowerShell is optional. Prepare the private INI copy separately and supply the
+connection identifiers to the executable. Substitute your installation's
+absolute INI path, unused credential IDs, key ID and SQL logins.
 
-```ini
-[SQL/MSSQL/P1212610]
-Authentication=sql
-Credential=sql-p1212610
-
-[SQL/MSSQL/P1212510]
-Authentication=sql
-Credential=sql-p1212510
-
-[Credential/sql-p1212610]
-User=<P1212610 SQL login>
-KeyId=<existing KeyId used by MSSQL/pData>
-Password=<enc:v1: envelope generated for MSSQL/P1212610 and sql-p1212610>
-
-[Credential/sql-p1212510]
-User=<P1212510 SQL login>
-KeyId=<existing KeyId used by MSSQL/pData>
-Password=<enc:v1: envelope generated for MSSQL/P1212510 and sql-p1212510>
+```text
+hbbridge.exe --credential-create "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/P1212610 "--credential=<new ID for P1212610>" "--key-id=<pData KeyId>" "--user=<P1212610 login>" --write
+hbbridge.exe --credential-create "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/P1212510 "--credential=<new ID for P1212510>" "--key-id=<pData KeyId>" "--user=<P1212510 login>" --write
 ```
 
-**First enrollment.** The current CLI creates a key file, tests a saved
-credential and changes the password of an existing protected credential.
-First enrollment has no CLI command yet. It requires a local tool using the
-[internal credential service](../src/hb/services/hbbridge.credentials.hb).
-Keep the existing profiles until the two envelopes are provisioned.
-`--credential-update` requires an envelope that already authenticates.
+`--write` adds the `[Credential/<id>]` section, links the profile to it and
+removes any inline `Username` and `Password` entries from that profile in
+one publication. It requires a profile without `Credential` and an unused
+credential ID. Publication follows the same path, filesystem and metadata
+requirements as local password updates on [Windows](#local-password-update-on-windows)
+and [Linux](#local-password-update-on-linux). On Windows, use the direct path
+on a local NTFS volume and a session with `SeSecurityPrivilege`.
+
+For review or manual editing, omit `--write`. Standard output contains the
+`[Credential/<id>]` section with the envelope. Add it to the INI and
+replace the profile's `Username` and `Password` with `Credential=<id>`.
+In this mode, `--key=<key-path>` is an alternative to `--config`.
+For automation, `--password-stdin` reads a single UTF-8 password from
+redirected standard input. Use a secret source that passes the value
+directly to the process.
 
 ### Test before activating
 
@@ -81,17 +75,15 @@ password, and logs in to MSSQL to execute `SELECT 1 AS ID`. The command returns
 `PASS` or `FAIL` without opening listeners. Run it under the hbBridge service
 identity to verify access to the key and ODBC DSN.
 
-In PowerShell, start at the project root or provide the installed executable
-path. Set the INI path to the copy being validated. The example uses
-`C:\tmp\hbBridge.ini` after the protected profiles are complete.
+Run the following commands against the same INI copy used for enrollment.
+Use the full path to the executable if it is outside the current directory
+and the shell search path.
 
-```powershell
-$exe = '.\out\hbbridge.exe'
-$ini = 'C:\tmp\hbBridge.ini'
-& $exe --config-info "-config=$ini"
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/pData'
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212610'
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212510'
+```text
+hbbridge.exe --config-info "-config=F:\tmp\hbBridge-test.ini"
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/pData
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/P1212610
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/P1212510
 ```
 
 If `MSSQL/pData` passes and a new profile fails, first check the alias, ID,
@@ -99,6 +91,8 @@ login and `KeyId` used to generate its envelope. Then check the DSN, database
 and login permissions. On Windows the DSN must be available to the process
 at the executable's bitness. Activate the configuration after testing and
 restart hbBridge to load it. [ODBC Data Source Administrator](https://learn.microsoft.com/en-us/sql/odbc/admin/odbc-data-source-administrator).
+
+See the [Windows NTFS and MSSQL enrollment validation](validation/credential-enrollment.md).
 
 ## Key file permissions
 
@@ -897,6 +891,13 @@ protected DACL and SACL with supported explicit access and audit ACEs.
 The replacement must reproduce the observed owner, group and ACLs. The
 operator's token must be assigned `SeSecurityPrivilege`, which the
 operation enables only on a private thread token.
+
+Close INI readers that deny delete sharing before publishing. A PowerShell
+loop that returns early from `[IO.File]::ReadLines()` can leave the file open.
+Use `[IO.File]::ReadAllLines()` to load the lines before looking up values.
+When Windows refuses publication during initial enrollment, a generic failure
+can include the native stage and error code. A `replace.FileRenameInfoEx`
+failure with code 32 indicates a sharing violation during replacement.
 
 Keep `<file>.hbbridge.lock` in place. The publisher rechecks the target
 and lock before replacing the INI. All writers must honor the maintenance

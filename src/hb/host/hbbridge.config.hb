@@ -833,6 +833,10 @@ SQL profiles in INI/JSON enable RPCRDD.Query with SQLite or MSSQL through ODBC.
 Without -config, look for hbbridge.ini beside the executable.
 --config-info validates and prints JSON metadata without credentials or starting listeners.
 --credential-create-key --key=<path> creates a private key without replacing an existing file.
+--credential-create --profile=<alias> --credential=<id> --key-id=<id> --user=<login>
+    Use --key=<path> or --config=<absolute.ini> to select the key and print the sealed INI section.
+    Add --write with --config to enroll the profile in the INI without replacing existing credentials.
+    Enter the password at the local terminal, or use --password-stdin for redirected UTF-8 input.
 --credential-update --config=<absolute.ini> --profile=<alias> replaces a saved protected MSSQL password on supported Windows and Linux filesystems.
 --credential-test --config=<file> --profile=<alias> checks one saved protected MSSQL profile without listeners.
 Precedence: defaults < INI/JSON file < CLI. CTRL+Q stops the console.

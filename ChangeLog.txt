@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-29 08:58 UTC naldodj (Enroll protected SQL credentials from the CLI)
+  + Seal a password for an exact profile context and emit its INI section.
+  + Optionally enroll an existing SQL profile through safe INI publication.
+
 2026-12-28 10:28 UTC naldodj (Select the exact static Zig archive)
   * Link the installed archive path on Windows and Linux in the common
     build and standalone launchers. Verify executable imports and startup.

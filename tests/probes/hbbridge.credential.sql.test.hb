@@ -5,9 +5,10 @@ REQUEST HB_CODEPAGE_UTF8EX
 PROCEDURE HBBridgeCredentialSQLTest( cMode )
 
     LOCAL cCase, cPrefix := "--terminal-update-fixture="
-    LOCAL cUpdatePrefix := "--credential-update-fixture="
+    LOCAL cUpdatePrefix := "--credential-update-fixture=", cCreatePrefix := "--credential-create-fixture="
+    LOCAL cResultPrefix
 
-    LOCAL lFixtureOK
+    LOCAL lCreate, lFixtureOK
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
     LOCAL lINIPath
     LOCAL nPreparedStatus := -1
@@ -18,23 +19,29 @@ PROCEDURE HBBridgeCredentialSQLTest( cMode )
     IF PCount() == 0
         HBBridgeCredentialConfigTests( @nFailures, @nChecks )
         HBBridgeCredentialPublishIntegrationTests( @nFailures, @nChecks )
-    ELSEIF PCount() == 1 .AND. ( cMode == cUpdatePrefix + "setup" .OR. cMode == cUpdatePrefix + "verify" .OR. ;
-        cMode == cUpdatePrefix + "setup-windows" )
-        cCase := SubStr( cMode, Len( cUpdatePrefix ) + 1 )
+    ELSEIF PCount() == 1 .AND. ( Left( cMode, Len( cUpdatePrefix ) ) == cUpdatePrefix .OR. ;
+        Left( cMode, Len( cCreatePrefix ) ) == cCreatePrefix )
+        lCreate := Left( cMode, Len( cCreatePrefix ) ) == cCreatePrefix
+        cCase := SubStr( cMode, Len( iif( lCreate, cCreatePrefix, cUpdatePrefix ) ) + 1 )
+        cResultPrefix := iif( lCreate, "CREDENTIAL_CREATE_FIXTURE_", "CREDENTIAL_UPDATE_FIXTURE_" )
+        IF !( cCase == "setup" .OR. cCase == "verify" .OR. cCase == "setup-windows" )
+            ErrorLevel( 1 )
+            RETURN
+        ENDIF
         BEGIN SEQUENCE WITH __BreakBlock()
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
-            lFixtureOK := HBBridgeCredentialUpdateFixture( cCase, @nPreparedStatus )
+            lFixtureOK := HBBridgeCredentialCLIFixture( cCase, lCreate, @nPreparedStatus )
 #else
-            lFixtureOK := HBBridgeCredentialUpdateFixture( cCase )
+            lFixtureOK := HBBridgeCredentialCLIFixture( cCase, lCreate )
 #endif
         RECOVER
             lFixtureOK := .F.
         END SEQUENCE
         IF lFixtureOK
-            OutStd( "CREDENTIAL_UPDATE_FIXTURE_" + Upper( cCase ) + "_OK" + hb_eol() )
+            OutStd( cResultPrefix + Upper( cCase ) + "_OK" + hb_eol() )
 #ifdef HBBRIDGE_NTFS_PREPARED_TEST
         ELSEIF nPreparedStatus == 9
-            OutStd( "CREDENTIAL_UPDATE_FIXTURE_AUDIT_UNAVAILABLE" + hb_eol() )
+            OutStd( cResultPrefix + "AUDIT_UNAVAILABLE" + hb_eol() )
             ErrorLevel( 9 )
             RETURN
 #endif

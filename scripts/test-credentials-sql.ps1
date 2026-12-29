@@ -7,15 +7,17 @@ param(
     [switch] $RequireNtfsPreparedFixture,
     [switch] $ProductUpdate,
     [switch] $RequireNtfsIniPublicationFixture,
-    [switch] $RequireWindowsProductUpdate
+    [switch] $RequireWindowsProductUpdate,
+    [switch] $ProductCreate,
+    [switch] $RequireWindowsProductCreate
 )
 
 $ErrorActionPreference = 'Stop'
 if (($RequireNtfsPreparedFixture -or $RequireNtfsIniPublicationFixture) -and -not $IsWindows) {
     throw 'The authenticated NTFS publication fixtures require Windows.'
 }
-if ($RequireWindowsProductUpdate -and -not $IsWindows) {
-    throw 'The Windows credential update acceptance requires Windows.'
+if (($RequireWindowsProductUpdate -or $RequireWindowsProductCreate) -and -not $IsWindows) {
+    throw 'The Windows credential CLI acceptance requires Windows.'
 }
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 . (Join-Path $PSScriptRoot 'toolchain.ps1')
@@ -96,19 +98,27 @@ try {
             Write-Host 'PASS: terminal update is refused on Windows without prompting or writing.'
         }
     }
-    if ($ProductUpdate -or $RequireWindowsProductUpdate) {
+    if ($ProductUpdate -or $RequireWindowsProductUpdate -or $ProductCreate -or $RequireWindowsProductCreate) {
         Set-Location -LiteralPath $projectRoot
         $productTarget = Join-Path $runRoot 'hbbridge-product'
         $productBuild = Join-Path $runRoot 'product-build'
         [IO.Directory]::CreateDirectory($productBuild) | Out-Null
         & $toolchain.Hbmk2 "-comp=$($toolchain.Compiler)" hbbridge.hbp "-o$productTarget" "-workdir=$productBuild"
-        if ($LASTEXITCODE -ne 0) { throw 'Credential update product build failed.' }
+        if ($LASTEXITCODE -ne 0) { throw 'Credential CLI product build failed.' }
         $pythonName = if ($IsLinux) { 'python3' } else { 'python' }
-        $productTest = Join-Path $projectRoot 'tests/probes/hbbridge.credential.update.cli.py'
         $productTestArguments = @(($productTarget + $toolchain.ExecutableExtension), $executable)
-        if ($RequireWindowsProductUpdate) { $productTestArguments += '--require-windows-audit' }
-        & $pythonName $productTest @productTestArguments
-        if ($LASTEXITCODE -ne 0) { throw 'Credential update product checks failed.' }
+        if ($ProductUpdate -or $RequireWindowsProductUpdate) {
+            $productTest = Join-Path $projectRoot 'tests/probes/hbbridge.credential.update.cli.py'
+            $updateOptions = @(if ($RequireWindowsProductUpdate) { '--require-windows-audit' })
+            & $pythonName $productTest @productTestArguments @updateOptions
+            if ($LASTEXITCODE -ne 0) { throw 'Credential update product checks failed.' }
+        }
+        if ($ProductCreate -or $RequireWindowsProductCreate) {
+            $productTest = Join-Path $projectRoot 'tests/probes/hbbridge.credential.create.cli.py'
+            $createOptions = @(if ($RequireWindowsProductCreate) { '--require-windows-audit' })
+            & $pythonName $productTest @productTestArguments @createOptions
+            if ($LASTEXITCODE -ne 0) { throw 'Credential creation product checks failed.' }
+        }
     }
 } finally {
     Pop-Location

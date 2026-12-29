@@ -29,52 +29,44 @@ usuário SQL pode atender os dois perfis se tiver acesso aos dois bancos.
 
 ### Preparar a configuração
 
-1. Abra uma cópia privada do INI. Siga o `Credential` de `MSSQL/pData` até
-   a seção correspondente e anote seu `KeyId`. Use a seção `[Key/...]` que já
-   existe. Se `Location` for relativo, mantenha a cópia no mesmo diretório
-   controlado ou use o caminho absoluto da chave na cópia de teste.
-2. Nos dois perfis a proteger, preserve `Driver`, `Authentication=sql`, DSN ou
-   servidor, banco, opções de TLS e timeouts. Substitua as linhas
-   `Username` e `Password` dos perfis por `Credential=<id>`, com um ID
-   distinto para cada perfil. Use o nome do login SQL em `User` na seção
-   de credencial correspondente.
-3. Use um envelope gerado para o alias exato, o ID da credencial, o `KeyId`
-   e o `User` do perfil. Preserve maiúsculas e minúsculas. O envelope de
-   `MSSQL/pData` só é válido no contexto em que foi gerado, mesmo que os
-   outros perfis usem a mesma senha.
+1. Em uma cópia privada do INI, siga o `Credential` de `MSSQL/pData` até a
+   seção correspondente e anote seu `KeyId`. Se `Location` for relativo,
+   mantenha a cópia no mesmo diretório controlado ou use o caminho absoluto
+   da chave na cópia.
+2. Confirme que cada perfil a proteger já tem `Driver=MSSQL`,
+   `Authentication=sql` e a configuração de conexão. Escolha um ID novo
+   por perfil e informe o mesmo login SQL da linha `Username`, se existir.
+3. Execute `--credential-create` para cada perfil, com o serviço parado,
+   e digite a senha no prompt sem eco. O comando usa a seção `[Key/...]`
+   existente, cifra a senha e confirma que o envelope pode ser decifrado.
+   Preserve a grafia exata do alias, do ID da credencial, do `KeyId` e do
+   login. São os quatro valores aos quais o envelope fica vinculado.
 
-No exemplo, edite as seções `[SQL/...]` existentes e acrescente apenas as
-seções `[Credential/...]`. Substitua os valores entre `<` e `>` pelos da
-instalação. Preserve os demais campos de conexão de cada perfil.
+Execute o binário diretamente em um console, como o Prompt de Comando no
+Windows. O PowerShell é opcional. Prepare a cópia privada do INI à parte e
+informe os identificadores ao executável. Substitua o caminho absoluto do
+INI, os IDs de credencial novos, o ID da chave e os logins SQL.
 
-```ini
-[SQL/MSSQL/P1212610]
-Authentication=sql
-Credential=sql-p1212610
-
-[SQL/MSSQL/P1212510]
-Authentication=sql
-Credential=sql-p1212510
-
-[Credential/sql-p1212610]
-User=<login SQL do P1212610>
-KeyId=<KeyId existente usado pelo MSSQL/pData>
-Password=<envelope enc:v1: gerado para MSSQL/P1212610 e sql-p1212610>
-
-[Credential/sql-p1212510]
-User=<login SQL do P1212510>
-KeyId=<KeyId existente usado pelo MSSQL/pData>
-Password=<envelope enc:v1: gerado para MSSQL/P1212510 e sql-p1212510>
+```text
+hbbridge.exe --credential-create "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/P1212610 "--credential=<novo ID para P1212610>" "--key-id=<KeyId de pData>" "--user=<login do P1212610>" --write
+hbbridge.exe --credential-create "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/P1212510 "--credential=<novo ID para P1212510>" "--key-id=<KeyId de pData>" "--user=<login do P1212510>" --write
 ```
 
-**Primeiro cadastro.** A CLI atual cria o arquivo de chave, testa uma
-credencial salva e atualiza a senha de uma credencial protegida existente.
-Ainda falta um comando para cadastrar o primeiro envelope. A geração
-inicial requer um provisionador local que use o
-[serviço interno de credenciais](../src/hb/services/hbbridge.credentials.hb).
-Se você ainda não tem os dois envelopes, mantenha os perfis existentes até
-concluir o provisionamento. `--credential-update` exige um envelope que já
-possa ser autenticado.
+`--write` adiciona a seção `[Credential/<id>]`, vincula o perfil a ela e
+remove dele as linhas `Username` e `Password`, se existirem, na mesma
+publicação. Requer um perfil sem `Credential` e um ID de credencial novo.
+A publicação usa as mesmas exigências de caminho, sistema de arquivos e
+metadados da atualização local no [Windows](#atualização-local-de-senha-no-windows)
+e no [Linux](#atualização-local-de-senha-no-linux). No Windows, use o caminho
+direto no volume NTFS local e uma sessão com `SeSecurityPrivilege`.
+
+Para revisar ou editar manualmente, omita `--write`. A saída padrão contém
+a seção `[Credential/<id>]` com o envelope. Insira o bloco no INI e
+substitua `Username` e `Password` no perfil por `Credential=<id>`.
+Neste modo, também é possível usar `--key=<caminho-da-chave>` no lugar de
+`--config`. Para automação, `--password-stdin` lê uma única senha UTF-8
+da entrada redirecionada. Use uma fonte de segredo que entregue o valor
+diretamente ao processo.
 
 ### Testar antes de ativar
 
@@ -84,17 +76,15 @@ MSSQL para executar `SELECT 1 AS ID`. O comando retorna `PASS` ou `FAIL` e
 roda sem abrir listeners. Execute com a mesma identidade do serviço hbBridge
 para conferir o acesso à chave e ao DSN ODBC.
 
-No PowerShell, a partir da raiz do projeto ou com o caminho do executável
-instalado, informe o caminho da cópia que deseja validar. O exemplo usa
-`C:\tmp\hbBridge.ini` quando os perfis protegidos já estão completos.
+Execute os comandos na mesma cópia do INI usada no cadastro. Informe o
+caminho completo do executável quando ele estiver fora do diretório atual
+e do caminho de busca do console.
 
-```powershell
-$exe = '.\out\hbbridge.exe'
-$ini = 'C:\tmp\hbBridge.ini'
-& $exe --config-info "-config=$ini"
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/pData'
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212610'
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212510'
+```text
+hbbridge.exe --config-info "-config=F:\tmp\hbBridge-teste.ini"
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/pData
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/P1212610
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/P1212510
 ```
 
 Se `MSSQL/pData` passar e um perfil novo falhar, confira primeiro o alias,
@@ -103,6 +93,8 @@ DSN, o banco e as permissões do login. No Windows, o DSN deve estar
 disponível para o processo na arquitetura correspondente ao executável.
 Ative a configuração após os testes e reinicie o hbBridge para carregá-la.
 [Administrador de fontes de dados ODBC](https://learn.microsoft.com/en-us/sql/odbc/admin/odbc-data-source-administrator).
+
+Consulte a [validação do cadastro em NTFS e da conexão MSSQL](validation/credential-enrollment.pt-BR.md).
 
 ## Permissões do arquivo de chave
 
@@ -925,6 +917,15 @@ ACEs explícitas de acesso e auditoria compatíveis. A substituição precisa
 reproduzir o proprietário, grupo e ACLs observados. O token do operador
 deve ter `SeSecurityPrivilege` atribuído. A operação ativa o privilégio
 apenas em um token privativo da thread.
+
+Feche leitores do INI que impedem o compartilhamento para exclusão antes de
+publicar. No PowerShell, um retorno antecipado de um laço sobre
+`[IO.File]::ReadLines()` pode deixar o arquivo aberto. Use
+`[IO.File]::ReadAllLines()` para carregar as linhas antes de procurar valores.
+Quando o Windows recusa a publicação no cadastro inicial, uma falha
+genérica pode mostrar a etapa nativa e o código de erro. Na etapa
+`replace.FileRenameInfoEx`, o código 32 indica conflito de compartilhamento
+durante a substituição.
 
 Mantenha `<arquivo>.hbbridge.lock` no lugar. O publicador reconfere o INI
 e o lock antes da troca. Todos os editores devem respeitar a janela de

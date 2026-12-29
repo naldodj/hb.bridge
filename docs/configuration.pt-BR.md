@@ -494,9 +494,10 @@ armazenaria com segurança a credencial instalada e permitiria sua leitura.
 OpenBao, mecanismo de segredos de banco, credenciais dinâmicas e plugin MSSQL
 não são pré-requisitos do provedor inicial nem do aceite MSSQL atual.
 
-A CLI local cria uma chave externa em arquivo com
-`--credential-create-key --key=<caminho>` e testa um perfil MSSQL protegido
-existente com `--credential-test --config=<arquivo.ini-ou-json> --profile=<alias>`.
+A CLI local cria a chave em arquivo com `--credential-create-key --key=<caminho>`.
+`--credential-create` usa uma chave existente para gerar o envelope de senha
+e pode gravar a credencial no INI com `--write`. Para testar a conexão de um
+perfil protegido, use `--credential-test --config=<arquivo.ini-ou-json> --profile=<alias>`.
 Durante manutenção offline, `--credential-update --config=<caminho-absoluto-ini>
 --profile=<alias>` lê a nova senha no terminal local e substitui a senha cifrada
 existente no INI. Mudanças da senha no banco e atualizações do ODBC/DBAccess
@@ -507,7 +508,7 @@ caminho, metadados e permissões. Para validação da implantação sob a identi
 do serviço, migração, reversão e recuperação de atualizações, consulte o
 [guia de credenciais](credentials.pt-BR.md).
 
-Inclusão e remoção de credenciais, troca opcional da chave mestra e interface
+Remoção de credenciais, troca opcional da chave mestra e interface
 gráfica de administração continuam previstas. O provedor OpenBao opcional ainda
 requer provisionamento inicial protegido da autenticação, validação da CA e do
 nome do host, prazos e comportamento definido para renovação e falhas. O

@@ -30,6 +30,64 @@ FUNCTION HBBridgeCredentialKeyCommand( aArgs )
     END SEQUENCE
 RETURN lSuccess
 
+/* Preserve the exact AAD fields. Reject text that cannot survive INI parsing
+ * or could inject a section, terminal control sequence or another line. */
+FUNCTION HBBridgeCredentialCreateOptions( aArgs )
+    LOCAL cArg, cName, cValue
+    LOCAL hOptions := {=>}
+    LOCAL nEqual, nIndex, nLength, nByte
+
+    IF ! HB_ISARRAY( aArgs ) .OR. Len( aArgs ) < 6 .OR. Len( aArgs ) > 8
+        RETURN NIL
+    ENDIF
+    FOR EACH cArg IN aArgs
+        IF ! HB_ISSTRING( cArg ) .OR. ! HBBridgeUTF8Valid( cArg )
+            RETURN NIL
+        ENDIF
+        nEqual := hb_BAt( "=", cArg )
+        IF nEqual == 0
+            IF !( cArg == "--credential-create" .OR. cArg == "--password-stdin" .OR. cArg == "--write" )
+                RETURN NIL
+            ENDIF
+            cName := cArg
+            cValue := .T.
+        ELSE
+            cName := hb_BLeft( cArg, nEqual - 1 )
+            IF !( cName == "--profile" .OR. cName == "--credential" .OR. cName == "--key-id" .OR. ;
+                cName == "--user" .OR. cName == "--key" .OR. cName == "--config" )
+                RETURN NIL
+            ENDIF
+            cValue := hb_BSubStr( cArg, nEqual + 1 )
+            nLength := hb_BLen( cValue )
+            IF Empty( cValue ) .OR. !( AllTrim( cValue ) == cValue )
+                RETURN NIL
+            ENDIF
+            IF !( cName == "--key" .OR. cName == "--config" )
+                IF nLength > 1024 .OR. ( !( cName == "--user" ) .AND. ( "[" $ cValue .OR. "]" $ cValue ) )
+                    RETURN NIL
+                ENDIF
+            ENDIF
+            FOR nIndex := 1 TO nLength
+                nByte := hb_BPeek( cValue, nIndex )
+                IF nByte < 32 .OR. nByte == 127
+                    RETURN NIL
+                ENDIF
+            NEXT
+        ENDIF
+        IF hb_HHasKey( hOptions, cName )
+            RETURN NIL
+        ENDIF
+        hOptions[ cName ] := cValue
+    NEXT
+    IF ! hb_HHasKey( hOptions, "--credential-create" ) .OR. ! hb_HHasKey( hOptions, "--profile" ) .OR. ;
+        ! hb_HHasKey( hOptions, "--credential" ) .OR. ! hb_HHasKey( hOptions, "--key-id" ) .OR. ;
+        ! hb_HHasKey( hOptions, "--user" ) .OR. ;
+        hb_HHasKey( hOptions, "--config" ) == hb_HHasKey( hOptions, "--key" ) .OR. ;
+        ( hb_HHasKey( hOptions, "--write" ) .AND. ! hb_HHasKey( hOptions, "--config" ) )
+        RETURN NIL
+    ENDIF
+RETURN hOptions
+
 /* Local command accepts identifiers only. No password or SQL is accepted. */
 FUNCTION HBBridgeCredentialTestCommand( aArgs )
     LOCAL cArg, cConfig := "", cError, cProfile := ""

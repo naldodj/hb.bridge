@@ -12,7 +12,8 @@ import termios
 import time
 
 
-def run_terminal(executable, payload=None, interrupt=None, args=(), cwd=None, on_prompt=None):
+def run_terminal(executable, payload=None, interrupt=None, args=(), cwd=None, on_prompt=None,
+                 confirmation=None):
     master, slave = pty.openpty()
     original = termios.tcgetattr(slave)
 
@@ -27,19 +28,23 @@ def run_terminal(executable, payload=None, interrupt=None, args=(), cwd=None, on
     transcript = bytearray()
     try:
         deadline = time.monotonic() + 15
-        while b"Password: " not in transcript:
-            if time.monotonic() >= deadline or process.poll() is not None:
-                raise AssertionError("terminal prompt did not appear")
-            ready, _, _ = select.select([master], [], [], 0.1)
-            if ready:
-                transcript.extend(os.read(master, 4096))
-        if on_prompt is not None:
-            on_prompt()
-        if interrupt is not None:
-            os.kill(process.pid, interrupt)
-        else:
-            for offset in range(0, len(payload), 128):
-                os.write(master, payload[offset:offset + 128])
+        prompts = [(b"Password: ", payload)]
+        if confirmation is not None:
+            prompts.append((b"Confirm password: ", confirmation))
+        for prompt, reply in prompts:
+            while prompt not in transcript:
+                if time.monotonic() >= deadline or process.poll() is not None:
+                    raise AssertionError("terminal prompt did not appear")
+                ready, _, _ = select.select([master], [], [], 0.1)
+                if ready:
+                    transcript.extend(os.read(master, 4096))
+            if prompt == b"Password: " and on_prompt is not None:
+                on_prompt()
+            if interrupt is not None:
+                os.kill(process.pid, interrupt)
+                break
+            for offset in range(0, len(reply), 128):
+                os.write(master, reply[offset:offset + 128])
                 time.sleep(0.002)
         while process.poll() is None:
             if time.monotonic() >= deadline:
