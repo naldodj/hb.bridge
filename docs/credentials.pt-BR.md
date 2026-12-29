@@ -42,16 +42,14 @@ usuário SQL pode atender os dois perfis se tiver acesso aos dois bancos.
    Preserve a grafia exata do alias, do ID da credencial, do `KeyId` e do
    login. São os quatro valores aos quais o envelope fica vinculado.
 
-No PowerShell, substitua o caminho, o ID da chave e os logins pelos da
-instalação. Use um caminho absoluto no volume onde a cópia está armazenada.
+Execute o binário diretamente em um console, como o Prompt de Comando no
+Windows. O PowerShell é opcional. Prepare a cópia privada do INI à parte e
+informe os identificadores ao executável. Substitua o caminho absoluto do
+INI, os IDs de credencial novos, o ID da chave e os logins SQL.
 
-```powershell
-$exe = '.\out\hbbridge.exe'
-$ini = 'F:\tmp\hbBridge-teste.ini'
-$keyId = '<KeyId usado pelo MSSQL/pData>'
-$common = @('--credential-create', "--config=$ini", "--key-id=$keyId", '--write')
-& $exe @common '--profile=MSSQL/P1212610' '--credential=sql-p1212610' '--user=<login do P1212610>'
-& $exe @common '--profile=MSSQL/P1212510' '--credential=sql-p1212510' '--user=<login do P1212510>'
+```text
+hbbridge.exe --credential-create "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/P1212610 "--credential=<novo ID para P1212610>" "--key-id=<KeyId de pData>" "--user=<login do P1212610>" --write
+hbbridge.exe --credential-create "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/P1212510 "--credential=<novo ID para P1212510>" "--key-id=<KeyId de pData>" "--user=<login do P1212510>" --write
 ```
 
 `--write` adiciona a seção `[Credential/<id>]`, vincula o perfil a ela e
@@ -78,17 +76,15 @@ MSSQL para executar `SELECT 1 AS ID`. O comando retorna `PASS` ou `FAIL` e
 roda sem abrir listeners. Execute com a mesma identidade do serviço hbBridge
 para conferir o acesso à chave e ao DSN ODBC.
 
-No PowerShell, a partir da raiz do projeto ou com o caminho do executável
-instalado, informe o caminho da cópia que deseja validar. O exemplo usa
-`C:\tmp\hbBridge.ini` quando os perfis protegidos já estão completos.
+Execute os comandos na mesma cópia do INI usada no cadastro. Informe o
+caminho completo do executável quando ele estiver fora do diretório atual
+e do caminho de busca do console.
 
-```powershell
-$exe = '.\out\hbbridge.exe'
-$ini = 'C:\tmp\hbBridge.ini'
-& $exe --config-info "-config=$ini"
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/pData'
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212610'
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212510'
+```text
+hbbridge.exe --config-info "-config=F:\tmp\hbBridge-teste.ini"
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/pData
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/P1212610
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-teste.ini" --profile=MSSQL/P1212510
 ```
 
 Se `MSSQL/pData` passar e um perfil novo falhar, confira primeiro o alias,
@@ -97,6 +93,8 @@ DSN, o banco e as permissões do login. No Windows, o DSN deve estar
 disponível para o processo na arquitetura correspondente ao executável.
 Ative a configuração após os testes e reinicie o hbBridge para carregá-la.
 [Administrador de fontes de dados ODBC](https://learn.microsoft.com/en-us/sql/odbc/admin/odbc-data-source-administrator).
+
+Consulte a [validação do cadastro em NTFS e da conexão MSSQL](validation/credential-enrollment.pt-BR.md).
 
 ## Permissões do arquivo de chave
 

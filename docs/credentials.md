@@ -41,16 +41,14 @@ has access to both databases.
    the envelope decrypts. Use the exact spelling and case of the profile
    alias, credential ID, `KeyId` and SQL login to bind to this context.
 
-In PowerShell, substitute your installation's path, key ID and logins.
-Use an absolute path on the drive where the copy is stored.
+Run the executable directly in a console, such as Command Prompt on Windows.
+PowerShell is optional. Prepare the private INI copy separately and supply the
+connection identifiers to the executable. Substitute your installation's
+absolute INI path, unused credential IDs, key ID and SQL logins.
 
-```powershell
-$exe = '.\out\hbbridge.exe'
-$ini = 'F:\tmp\hbBridge-test.ini'
-$keyId = '<KeyId used by MSSQL/pData>'
-$common = @('--credential-create', "--config=$ini", "--key-id=$keyId", '--write')
-& $exe @common '--profile=MSSQL/P1212610' '--credential=sql-p1212610' '--user=<P1212610 login>'
-& $exe @common '--profile=MSSQL/P1212510' '--credential=sql-p1212510' '--user=<P1212510 login>'
+```text
+hbbridge.exe --credential-create "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/P1212610 "--credential=<new ID for P1212610>" "--key-id=<pData KeyId>" "--user=<P1212610 login>" --write
+hbbridge.exe --credential-create "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/P1212510 "--credential=<new ID for P1212510>" "--key-id=<pData KeyId>" "--user=<P1212510 login>" --write
 ```
 
 `--write` adds the `[Credential/<id>]` section, links the profile to it and
@@ -77,17 +75,15 @@ password, and logs in to MSSQL to execute `SELECT 1 AS ID`. The command returns
 `PASS` or `FAIL` without opening listeners. Run it under the hbBridge service
 identity to verify access to the key and ODBC DSN.
 
-In PowerShell, start at the project root or provide the installed executable
-path. Set the INI path to the copy being validated. The example uses
-`C:\tmp\hbBridge.ini` after the protected profiles are complete.
+Run the following commands against the same INI copy used for enrollment.
+Use the full path to the executable if it is outside the current directory
+and the shell search path.
 
-```powershell
-$exe = '.\out\hbbridge.exe'
-$ini = 'C:\tmp\hbBridge.ini'
-& $exe --config-info "-config=$ini"
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/pData'
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212610'
-& $exe --credential-test "--config=$ini" '--profile=MSSQL/P1212510'
+```text
+hbbridge.exe --config-info "-config=F:\tmp\hbBridge-test.ini"
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/pData
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/P1212610
+hbbridge.exe --credential-test "--config=F:\tmp\hbBridge-test.ini" --profile=MSSQL/P1212510
 ```
 
 If `MSSQL/pData` passes and a new profile fails, first check the alias, ID,
@@ -95,6 +91,8 @@ login and `KeyId` used to generate its envelope. Then check the DSN, database
 and login permissions. On Windows the DSN must be available to the process
 at the executable's bitness. Activate the configuration after testing and
 restart hbBridge to load it. [ODBC Data Source Administrator](https://learn.microsoft.com/en-us/sql/odbc/admin/odbc-data-source-administrator).
+
+See the [Windows NTFS and MSSQL enrollment validation](validation/credential-enrollment.md).
 
 ## Key file permissions
 
