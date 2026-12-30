@@ -24,6 +24,15 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'The Zig library build failed.' }
 
     if (!$CredentialTransport) {
+        $healthTarget = Join-Path $runRoot 'hbbridgehealthtest'
+        $healthBuild = Join-Path $buildRoot 'health'
+        New-Item -ItemType Directory -Path $healthBuild | Out-Null
+        & $toolchain.Hbmk2 "-comp=$($toolchain.Compiler)" tests/unit/hbbridge.health.adapter.test.hbp `
+            "-o$healthTarget" "-workdir=$healthBuild"
+        if ($LASTEXITCODE -ne 0) { throw 'The Harbour Health adapter test build failed.' }
+        & ($healthTarget + $toolchain.ExecutableExtension) | Tee-Object -FilePath (Join-Path $runRoot 'health-adapter.log')
+        if ($LASTEXITCODE -ne 0) { throw 'The Harbour Health adapter checks failed.' }
+
         Copy-Item -LiteralPath (Join-Path $projectRoot 'addons/examples/hbbridgesampleaddon.hb') `
             -Destination (Join-Path $addonRoot 'examples/hbbridgesampleaddon.hb')
 

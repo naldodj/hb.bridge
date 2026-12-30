@@ -6,6 +6,11 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-30 01:05 UTC naldodj (Versionar os intervalos de bytes do Health nativo)
+  + Trocar comprimentos explícitos em bytes entre Harbour, C e Zig e preservar
+    o resultado do Health em um intervalo emprestado e imutável.
+  + Verificar NUL embutido, resultados acima de 64 KiB e o limite da VM.
+
 2026-12-29 08:58 UTC naldodj (Cadastrar credenciais SQL protegidas pela CLI)
   + Cifrar a senha para o contexto exato do perfil e gerar sua seção no INI.
   + Cadastrar um perfil SQL existente com publicação segura do INI.

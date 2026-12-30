@@ -5,6 +5,11 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-30 01:05 UTC naldodj (Version the native Health byte ranges)
+  + Exchange explicit byte lengths between Harbour, C and Zig and preserve
+    the existing Health result with an immutable borrowed range.
+  + Check embedded NUL bytes, results above 64 KiB and the VM length limit.
+
 2026-12-29 08:58 UTC naldodj (Enroll protected SQL credentials from the CLI)
   + Seal a password for an exact profile context and emit its INI section.
   + Optionally enroll an existing SQL profile through safe INI publication.

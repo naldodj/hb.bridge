@@ -643,9 +643,12 @@ and Oracle require their own evidence.
   Verify executable dependencies and document the ABI, VM and lifecycle
   requirements for a future independently updated native module.
   [Static linkage](docs/native-abi.md#static-linkage-and-native-modules).
-- [ ] Replace demonstration NUL-string ABI with binary/large buffers/streams,
-  VM entry rules and synchronized resource ownership; integrate hb_vf/hb_file
-  buffers where needed.
+- [x] Replace the demonstration Health ABI with versioned pointer-and-length
+  byte ranges. Verify binary and large buffers through the Harbour adapter.
+  [Health byte buffers](docs/native-abi.md#health-byte-buffers).
+- [ ] Define VM entry rules and synchronized resource ownership for native
+  workers. Integrate binary and large buffers with versioned streams and use
+  `hb_vf`/`hb_file` buffers where needed.
 - [ ] First useful C/Zig extension beyond Health with measured case and both
   clients. Select hbcurl HTTP/APIs, hbexpat XML, ZIP/file/data transformations.
 - [ ] Discovery advertises only enabled/accepted dependencies; explicit unavailable

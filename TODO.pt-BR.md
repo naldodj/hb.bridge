@@ -881,8 +881,10 @@ novas extensões entram conforme a necessidade e os resultados medidos.
   Windows e Linux. Verificar as dependências do executável e documentar os
   requisitos de ABI, VM e ciclo de vida para um futuro módulo nativo com
   atualização independente. [Vinculação estática](docs/native-abi.pt-BR.md#vinculação-estática-e-módulos-nativos).
-- [ ] Evoluir o adaptador demonstrativo de string terminada em zero para suportar
-  binários e buffers grandes, integrando resultados ao contrato de streams.
+- [x] Versionar a ABI do Health com ponteiro e tamanho em bytes. Verificar
+  buffers binários e grandes no adaptador Harbour.
+  [Buffers do Health](docs/native-abi.pt-BR.md#buffers-em-bytes-do-health).
+- [ ] Integrar buffers binários e grandes ao contrato versionado de streams.
 - [ ] Definir acesso à VM Harbour a partir de código nativo e evitar compartilhar
   recursos de uma chamada sem regras de sincronização e propriedade.
 - [ ] Integrar buffers VF IO ou `hb_file*` à ponte C/Zig quando necessário,

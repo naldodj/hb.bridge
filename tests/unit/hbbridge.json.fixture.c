@@ -42,6 +42,36 @@ HB_FUNC( HBBRIDGEJSONTESTNATIVECONTRACT )
             HBBRIDGE_NATIVE_BUFFER_TOO_SMALL == 2 && HBBRIDGE_NATIVE_INVALID_VALUE == 3 );
 }
 
+HB_FUNC( HBBRIDGEHEALTHTESTNATIVE )
+{
+    const char input[] = { 'a', 0, 'b' };
+    const char * expected = hb_parc( 1 ), * first = NULL, * next = NULL;
+
+    size_t length = hb_parclen( 1 ), firstLength = 0, nextLength = 0;
+
+    /* Recheck the first borrowed span after dispatching a non-terminated input. */
+    hb_retl( expected != NULL &&
+            HBBridgeZigDispatchV1( NULL, 0, &first, &firstLength ) == HBBRIDGE_NATIVE_OK &&
+            first != NULL && firstLength == length && memcmp( first, expected, length ) == 0 &&
+            HBBridgeZigDispatchV1( input, sizeof( input ), &next, &nextLength ) == HBBRIDGE_NATIVE_OK &&
+            next != NULL && nextLength == length && memcmp( next, expected, length ) == 0 &&
+            memcmp( first, expected, length ) == 0 );
+}
+
+HB_FUNC( HBBRIDGEHEALTHTESTERRORS )
+{
+    const char * sentinel = "unchanged", * result = sentinel;
+
+    size_t length = SIZE_MAX;
+
+    hb_retl( HBBridgeZigDispatchV1( NULL, 1, &result, &length ) == HBBRIDGE_NATIVE_INVALID_ARGUMENT &&
+            result == sentinel && length == SIZE_MAX &&
+            HBBridgeZigDispatchV1( "", 0, NULL, &length ) == HBBRIDGE_NATIVE_INVALID_ARGUMENT &&
+            length == SIZE_MAX &&
+            HBBridgeZigDispatchV1( "", 0, &result, NULL ) == HBBRIDGE_NATIVE_INVALID_ARGUMENT &&
+            result == sentinel );
+}
+
 /* Caller-owned storage is independent for every invocation, including MT workers. */
 HB_FUNC( HBBRIDGEJSONTESTNATIVEROUNDTRIP )
 {

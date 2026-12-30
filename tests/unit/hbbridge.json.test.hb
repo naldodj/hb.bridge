@@ -4,6 +4,7 @@ REQUEST HB_CODEPAGE_UTF8EX
 PROCEDURE HBBridgeJSONTests( nFailures, nChecks )
 
     LOCAL cPrevious, cBits, cJSON, cInvalid, cUnicode
+    LOCAL cHealth := '{"success": true, "message": "hbBridge Zig Engine Active"}'
 
     LOCAL hCases, hResult, hCycle
 
@@ -16,6 +17,12 @@ PROCEDURE HBBridgeJSONTests( nFailures, nChecks )
     cUnicode := hb_HexToStr( "C3A7E6BCA2F09F9880" )
 
     hb_cdpSelect( "UTF8EX" )
+    M1Assert( HBBridgeHealthTestNative( cHealth ), ;
+        "Native Health ABI v1 empty and binary input preserve the borrowed response", @nFailures, @nChecks )
+    M1Assert( HBBridgeHealthTestErrors(), ;
+        "Native Health ABI v1 invalid arguments leave both outputs unchanged", @nFailures, @nChecks )
+    M1Assert( ZigEngineDispatch( "{}" ) == cHealth .AND. ZigEngineDispatch() == cHealth, ;
+        "Health adapter preserves the exact demonstration JSON", @nFailures, @nChecks )
     M1Assert( HBBridgeJSONTestNativeContract(), "Native number ABI v1 constants and status width", @nFailures, @nChecks )
     M1Assert( HBBridgeJSONTestNativeParse(), ;
         "Native number ABI v1 bounded slice, signed zero and invalid arguments", @nFailures, @nChecks )
