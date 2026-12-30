@@ -96,3 +96,41 @@ The conformance checks in `scripts/test-hbbridge.ps1` call the statically
 linked ABI from C and exercise it from Harbour workers. The same suite covers
 the shared JSON codec and the transport contracts. An isolated Health adapter
 fixture exercises binary input, large results and the VM size limit. [C fixture](../tests/unit/hbbridge.json.fixture.c) · [Health adapter fixture](../tests/unit/hbbridge.health.adapter.test.hb) · [Native suite](../scripts/test-hbbridge.ps1).
+
+## VM entry and native workers
+
+The supported VM entry point is a Harbour-managed thread with an active
+VM stack. This includes the program thread and workers started with
+`hb_threadStart()`. A C adapter reads arguments and constructs Harbour
+values on its invoking thread. A raw worker started with `hb_threadCreate()`
+runs a native callback with the platform thread calling convention. Its job
+contains only native data and uses a reentrant C/Zig entry point.
+[Pinned Harbour thread implementation](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/src/vm/thread.c).
+
+1. Before launch, copy any VM-backed input into native-owned memory with its
+   exact byte length. Each job owns its mutable input and output storage.
+   Shared read-only ranges require a lifetime that covers all concurrent
+   readers.
+2. While waiting for a raw worker, release the invoking thread's VM
+   participation with `hb_vmUnlock()` and restore it with `hb_vmLock()`.
+   Between the pair, operate on native data and thread handles only. The VM
+   lock coordinates the runtime and garbage collector. Protect mutable
+   native resources with their own synchronization.
+3. A successful `hb_threadJoin()` establishes worker completion before
+   reading its output. Reacquire the VM before publishing a Harbour value,
+   then release native storage through the owning allocator. If thread
+   creation fails, the caller releases the unstarted job. If join fails,
+   keep resources owned by a potentially active worker valid until it exits.
+   [Pinned Harbour VM implementation](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/src/vm/hvm.c).
+
+The raw join waits for completion. A native operation that can block on I/O
+needs a shutdown path appropriate to that operation.
+
+The conformance fixture launches a raw worker from each of two Harbour-managed
+callers. Each worker inspects a private binary copy and calls the Health ABI.
+An atomic reference keeps the job alive on each side, including after a
+failed join.
+The callers collect the native results after joining and verify that the
+original Harbour strings retain their bytes. Raw worker callbacks into the
+VM require a separate entry and shutdown contract. [Worker fixture](../tests/unit/hbbridge.json.fixture.c) ·
+[Harbour test](../tests/unit/hbbridge.json.test.hb).

@@ -2,31 +2,31 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 015 — Buffers nativos em bytes
+## Pacote 016 — Propriedade dos recursos de workers nativos
 
-Migrar a ponte nativa do Health para intervalos de bytes explícitos
-nas duas direções e verificar o comportamento pelo adaptador Harbour.
+Definir como uma chamada Harbour entrega trabalho a um worker nativo e em
+que momento o chamador pode publicar o resultado ou liberar seus recursos.
 
-- [x] K01 — Versionar a entrada C/Zig com ponteiro e comprimento em
-  bytes, status de largura fixa e resultado imutável emprestado.
-- [x] K02 — Preservar os bytes na entrada Harbour e rejeitar comprimentos
-  fora dos limites da VM antes de copiar o resultado.
-- [x] K03 — Verificar os limites da ABI e do adaptador e executar as
-  suítes nativas no Windows e no WSL2.
+- [x] L01 — Documentar a entrada na VM, a propriedade de entrada e saída,
+  a sincronização e a limpeza após falhas de criação ou de join.
+- [x] L02 — Exercitar a ABI do Health em workers nativos com entrada binária
+  copiada e resultados independentes.
+- [x] L03 — Executar as suítes nativas no Windows e no WSL2.
 
-A suíte nativa passou com 1.209 verificações no Windows e 1.213 no WSL2,
-sem falhas. A fixture isolada do adaptador passou em sete verificações por
-plataforma, incluindo NUL embutido, resposta de 65.539 bytes, resultado
-vazio e rejeição antes da cópia quando o tamanho excede o limite da VM.
-A suíte nativa também verificou argumentos inválidos da ABI C, a duração
-do resultado emprestado e o JSON exato do Health na entrada Harbour.
+A suíte nativa passou com 1.211 verificações no Windows e 1.215 no WSL2,
+sem falhas. Em cada execução, duas threads gerenciadas pelo Harbour enviaram
+entradas distintas de 65.539 bytes com NUL embutido a workers nativos. O
+teste verificou cada cópia, o resultado coletado após o join e os bytes
+originais das strings Harbour. A fixture isolada do adaptador Health passou
+nas sete verificações em cada plataforma.
 
-O aceite cobre a ponte nativa e a chamada Health existente. Streams de
-serviço e buffers de arquivos têm itens próprios no roadmap.
-[ABI nativa](docs/native-abi.pt-BR.md#buffers-em-bytes-do-health).
+O pacote valida a fronteira do worker com a ABI existente. Streams de
+serviço têm contrato versionado próprio no roadmap.
+[Regras para workers nativos](docs/native-abi.pt-BR.md#entrada-na-vm-e-workers-nativos).
 
 ## Pacotes anteriores
 
+- [015 — Buffers nativos em bytes](docs/validation/package-015.pt-BR.md)
 - [014 — Vinculação nativa estática](docs/validation/package-014.pt-BR.md)
 - [013 — ABI nativa versionada](docs/validation/package-013.pt-BR.md)
 - [012 — Ciclo de vida dos HRBs publicados](docs/validation/package-012.pt-BR.md)

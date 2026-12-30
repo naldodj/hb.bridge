@@ -100,3 +100,43 @@ estaticamente a partir de C, inclusive em workers Harbour. A mesma suíte
 cobre o codec JSON e os contratos dos transportes. Uma fixture isolada do
 adaptador Health verifica entrada binária, resultados grandes e o limite
 de tamanho da VM. [Fixture C](../tests/unit/hbbridge.json.fixture.c) · [Fixture do adaptador Health](../tests/unit/hbbridge.health.adapter.test.hb) · [Suíte nativa](../scripts/test-hbbridge.ps1).
+
+## Entrada na VM e workers nativos
+
+Neste contrato, a entrada na VM ocorre em uma thread gerenciada pelo
+Harbour com pilha ativa. Isso inclui a thread do programa e os workers iniciados com
+`hb_threadStart()`. O adaptador C lê os argumentos e constrói os valores
+Harbour na thread que o chamou. Um worker criado com `hb_threadCreate()`
+executa uma função nativa na convenção de chamada da plataforma. Ele recebe
+apenas dados nativos e chama uma entrada C/Zig reentrante.
+[Implementação de threads na revisão fixada do Harbour](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/src/vm/thread.c).
+
+1. Antes de iniciar o worker, copie a entrada da VM para memória nativa
+   própria e preserve seu comprimento exato em bytes. Cada tarefa possui
+   suas áreas mutáveis de entrada e saída. Uma área compartilhada para
+   leitura precisa permanecer válida enquanto houver leitores.
+2. Durante a espera, libere a participação da thread chamadora na VM com
+   `hb_vmUnlock()` e restaure-a com `hb_vmLock()`. Entre as duas chamadas,
+   opere apenas com dados nativos e identificadores de thread. O bloqueio
+   da VM coordena o runtime e o coletor de memória. Recursos nativos
+   mutáveis precisam de sincronização própria.
+3. O sucesso de `hb_threadJoin()` confirma o término antes da leitura
+   do resultado. Retome a VM antes de publicar um valor Harbour e libere
+   a memória nativa pelo alocador responsável. Se a criação da thread
+   falhar, o chamador libera a tarefa que ficou por iniciar. Se o join
+   falhar, mantenha válidos os recursos de um worker possivelmente ativo
+   até que ele termine.
+   [Implementação da VM na revisão fixada do Harbour](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/src/vm/hvm.c).
+
+A espera do join dura até o término. Uma operação nativa que pode bloquear
+em E/S precisa de um caminho de encerramento adequado à operação.
+
+A fixture de conformidade inicia um worker nativo a partir de cada uma de
+duas threads gerenciadas pelo Harbour. Cada worker inspeciona uma cópia
+binária própria e chama a ABI do Health. Uma referência atômica por lado
+mantém a tarefa válida, inclusive após uma falha de join. Os chamadores
+coletam o resultado nativo após o join e verificam os bytes das strings
+Harbour originais.
+Callbacks de workers nativos para a VM exigem um contrato próprio de entrada
+e encerramento. [Fixture de worker](../tests/unit/hbbridge.json.fixture.c) ·
+[Teste Harbour](../tests/unit/hbbridge.json.test.hb).

@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-30 10:34 UTC naldodj (Define native worker ownership)
+  + Document the Harbour VM boundary, byte ownership and result collection
+    after join. Exercise raw Health workers from Harbour-managed callers.
+
 2026-12-30 01:05 UTC naldodj (Version the native Health byte ranges)
   + Exchange explicit byte lengths between Harbour, C and Zig and preserve
     the existing Health result with an immutable borrowed range.
