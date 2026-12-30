@@ -34,7 +34,7 @@ PROCEDURE HBBridgeJSONTests( nFailures, nChecks )
         M1Assert( HBBridgeJSONTestNativeFormatErrors( HBBridgeJSONTestDouble( cBits ) ), ;
             "Native number ABI v1 format errors preserve storage and length " + cBits, @nFailures, @nChecks )
     NEXT
-    NativeNumberThreads( @nFailures, @nChecks )
+    NativeABIThreads( cHealth, @nFailures, @nChecks )
     hCases := { "fraction" => "405EDD3A92A30553", "negative" => "C05EDD3A92A30553", ;
         "tenth" => "3FB999999999999A", "digits" => "3FF3C0CA428C59FB", ;
         "small" => "3BC79CA10C924223", "large" => "4415AF1D78B58C40", ;
@@ -102,53 +102,63 @@ PROCEDURE HBBridgeJSONTests( nFailures, nChecks )
 
 RETURN
 
-STATIC PROCEDURE NativeNumberThreads( nFailures, nChecks )
+STATIC PROCEDURE NativeABIThreads( cHealth, nFailures, nChecks )
 
     LOCAL aThreads := {}
 
-    LOCAL hReady := hb_mutexCreate(), hStart := hb_mutexCreate(), hThread
+    LOCAL hReady := hb_mutexCreate(), hStart := hb_mutexCreate(), hThread, hResult
 
-    LOCAL lResult, lJoined
+    LOCAL lJoined
 
     LOCAL nWorker, nThreads
 
     FOR nWorker := 1 TO 2
-        hThread := hb_threadStart( 0, @NativeNumberWorker(), hReady, hStart, nWorker )
+        hThread := hb_threadStart( 0, @NativeABIWorker(), hReady, hStart, nWorker )
         IF ! Empty( hThread )
             AAdd( aThreads, hThread )
         ENDIF
     NEXT
     nThreads := Len( aThreads )
     M1Assert( nThreads == 2 .AND. hb_mutexSubscribe( hReady, 2 ) .AND. hb_mutexSubscribe( hReady, 2 ), ;
-        "Native number ABI v1 both workers reach the start barrier", @nFailures, @nChecks )
+        "Native ABI v1 both Harbour workers reach the start barrier", @nFailures, @nChecks )
     FOR nWorker := 1 TO nThreads
         hb_mutexNotify( hStart, .T. )
     NEXT
     IF nThreads > 0
         M1Assert( hb_threadWait( aThreads, 5, .T. ) == nThreads, ;
-            "Native number ABI v1 workers finish within five seconds", @nFailures, @nChecks )
+            "Native ABI v1 Harbour workers finish within five seconds", @nFailures, @nChecks )
     ENDIF
     FOR EACH hThread IN aThreads
-        lResult := .F.
-        lJoined := hb_threadWait( hThread, 0 ) != 0 .AND. hb_threadJoin( hThread, @lResult )
-        M1Assert( lJoined .AND. lResult == .T., ;
+        hResult := NIL
+        lJoined := hb_threadWait( hThread, 0 ) != 0 .AND. hb_threadJoin( hThread, @hResult ) .AND. HB_ISHASH( hResult )
+        M1Assert( lJoined .AND. hResult[ "health" ] == cHealth .AND. hResult[ "intact" ], ;
+            "Native Health ABI v1 private binary copy and joined reply " + hb_ntos( hThread:__enumIndex() ), @nFailures, @nChecks )
+        M1Assert( lJoined .AND. hResult[ "number" ], ;
             "Native number ABI v1 independent worker buffers " + hb_ntos( hThread:__enumIndex() ), @nFailures, @nChecks )
     NEXT
 
 RETURN
 
-STATIC FUNCTION NativeNumberWorker( hReady, hStart, nWorker )
+STATIC FUNCTION NativeABIWorker( hReady, hStart, nWorker )
+
+    LOCAL cTag := Chr( 64 + nWorker ), cRequest := cTag + Chr( 0 ) + Replicate( cTag, 65537 )
+
+    LOCAL hResult := {=>}
 
     LOCAL nBase := nWorker * 100000, nSample
 
     hb_mutexNotify( hReady, .T. )
     IF ! hb_mutexSubscribe( hStart, 5 )
-        RETURN .F.
+        RETURN NIL
     ENDIF
+    hResult[ "health" ] := HBBridgeHealthTestWorker( cRequest )
+    hResult[ "intact" ] := cRequest == cTag + Chr( 0 ) + Replicate( cTag, 65537 )
+    hResult[ "number" ] := .T.
     FOR nSample := 1 TO 1024
         IF ! HBBridgeJSONTestNativeRoundTrip( nBase + nSample * 0.125 )
-            RETURN .F.
+            hResult[ "number" ] := .F.
+            EXIT
         ENDIF
     NEXT
 
-RETURN .T.
+RETURN hResult

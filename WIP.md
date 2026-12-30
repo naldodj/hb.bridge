@@ -2,31 +2,31 @@
 
 [Português](WIP.pt-BR.md) · [Roadmap](TODO.md) · [Acceptance](docs/acceptance.md)
 
-## Package 015 — Native byte buffers
+## Package 016 — Native worker ownership
 
-Migrate the native Health bridge to an explicit byte range in both
-directions and verify its behavior through the Harbour adapter.
+Define how work crosses from a Harbour-managed caller to a native worker
+and when the caller may publish the result or release its resources.
 
-- [x] K01 — Version the C/Zig entry point with pointer and byte length,
-  fixed-width status and an immutable borrowed result.
-- [x] K02 — Keep the Harbour entry point binary-safe and reject lengths
-  outside the VM range before copying a result.
-- [x] K03 — Verify ABI and adapter boundaries and run the native suites
-  on Windows and WSL2.
+- [x] L01 — Document VM entry, ownership of input and output, synchronization
+  and cleanup after launch or join failures.
+- [x] L02 — Exercise the Health ABI from raw native workers with copied
+  binary input and separate results.
+- [x] L03 — Run the native suites on Windows and WSL2.
 
-The native suite passed 1,209 checks on Windows and 1,213 on WSL2, with
-zero failures. A separate adapter fixture passed seven checks on each
-platform, including embedded NUL, a 65,539-byte response, an empty result
-and rejection above the VM length limit before copying. The native suite
-also verified invalid C ABI arguments, the borrowed result and the exact
-Health JSON through the Harbour entry point.
+The native suite passed 1,211 checks on Windows and 1,215 on WSL2, with
+zero failures. In each run, two Harbour-managed callers passed distinct
+65,539-byte inputs containing NUL to raw native workers. The test
+verified each private copy, the result collected after join and the
+original Harbour strings. The isolated Health adapter fixture passed
+all seven checks on each platform.
 
-Acceptance covers the native bridge and the existing Health call.
-Service streams and file-backed buffers have their own roadmap items.
-[Native ABI](docs/native-abi.md#health-byte-buffers).
+The package validates the worker boundary with the existing ABI. Service
+streams have their own versioned contract on the roadmap.
+[Native worker rules](docs/native-abi.md#vm-entry-and-native-workers).
 
 ## Previous packages
 
+- [015 — Native byte buffers](docs/validation/package-015.md)
 - [014 — Static native linkage](docs/validation/package-014.md)
 - [013 — Versioned native ABI](docs/validation/package-013.md)
 - [012 — Published HRB lifecycle](docs/validation/package-012.md)

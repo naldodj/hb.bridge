@@ -646,8 +646,10 @@ and Oracle require their own evidence.
 - [x] Replace the demonstration Health ABI with versioned pointer-and-length
   byte ranges. Verify binary and large buffers through the Harbour adapter.
   [Health byte buffers](docs/native-abi.md#health-byte-buffers).
-- [ ] Define VM entry rules and synchronized resource ownership for native
-  workers. Integrate binary and large buffers with versioned streams and use
+- [x] Define VM entry rules and synchronized resource ownership for native
+  workers. Verify native-owned input and results collected after join from
+  Harbour-managed callers. [Worker boundary](docs/native-abi.md#vm-entry-and-native-workers).
+- [ ] Integrate binary and large buffers with versioned streams and use
   `hb_vf`/`hb_file` buffers where needed.
 - [ ] First useful C/Zig extension beyond Health with measured case and both
   clients. Select hbcurl HTTP/APIs, hbexpat XML, ZIP/file/data transformations.

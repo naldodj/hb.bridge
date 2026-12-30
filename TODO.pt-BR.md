@@ -884,9 +884,11 @@ novas extensões entram conforme a necessidade e os resultados medidos.
 - [x] Versionar a ABI do Health com ponteiro e tamanho em bytes. Verificar
   buffers binários e grandes no adaptador Harbour.
   [Buffers do Health](docs/native-abi.pt-BR.md#buffers-em-bytes-do-health).
+- [x] Definir a entrada na VM e a propriedade dos recursos de workers
+  nativos. Verificar a entrada em memória própria e a coleta do resultado
+  após o join em threads Harbour.
+  [Fronteira do worker](docs/native-abi.pt-BR.md#entrada-na-vm-e-workers-nativos).
 - [ ] Integrar buffers binários e grandes ao contrato versionado de streams.
-- [ ] Definir acesso à VM Harbour a partir de código nativo e evitar compartilhar
-  recursos de uma chamada sem regras de sincronização e propriedade.
 - [ ] Integrar buffers VF IO ou `hb_file*` à ponte C/Zig quando necessário,
   com propriedade e ciclo de vida explícitos dos arquivos e resultados.
 - [ ] Homologar a primeira extensão C/Zig funcional além do diagnóstico `Health`,

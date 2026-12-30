@@ -1,7 +1,11 @@
 /* Released to Public Domain. */
 #include "hbapi.h"
+#include "hbthread.h"
+#include "hbatomic.h"
+#include "hbvm.h"
 #include "hbbridge.native.abi.h"
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* Construct exact IEEE-754 inputs independently of either JSON parser. */
@@ -70,6 +74,95 @@ HB_FUNC( HBBRIDGEHEALTHTESTERRORS )
             length == SIZE_MAX &&
             HBBridgeZigDispatchV1( "", 0, &result, NULL ) == HBBRIDGE_NATIVE_INVALID_ARGUMENT &&
             result == sentinel );
+}
+
+typedef struct
+{
+    HB_COUNTER references;
+    char request[ 65539 ];
+    const char * result;
+    size_t resultLength;
+    HBBridgeNativeStatus status;
+} HBBridgeHealthJob;
+
+static void ReleaseHealthJob( HBBridgeHealthJob * job )
+{
+    if( HB_ATOM_DEC( &job->references ) == 0 )
+        free( job );
+}
+
+/* Raw OS thread. Only the private copy, native ABI and atomic lifetime are available. */
+static HB_THREAD_STARTFUNC( NativeHealthWorker )
+{
+    HBBridgeHealthJob * job = ( HBBridgeHealthJob * ) Cargo;
+
+    size_t index;
+
+    /* Health ignores input, so check the marker on both sides of the NUL here. */
+    for( index = 2; index < sizeof( job->request ); ++index )
+        if( job->request[ index ] != job->request[ 0 ] )
+            break;
+    if( index == sizeof( job->request ) && job->request[ 1 ] == '\0' )
+    {
+        job->status = HBBridgeZigDispatchV1( job->request, sizeof( job->request ),
+            &job->result, &job->resultLength );
+        job->request[ 0 ] = '\0';
+    }
+    ReleaseHealthJob( job );
+    HB_THREAD_RAWEND
+}
+
+HB_FUNC( HBBRIDGEHEALTHTESTWORKER )
+{
+    char marker;
+
+    HBBridgeHealthJob * job;
+
+    HB_BOOL joined = HB_FALSE;
+    HB_THREAD_HANDLE handle;
+    HB_THREAD_ID id;
+
+    if( hb_parclen( 1 ) != sizeof( job->request ) )
+    {
+        hb_ret();
+        return;
+    }
+    job = ( HBBridgeHealthJob * ) malloc( sizeof( *job ) );
+    if( job == NULL )
+    {
+        hb_ret();
+        return;
+    }
+
+    memcpy( job->request, hb_parc( 1 ), sizeof( job->request ) );
+    marker = job->request[ 0 ];
+    /* Reserve one reference per side before creation, even if join later fails. */
+    job->references = 2;
+    job->status = HBBRIDGE_NATIVE_INVALID_ARGUMENT;
+    job->result = NULL;
+    job->resultLength = 0;
+
+    hb_vmUnlock();
+    handle = hb_threadCreate( &id, NativeHealthWorker, job );
+    if( ! handle )
+        ReleaseHealthJob( job );
+    else
+    {
+        joined = hb_threadJoin( handle );
+        if( ! joined )
+            hb_threadDetach( handle );
+    }
+    hb_vmLock();
+
+    /* Only a successful join publishes results. The borrowed span outlives the worker. */
+    if( joined && job->request[ 0 ] == '\0' && job->request[ 2 ] == marker &&
+        job->status == HBBRIDGE_NATIVE_OK && job->result != NULL &&
+        ( uintmax_t ) job->resultLength < ( uintmax_t ) HB_SIZE_MAX &&
+        ( uintmax_t ) job->resultLength <= ( uintmax_t ) HB_VMLONG_MAX )
+        hb_retclen( job->result, ( HB_SIZE ) job->resultLength );
+    else
+        hb_ret();
+    ReleaseHealthJob( job );
 }
 
 /* Caller-owned storage is independent for every invocation, including MT workers. */
