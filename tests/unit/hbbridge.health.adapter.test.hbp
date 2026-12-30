@@ -3,4 +3,6 @@
 -I../../includes
 -ohbbridge.health.adapter.test
 hbbridge.health.adapter.test.hb
+../../src/hb/core/hbbridge.dispatcher.hb
+../../src/hb/core/hbbridge.stream.hb
 ../../src/c/hbbridge.zig.c

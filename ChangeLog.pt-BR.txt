@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-30 21:08 UTC naldodj (Consumir buffers binários em streams locais versionados)
+  + Entregar buffers Harbour e arquivos VF em blocos com contagem em bytes,
+    sequência, EOF explícito e parada após erro ou recusa do consumidor.
+
 2026-12-30 10:34 UTC naldodj (Definir a propriedade dos recursos de workers nativos)
   + Documentar a fronteira da VM Harbour, a propriedade dos bytes e a
     coleta após o join. Exercitar workers nativos do Health a partir de

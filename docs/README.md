@@ -45,6 +45,7 @@ it does not maintain another copy of each guide.
 | [HTTP/REST and web administration](http.md) | Configure hbhttpd, routes, gzip, send budgets and optional TLS. |
 | [Native NETIO transport](../src/hb/transports/netio/README.md) | Use native Harbour RPC/files and inspect upstream limits. |
 | [Harbour VF IO and selective TRPC reuse](harbour-vfio-trpc.md) | Distinguish native file capabilities from planned TLPP facades. |
+| [In-process byte streams](byte-streams.md) | Consume native buffers and VF files in blocks with sequence and EOF. |
 | [Transports, sessions and security](transports-sessions-security.md) | Review future persistence/context, TLS/JWT and optional adapters. |
 
 ## Develop, debug and measure

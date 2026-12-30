@@ -32,6 +32,7 @@ src/hb/host/hbbridge.ini.hb
 src/hb/host/hbbridge.life.cycle.hb
 src/hb/core/hbbridge.dispatcher.hb
 src/hb/core/hbbridge.wire.hb
+src/hb/core/hbbridge.stream.hb
 src/hb/services/hbbridge.services.hb
 src/hb/services/hbbridge.credentials.hb
 src/hb/services/hbbridge.credential.config.hb
