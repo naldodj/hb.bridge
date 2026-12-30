@@ -1,0 +1,6 @@
+-gtstd
+-w3 -es2 -gc3
+-I../../includes
+-ohbbridge.health.adapter.test
+hbbridge.health.adapter.test.hb
+../../src/c/hbbridge.zig.c

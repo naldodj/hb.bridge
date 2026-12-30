@@ -2,33 +2,32 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 014 — Vinculação nativa estática
+## Pacote 015 — Buffers nativos em bytes
 
-Vincular o runtime Zig pelo caminho exato do arquivo estático e verificar
-os executáveis no Windows e no Linux. Registrar as condições para
-vinculação dinâmica.
+Migrar a ponte nativa do Health para intervalos de bytes explícitos
+nas duas direções e verificar o comportamento pelo adaptador Harbour.
 
-- [x] J01 — Selecionar o arquivo estático pelo caminho exato em
-  `hbbridge.hbm` e nos launchers que vinculam o runtime Zig separadamente.
-- [x] J02 — Verificar as entradas do linker, as importações do executável
-  e a inicialização isolada no Windows e no WSL2.
-- [x] J03 — Rodar as suítes nativas e documentar quando se justifica
-  carregar um módulo nativo separadamente.
+- [x] K01 — Versionar a entrada C/Zig com ponteiro e comprimento em
+  bytes, status de largura fixa e resultado imutável emprestado.
+- [x] K02 — Preservar os bytes na entrada Harbour e rejeitar comprimentos
+  fora dos limites da VM antes de copiar o resultado.
+- [x] K03 — Verificar os limites da ABI e do adaptador e executar as
+  suítes nativas no Windows e no WSL2.
 
-Os builds x64 do produto com Zig 0.16.0 no Windows e GCC com Zig no WSL2
-usaram os caminhos exatos nos comandos de vinculação do `hbmk2 -trace`.
-O `PEReader` encontrou 21 importações no Windows e o `readelf -dW`, sete
-dependências no Linux, todas de bibliotecas da plataforma. Cada executável
-retornou sucesso para `--help` em um diretório contendo apenas o binário.
+A suíte nativa passou com 1.209 verificações no Windows e 1.213 no WSL2,
+sem falhas. A fixture isolada do adaptador passou em sete verificações por
+plataforma, incluindo NUL embutido, resposta de 65.539 bytes, resultado
+vazio e rejeição antes da cópia quando o tamanho excede o limite da VM.
+A suíte nativa também verificou argumentos inválidos da ABI C, a duração
+do resultado emprestado e o JSON exato do Health na entrada Harbour.
 
-A suíte nativa passou com 1.206 verificações no Windows e 1.210 no WSL2,
-sem falhas, incluindo `Health` via C/Zig e a ABI numérica versionada. O
-teste rápido do benchmark JSON passou nos dois sistemas. O teste do
-provedor de credenciais no Windows também passou com 48 verificações
-sintéticas. [Vinculação estática](docs/native-abi.pt-BR.md#vinculação-estática-e-módulos-nativos).
+O aceite cobre a ponte nativa e a chamada Health existente. Streams de
+serviço e buffers de arquivos têm itens próprios no roadmap.
+[ABI nativa](docs/native-abi.pt-BR.md#buffers-em-bytes-do-health).
 
 ## Pacotes anteriores
 
+- [014 — Vinculação nativa estática](docs/validation/package-014.pt-BR.md)
 - [013 — ABI nativa versionada](docs/validation/package-013.pt-BR.md)
 - [012 — Ciclo de vida dos HRBs publicados](docs/validation/package-012.pt-BR.md)
 - [011 — Política de diretórios dos addons](docs/validation/package-011.pt-BR.md)

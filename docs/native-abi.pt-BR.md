@@ -36,32 +36,56 @@ quando há uma necessidade específica de isolamento. [Análise de addon nativo]
 
 ## Interface e propriedade dos resultados
 
-O cabeçalho declara `HBBRIDGE_NATIVE_ABI_VERSION` e os símbolos versionados
-`HBBridgeNumberFormatV1` e `HBBridgeNumberParseV1`. Mudanças incompatíveis
-exigem uma nova versão e novos símbolos. `HBBridgeNativeStatus` é um inteiro
-de 32 bits com sinal. Comprimentos e capacidades são `size_t` no C e `usize`
-no Zig. O valor usa `double` de C nos alvos IEEE 754 binary64 suportados.
+O cabeçalho declara `HBBRIDGE_NATIVE_ABI_VERSION` e os símbolos versionados.
+Mudanças incompatíveis exigem uma nova versão e novos símbolos.
+`HBBridgeNativeStatus` é um inteiro de 32 bits com sinal. Comprimentos e
+capacidades são `size_t` no C e `usize` no Zig. O codec numérico usa
+`double` de C nos alvos IEEE 754 binary64 suportados.
 
 | Função | Resultado em caso de sucesso |
 | --- | --- |
 | `HBBridgeNumberFormatV1` | Grava notação científica ASCII com a menor mantissa que preserva o valor na reconversão e informa seu tamanho em bytes por `written`. O buffer pode ter a capacidade exata. A função grava os bytes do valor, sem terminador NUL. `HBBRIDGE_NATIVE_NUMBER_BUFFER_V1` comporta qualquer valor aceito. |
 | `HBBridgeNumberParseV1` | Lê o intervalo fornecido e grava um binary64 finito, preservando o zero com sinal. O chamador fornece o token numérico. O adaptador JSON verifica a gramática numérica de JSON antes de chamar a função. |
 
-O chamador possui as áreas de entrada e de saída e fornece intervalos legíveis
-ou graváveis para os tamanhos informados. Buffers de bytes usam alinhamento de
-um byte. As saídas `size_t *` e `double *` exigem alinhamento nativo. O buffer
-de destino ocupa uma área distinta de `written`, e `value` fica fora do
-intervalo de entrada. A entrada é emprestada ao codec pelo tempo da chamada. As
+No codec numérico, o chamador possui as áreas de entrada e de saída e fornece
+intervalos legíveis ou graváveis para os tamanhos informados. Buffers de bytes
+usam alinhamento de um byte. As saídas `size_t *` e `double *` exigem
+alinhamento nativo. O buffer de destino ocupa uma área distinta de `written`,
+e `value` fica fora do intervalo de entrada. A entrada é emprestada ao codec
+pelo tempo da chamada. As
 saídas valem enquanto a memória do chamador estiver viva e podem ser usadas
 após o retorno. O codec deixa os ponteiros e as alocações sob propriedade do
 chamador, dispensando uma função de liberação pela ABI.
+
+## Buffers em bytes do Health
+
+`HBBridgeZigDispatchV1` recebe um ponteiro de entrada e o comprimento em bytes.
+Uma entrada nula representa um intervalo vazio quando o comprimento é zero.
+Um intervalo não vazio exige um ponteiro legível válido. O chamador fornece
+áreas separadas e alinhadas para o ponteiro de resultado e o comprimento
+`size_t`. Argumentos inválidos preservam as duas saídas.
+
+O Health devolve seu JSON como um intervalo emprestado e imutável de bytes
+com validade durante toda a vida do processo no build estático. O comprimento
+cobre os bytes do conteúdo. O chamador pode ler o resultado após o retorno e
+entre chamadas concorrentes. Zig usa a entrada pelo tempo da chamada. O
+resultado dispensa liberação.
+
+O adaptador `ZigEngineDispatch` usa os bytes da string Harbour durante a
+chamada nativa. Ele confere o comprimento do resultado contra o menor de
+`HB_SIZE_MAX - 1` e `HB_VMLONG_MAX` antes de copiar exatamente essa quantidade
+de bytes para uma string gerenciada pelo Harbour. Um resultado não nulo de
+comprimento zero retorna uma string vazia. Uma falha nativa, um resultado nulo ou um comprimento
+fora do limite da VM retornam a resposta de erro do Health. O adaptador roda
+na thread Harbour que o chamou. [Adaptador Harbour](../src/c/hbbridge.zig.c) ·
+[Runtime Zig](../src/zig/runtime/hbbridge.runtime.zig).
 
 ## Status e concorrência
 
 | Código | Significado |
 | --- | --- |
 | `HBBRIDGE_NATIVE_OK` (0) | Resultados gravados. |
-| `HBBRIDGE_NATIVE_INVALID_ARGUMENT` (1) | Ponteiro obrigatório nulo ou comprimento zero no parser. |
+| `HBBRIDGE_NATIVE_INVALID_ARGUMENT` (1) | Ponteiro obrigatório nulo, entrada nula do Health com comprimento positivo ou comprimento zero no parser. |
 | `HBBRIDGE_NATIVE_BUFFER_TOO_SMALL` (2) | Capacidade de formatação menor que o resultado. |
 | `HBBRIDGE_NATIVE_INVALID_VALUE` (3) | Valor não finito na formatação ou falha no parser, estouro ou arredondamento de um valor não zero para zero. |
 
@@ -73,4 +97,6 @@ do Harbour que o chamou. [Adaptador JSON](../src/c/hbbridge.json.c) · [Codec](.
 
 As verificações em `scripts/test-hbbridge.ps1` chamam a ABI vinculada
 estaticamente a partir de C, inclusive em workers Harbour. A mesma suíte
-cobre o codec JSON e os contratos dos transportes. [Fixture C](../tests/unit/hbbridge.json.fixture.c) · [Suíte nativa](../scripts/test-hbbridge.ps1).
+cobre o codec JSON e os contratos dos transportes. Uma fixture isolada do
+adaptador Health verifica entrada binária, resultados grandes e o limite
+de tamanho da VM. [Fixture C](../tests/unit/hbbridge.json.fixture.c) · [Fixture do adaptador Health](../tests/unit/hbbridge.health.adapter.test.hb) · [Suíte nativa](../scripts/test-hbbridge.ps1).

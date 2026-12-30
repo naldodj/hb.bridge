@@ -1,12 +1,6 @@
 const std = @import("std");
 
-// Fixed-width return values shared with includes/hbbridge.native.abi.h.
-const NativeStatus = enum(i32) {
-    ok = 0,
-    invalid_argument = 1,
-    buffer_too_small = 2,
-    invalid_value = 3,
-};
+const NativeStatus = @import("hbbridge.native.abi.zig").NativeStatus;
 
 // Ryu emits a locale-independent shortest representation of the received f64.
 // Buffers belong to C; no allocation or process/thread state crosses this ABI.

@@ -10,10 +10,10 @@ the Harbour-generated C and the C adapters. On Linux, `hbmk2` can use the
 managed GCC profile while Zig still builds the Zig library. See
 [build dependencies](dependencies.md#linux-compiler-selection).
 
-Zig implements the binary64 codec in the static library. The Harbour C
-adapter converts VM values and calls the codec through the target platform's
-C calling convention. A C or C++ caller with the matching target uses the
-same header and ABI. The version applies to these native symbols. The service
+Zig implements the binary64 codec and the native Health response in the
+static library. The Harbour C adapters call them through the target
+platform's C calling convention. A C or C++ caller with the matching target
+uses the same header and ABI. The version applies to these native symbols. The service
 contract and `HBBRIDGE/1` framing have their own versions. [Zig C interop](https://ziglang.org/documentation/0.16.0/#Exporting-a-C-Library).
 
 ## Static linkage and native modules
@@ -35,19 +35,20 @@ there is a specific isolation requirement. [Native addon notes](addon-publicatio
 
 ## Interface and result ownership
 
-The header declares `HBBRIDGE_NATIVE_ABI_VERSION` and the versioned symbols
-`HBBridgeNumberFormatV1` and `HBBridgeNumberParseV1`. Incompatible changes
-require a new version and symbols. `HBBridgeNativeStatus` is a signed 32-bit
-integer. Buffer lengths and capacities are `size_t` in C and `usize` in Zig.
-The value type is C `double` on the supported IEEE 754 binary64 targets.
+The header declares `HBBRIDGE_NATIVE_ABI_VERSION` and the versioned symbols.
+Incompatible changes require a new version and symbols.
+`HBBridgeNativeStatus` is a signed 32-bit integer. Buffer lengths and
+capacities are `size_t` in C and `usize` in Zig. The numeric codec uses C
+`double` on the supported IEEE 754 binary64 targets.
 
 | Function | Result on success |
 | --- | --- |
 | `HBBridgeNumberFormatV1` | Writes ASCII scientific notation with the shortest round-trip significand and returns the byte count through `written`. The buffer may fit the result exactly. The function writes no NUL terminator. `HBBRIDGE_NATIVE_NUMBER_BUFFER_V1` provides capacity for any accepted value. |
 | `HBBridgeNumberParseV1` | Consumes the supplied byte range and writes a finite binary64 value, preserving signed zero. The caller supplies the numeric token. The JSON adapter checks the JSON number grammar before calling it. |
 
-The caller owns the input and output storage. It provides valid readable or
-writable ranges for the stated lengths. Byte buffers require byte alignment.
+For the numeric codec, the caller owns the input and output storage and
+provides valid readable or writable ranges for the stated lengths.
+Byte buffers require byte alignment.
 Output `size_t *` and `double *` require their native alignment. `written`
 and the destination buffer occupy distinct storage, and `value` is separate
 from the input range. Input is borrowed for the duration of the call. Outputs
@@ -55,12 +56,33 @@ remain valid for the lifetime of their caller-owned storage and can be reused
 once the function returns. The codec retains no pointers and transfers no
 allocation, so the ABI requires no release call.
 
+## Health byte buffers
+
+`HBBridgeZigDispatchV1` accepts an input pointer and byte length. A null input
+represents an empty range when the length is zero. A nonempty range requires a
+valid readable pointer. The caller supplies separate, aligned storage for the
+result pointer and `size_t` length. Invalid arguments preserve both outputs.
+
+Health returns its JSON as an immutable borrowed byte range with a process
+lifetime in the statically linked build. The length covers just the payload
+bytes. The caller may read the range after the call and across concurrent
+calls. Zig borrows input only during the call. The result needs no release.
+
+The `ZigEngineDispatch` adapter borrows the Harbour string bytes during the
+native call. It checks the result length against the smaller of
+`HB_SIZE_MAX - 1` and `HB_VMLONG_MAX` before copying exactly that many bytes
+into a Harbour-managed string. A non-null zero-length result returns an empty
+string. A native failure, null result
+pointer or length outside the VM range returns the Health error response.
+The adapter runs on the invoking Harbour thread. [Harbour adapter](../src/c/hbbridge.zig.c) ·
+[Zig runtime](../src/zig/runtime/hbbridge.runtime.zig).
+
 ## Status and threading
 
 | Code | Meaning |
 | --- | --- |
 | `HBBRIDGE_NATIVE_OK` (0) | Results written. |
-| `HBBRIDGE_NATIVE_INVALID_ARGUMENT` (1) | A required pointer is null or the parse length is zero. |
+| `HBBRIDGE_NATIVE_INVALID_ARGUMENT` (1) | A required pointer is null, a null Health input has a positive length, or the parse length is zero. |
 | `HBBRIDGE_NATIVE_BUFFER_TOO_SMALL` (2) | The format capacity is smaller than the rendered result. |
 | `HBBRIDGE_NATIVE_INVALID_VALUE` (3) | Formatting received a nonfinite value, or parsing failed, overflowed or rounded a nonzero input to zero. |
 
@@ -72,4 +94,5 @@ Harbour thread. [JSON adapter](../src/c/hbbridge.json.c) · [Codec](../src/zig/r
 
 The conformance checks in `scripts/test-hbbridge.ps1` call the statically
 linked ABI from C and exercise it from Harbour workers. The same suite covers
-the shared JSON codec and the transport contracts. [C fixture](../tests/unit/hbbridge.json.fixture.c) · [Native suite](../scripts/test-hbbridge.ps1).
+the shared JSON codec and the transport contracts. An isolated Health adapter
+fixture exercises binary input, large results and the VM size limit. [C fixture](../tests/unit/hbbridge.json.fixture.c) · [Health adapter fixture](../tests/unit/hbbridge.health.adapter.test.hb) · [Native suite](../scripts/test-hbbridge.ps1).
