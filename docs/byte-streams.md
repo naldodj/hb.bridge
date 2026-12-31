@@ -76,3 +76,49 @@ can truncate or drop pending bytes at its limit. The transport tests use
 ordinary `Echo` calls, with one block per exchange, over Protheus TCP framing,
 HTTP and NETIO. [Pinned NETIO reader](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/contrib/hbnetio/netiocli.c) ·
 [Roadmap](../TODO.md#incremental-framing-and-consumption).
+
+## Receiver lifecycle v1
+
+`HBBridgeStreamNegotiateV1(hProducer, hConsumer)` intersects two offers.
+It returns a new hash with the effective limits or `NIL` for an invalid offer.
+Each offer contains exactly these integer fields.
+
+| Field | Offer | Effective limit |
+| --- | --- | --- |
+| `blockBytes` | 1 to 65,536 decoded bytes | Smaller block allowance, total allowance and capacity of the shared Base64 budget. |
+| `wireBytes` | 4 to 4,294,967,295 bytes for the Base64 value | `4 * Int((blockBytes + 2) / 3)` for the effective block. |
+| `totalBytes` | 1 to 9,007,199,254,740,991 decoded bytes | Smaller total allowance. The empty EOF block uses zero bytes. |
+
+The Base64 budget fits three data bytes per complete four-character group.
+The caller supplies budgets after accounting for envelopes, framing and
+transport compression. Transport admission needs to bound the complete
+message before parsing it.
+
+Create a receiver with
+`HBBridgeStreamReceiver():New(hOwner, cCallId, cStreamId, hLimits, nLifetimeMs, bSink)`.
+The trusted caller assigns a private Harbour hash as the owner marker and
+uses that same object for subsequent calls. Its identity is independent of
+its contents and the wire identifiers. The receiver keeps a private copy
+of the limits and uses a fixed lifetime of 1 to 4,294,967,295 milliseconds
+on the monotonic clock.
+
+`Accept(hOwner, hWire)` checks limits and sequence, then calls the sink
+with the decoded frame. The sink returns `.T.` to accept. A successful
+acknowledgment includes `success`, `sequence`, `byteCount` and `final`.
+The receiver advances after acceptance. Replayed or malformed blocks
+leave the expected sequence intact. A concurrent or reentrant call while
+the sink is active receives `STREAM_BUSY`. The sink runs outside the
+receiver lock. Counters are independent of changes to its frame.
+
+EOF, sink refusal or exception, `Close(hOwner)` and expiry release the
+retained sink. The owner can close repeatedly. The trusted caller can
+sweep receivers with `Expire()`, which returns `.T.` on transition to
+expired. Close or expiry during a sink call invalidates its acknowledgment.
+The in-flight sink can finish, and effects already applied belong to the
+caller. The caller owns external resources, including file handles.
+
+The transport tests feed real TCP, HTTP and NETIO `Echo` responses into a
+local receiver. Remote session admission needs authenticated owner binding,
+message budgets and cleanup on disconnect.
+[Receiver implementation](../src/hb/core/hbbridge.stream.receiver.hb) ·
+[Roadmap](../TODO.md#incremental-framing-and-consumption).

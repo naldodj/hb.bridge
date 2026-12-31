@@ -2,26 +2,30 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 018 — Blocos de streams no transporte
+## Pacote 019 — Limites e ciclo de vida do receptor de streams
 
-Definir uma representação v1 para transportar blocos binários com os
-mesmos campos em TCP do Protheus, HTTP e NETIO.
+Negociar os limites de bytes e controlar a entrega de blocos entre chamadas
+em um receptor por stream, associado a uma identidade local confiável.
 
-- [x] N01 — Definir os campos, a correlação e os limites de bytes.
-- [x] N02 — Implementar o codec compartilhado e testar entradas inválidas.
-- [x] N03 — Verificar ida e volta pelos três transportes nas suítes nativas
-  do Windows e do WSL2.
+- [x] O01 — Definir limites efetivos por bloco, valor Base64 e stream.
+- [x] O02 — Implementar titularidade, sequência, um bloco em processamento
+  por vez, encerramento e expiração.
+- [x] O03 — Validar concorrência, falhas e consumo via TCP, HTTP e NETIO no
+  Windows e no WSL2.
 
-As suítes nativas passaram em 1.339 verificações no Windows e 1.343 no
-Ubuntu WSL2, sem falhas. Cada execução incluiu 90 verificações do codec e
-três testes de ida e volta via `Echo`, pelo TCP com enquadramento Protheus,
-HTTP e NETIO. Cada transporte preservou 65.539 bytes binários em dois blocos
-ordenados, seguidos de um bloco vazio de EOF.
+As suítes nativas passaram em 1.402 verificações no Windows e 1.406 no
+Ubuntu WSL2, sem falhas. As 60 verificações de negociação e do receptor
+incluem um consumidor bloqueado, a recusa de um bloco concorrente e a
+supressão da confirmação após cancelamento e expiração. O TCP com
+framing Protheus, o HTTP e o NETIO preservaram 65.539 bytes e EOF via
+`Echo` com limite de 64 KiB e com limite negociado de 32 KiB. O receptor
+local confirmou cada bloco em ordem.
 
-[Contrato dos blocos no transporte](docs/byte-streams.pt-BR.md#blocos-v1-no-transporte).
+[Contrato do receptor](docs/byte-streams.pt-BR.md#ciclo-do-receptor-v1).
 
 ## Pacotes anteriores
 
+- [018 — Blocos de streams no transporte](docs/validation/package-018.pt-BR.md)
 - [017 — Streams versionados de bytes](docs/validation/package-017.pt-BR.md)
 - [016 — Propriedade dos recursos de workers nativos](docs/validation/package-016.pt-BR.md)
 - [015 — Buffers nativos em bytes](docs/validation/package-015.pt-BR.md)
