@@ -29,6 +29,9 @@ PROCEDURE MTTests( cMode )
     MTAssert( HB_ISHASH( hServer ), "server starts on an ephemeral port", @nFailures, @nChecks )
     IF HB_ISHASH( hServer )
         MTProtocolSignatures( hServer, @nFailures, @nChecks )
+        HBBridgeStreamWireTransportTest( {| hWire | MTRequest( hServer[ "port" ], ;
+            HBBridgeJSONEncode( { "service" => "Echo", "params" => hWire } ) ) }, ;
+            "Protheus TCP", @nFailures, @nChecks )
         MTBuiltinServices( hServer, @nFailures, @nChecks )
         MTIdleClient( hServer, @nFailures, @nChecks )
         MTParallelEcho( hServer, @nFailures, @nChecks )
@@ -50,9 +53,11 @@ PROCEDURE MTTests( cMode )
     M2ClockTests( @nFailures, @nChecks )
     HBBridgeJSONTests( @nFailures, @nChecks )
     HBBridgeStreamTests( @nFailures, @nChecks )
+    HBBridgeStreamWireTests( @nFailures, @nChecks )
     M3SQLTests( @nFailures, @nChecks )
     HBBridgeSQLPoolTests( @nFailures, @nChecks )
-    HTTPTests( @nFailures, @nChecks )
+    HTTPTests( @nFailures, @nChecks, ;
+        {| bEcho | HBBridgeStreamWireTransportTest( bEcho, "HTTP", @nFailures, @nChecks ) } )
 
     ? "MT checks:", nChecks, "failures:", nFailures
     ErrorLevel( iif( nFailures == 0, 0, 1 ) )

@@ -55,6 +55,8 @@ PROCEDURE M1NativeTests( nFailures, nChecks )
         hResult := netio_FuncExec( pData, "HBBridge.Call", "Echo", aNative )
         M1Assert( hResult[ "success" ] .AND. hb_Serialize( hResult[ "params" ] ) == hb_Serialize( aNative ), ;
             "NETIO preserves native date, timestamp, binary, null and nested values", @nFailures, @nChecks )
+        HBBridgeStreamWireTransportTest( {| hWire | netio_FuncExec( pData, "HBBridge.Call", "Echo", hWire ) }, ;
+            "NETIO", @nFailures, @nChecks )
         cBlock := hb_Serialize( aNative )
         hResult := netio_FuncExec( pData, "HBBridge.Call", "Echo", cBlock )
         xDecoded := hb_Deserialize( hResult[ "params" ] )

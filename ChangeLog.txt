@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-31 10:21 UTC naldodj (Version binary stream blocks on the wire)
+  + Encode blocks as canonical Base64 and validate correlation, sequence,
+    EOF and lengths. Verify round trips over TCP, HTTP and NETIO.
+
 2026-12-30 21:08 UTC naldodj (Consume binary buffers in versioned local streams)
   + Deliver Harbour buffers and VF files in blocks with byte counts,
     sequence, explicit EOF and stops on read failure or consumer refusal.

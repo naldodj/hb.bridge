@@ -651,8 +651,10 @@ and Oracle require their own evidence.
   Harbour-managed callers. [Worker boundary](docs/native-abi.md#vm-entry-and-native-workers).
 - [x] Consume binary buffers and open VF files in v1 blocks within the
   Harbour process. [Byte streams](docs/byte-streams.md).
-- [ ] Version the wire representation of blocks and validate limits,
-  ownership, flow control and cleanup between calls.
+- [x] Version the wire representation of blocks and validate correlation,
+  limits and canonical Base64. [Wire blocks v1](docs/byte-streams.md#wire-blocks-v1).
+- [ ] Validate negotiated limits, ownership, flow control and cleanup for
+  remote streams across calls.
 - [ ] First useful C/Zig extension beyond Health with measured case and both
   clients. Select hbcurl HTTP/APIs, hbexpat XML, ZIP/file/data transformations.
 - [ ] Discovery advertises only enabled/accepted dependencies; explicit unavailable

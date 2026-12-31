@@ -2,32 +2,27 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 017 — Streams versionados de bytes
+## Pacote 018 — Blocos de streams no transporte
 
-Consumir buffers binários do Harbour e arquivos abertos em blocos com
-sequência, contagem em bytes e um evento final explícito.
+Definir uma representação v1 para transportar blocos binários com os
+mesmos campos em TCP do Protheus, HTTP e NETIO.
 
-- [x] M01 — Definir o contrato v1, a propriedade do buffer e o comportamento
-  em EOF, recusa do consumidor e erro de leitura.
-- [x] M02 — Implementar o consumo síncrono em Harbour para strings binárias e
-  arquivos abertos via VF, com um bloco pendente por vez.
-- [x] M03 — Testar o adaptador nativo, os limites e os casos de falha no
-  Windows e no WSL2.
+- [x] N01 — Definir os campos, a correlação e os limites de bytes.
+- [x] N02 — Implementar o codec compartilhado e testar entradas inválidas.
+- [x] N03 — Verificar ida e volta pelos três transportes nas suítes nativas
+  do Windows e do WSL2.
 
-O contrato é para chamadas no processo Harbour. O roadmap trata o acesso
-remoto, a negociação e a titularidade entre chamadas.
+As suítes nativas passaram em 1.339 verificações no Windows e 1.343 no
+Ubuntu WSL2, sem falhas. Cada execução incluiu 90 verificações do codec e
+três testes de ida e volta via `Echo`, pelo TCP com enquadramento Protheus,
+HTTP e NETIO. Cada transporte preservou 65.539 bytes binários em dois blocos
+ordenados, seguidos de um bloco vazio de EOF.
 
-As suítes nativas passaram em 1.246 verificações no Windows e 1.250 no
-Ubuntu WSL2, sem falhas. Cada execução incluiu 35 verificações de streams
-para bytes binários, limites, leituras parciais, EOF, recusas e propriedade
-do handle VF. O adaptador isolado do Health passou em nove verificações
-por plataforma, incluindo a entrega de 65.539 bytes em dois blocos de
-dados seguidos do bloco final vazio.
-
-[Contrato dos streams de bytes](docs/byte-streams.pt-BR.md).
+[Contrato dos blocos no transporte](docs/byte-streams.pt-BR.md#blocos-v1-no-transporte).
 
 ## Pacotes anteriores
 
+- [017 — Streams versionados de bytes](docs/validation/package-017.pt-BR.md)
 - [016 — Propriedade dos recursos de workers nativos](docs/validation/package-016.pt-BR.md)
 - [015 — Buffers nativos em bytes](docs/validation/package-015.pt-BR.md)
 - [014 — Vinculação nativa estática](docs/validation/package-014.pt-BR.md)

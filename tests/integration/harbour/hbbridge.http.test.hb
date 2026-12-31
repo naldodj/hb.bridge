@@ -10,7 +10,7 @@ PROCEDURE HTTPTestMain()
     ErrorLevel( iif( nFailures == 0, 0, 1 ) )
 RETURN
 
-PROCEDURE HTTPTests( nFailures, nChecks )
+PROCEDURE HTTPTests( nFailures, nChecks, bStreamTest )
 
     LOCAL cError, cDataAuth, cAdminAuth, cLarge, cPreviousCodepage, cUnicode, cUnicodeJSON, cInvalidBytes
 
@@ -119,6 +119,9 @@ PROCEDURE HTTPTests( nFailures, nChecks )
         hNative := netio_FuncExec( pNative, "HBBridge.Call", "Echo", hResponse[ "json" ][ "params" ] )
         HTTPAssert( hb_jsonEncode( hNative ) == hb_jsonEncode( hResponse[ "json" ] ), ;
             "HTTP and NETIO return the same service result", @nFailures, @nChecks )
+        IF HB_ISBLOCK( bStreamTest )
+            Eval( bStreamTest, {| hWire | HTTPStreamEcho( hConfig[ "httpPort" ], cDataAuth, hWire ) } )
+        ENDIF
         hResponse := HBBridgeHTTPTestRequest( hConfig[ "httpPort" ], "POST", "/api/v1/services/Echo", ;
             hb_jsonEncode( { "text" => cLarge } ), cDataAuth )
         HTTPAssert( hResponse[ "status" ] == 200 .AND. hResponse[ "json" ][ "params" ][ "text" ] == cLarge, ;
@@ -434,6 +437,13 @@ STATIC FUNCTION M6HTTPSQLRecovered( hResult )
 RETURN hb_HGetDef( hResult, "rowCount", 0 ) == 1 .AND. Len( hResult[ "rows" ] ) == 1 .AND. ;
     Len( hResult[ "header" ] ) == 1 .AND. ;
     hb_HGetDef( hResult[ "rows" ][ "1" ], "RECOVERY_ID", NIL ) == 77
+
+STATIC FUNCTION HTTPStreamEcho( nPort, cAuthorization, hWire )
+
+    LOCAL hResponse := HBBridgeHTTPTestRequest( nPort, "POST", "/api/v1/rpc", ;
+        HBBridgeJSONEncode( { "service" => "Echo", "params" => hWire } ), cAuthorization )
+
+RETURN iif( hResponse[ "status" ] == 200, hResponse[ "json" ], NIL )
 
 STATIC FUNCTION HTTPParallelEcho( nPort, nIndex, cAuthorization )
 RETURN HBBridgeHTTPTestRequest( nPort, "POST", "/api/v1/services/Echo", ;
