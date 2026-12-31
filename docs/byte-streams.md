@@ -41,8 +41,38 @@ VF reads use Harbour's `hb_vfRead()`, which dispatches through `hb_fileRead()`.
 The adapter checks the read result and `FError()` and confirms EOF after a
 zero-byte read. [Pinned Harbour VF implementation](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/src/rtl/vfile.c) · [Stream implementation](../src/hb/core/hbbridge.stream.hb).
 
-The stream version applies to this in-process frame. A remote service needs
-an explicit wire representation of binary data, negotiated limits, ownership
-and cleanup across calls. The pinned NETIO data stream buffer can truncate
-or drop pending bytes at its limit. Lossless remote delivery needs its own
-flow control and acceptance. [Pinned NETIO reader](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/contrib/hbnetio/netiocli.c) · [Roadmap](../TODO.md#incremental-framing-and-consumption).
+## Wire blocks v1
+
+The wire block uses the same fields over JSON and native NETIO. A producer
+calls `HBBridgeStreamToWireV1(hFrame, cCallId, nMaxBlockBytes)` with an
+in-process frame. A consumer calls
+`HBBridgeStreamFromWireV1(hWire, cCallId, cStreamId, nSequence, nMaxBlockBytes)`
+with its expected correlation fields and byte limit. Each function returns a
+new hash on success or `NIL` on rejection.
+
+| Field | Rule |
+| --- | --- |
+| `version` | Integer `1` |
+| `callId`, `streamId` | Opaque ASCII identifiers of 1 to 128 bytes. Allowed characters are letters, digits, dot, underscore and hyphen. Comparison is case-sensitive. |
+| `sequence` | Integer from 0 to 4,294,967,295. The first block uses zero. |
+| `byteCount` | Decoded payload length. The caller supplies a maximum of 1 to 65,536 bytes. |
+| `wireBytes` | Byte length of the Base64 `data` value, excluding the enclosing JSON or NETIO envelope. |
+| `final` | `.T.` only for the empty EOF block. |
+| `encoding`, `compression` | `base64` and `none` |
+| `data` | Canonical standard Base64 with required padding and no whitespace. EOF uses an empty string. |
+
+The decoder requires exactly these fields and checks correlation and lengths
+before decoding. A payload of `n` bytes requires `4 * Int((n + 2) / 3)`
+encoded bytes. The maximum is 87,384 encoded bytes. The decoded size must
+match `byteCount`, and re-encoding must yield the original `data` value.
+[RFC 4648, sections 3 and 4](https://www.rfc-editor.org/rfc/rfc4648.html#section-3) ·
+[Wire codec](../src/hb/core/hbbridge.stream.wire.hb).
+
+The receiver supplies the expected sequence for each block. Correlation
+identifiers associate blocks with a call and stream. Authentication,
+ownership across calls, negotiated transport budgets, remote flow control
+and cleanup require a service lifecycle. The pinned NETIO data stream buffer
+can truncate or drop pending bytes at its limit. The transport tests use
+ordinary `Echo` calls, with one block per exchange, over Protheus TCP framing,
+HTTP and NETIO. [Pinned NETIO reader](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/contrib/hbnetio/netiocli.c) ·
+[Roadmap](../TODO.md#incremental-framing-and-consumption).

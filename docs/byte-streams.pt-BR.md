@@ -42,9 +42,38 @@ A leitura usa `hb_vfRead()` do Harbour, que chama `hb_fileRead()`. O
 adaptador verifica o resultado da leitura e `FError()` e confirma EOF
 após uma leitura de zero bytes. [Implementação VF do Harbour fixado](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/src/rtl/vfile.c) · [Implementação do stream](../src/hb/core/hbbridge.stream.hb).
 
-A versão do stream aplica-se ao formato do bloco dentro do processo. Um
-serviço remoto precisa de representação explícita de bytes, negociação de
-limites, titularidade e limpeza entre chamadas. O buffer de streams de
-dados do NETIO fixado pode truncar ou descartar bytes pendentes ao atingir
-seu limite. A entrega remota sem perdas requer controle de fluxo e
-homologação próprios. [Leitor NETIO fixado](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/contrib/hbnetio/netiocli.c) · [Roadmap](../TODO.pt-BR.md).
+## Blocos v1 no transporte
+
+O bloco usa os mesmos campos em JSON e NETIO nativo. O produtor chama
+`HBBridgeStreamToWireV1(hFrame, cCallId, nMaxBlockBytes)` com um bloco do
+processo Harbour. O consumidor informa a correlação esperada e o limite em
+`HBBridgeStreamFromWireV1(hWire, cCallId, cStreamId, nSequence, nMaxBlockBytes)`.
+Cada função retorna um hash novo em caso de sucesso ou `NIL` em caso de recusa.
+
+| Campo | Regra |
+| --- | --- |
+| `version` | Inteiro `1` |
+| `callId`, `streamId` | Identificadores opacos de 1 a 128 bytes ASCII. São aceitos letras, dígitos, ponto, sublinhado e hífen. A comparação diferencia maiúsculas de minúsculas. |
+| `sequence` | Inteiro de 0 a 4.294.967.295. O primeiro bloco usa zero. |
+| `byteCount` | Comprimento dos dados decodificados. O chamador informa um máximo de 1 a 65.536 bytes. |
+| `wireBytes` | Comprimento em bytes do valor Base64 de `data`, excluindo o envelope JSON ou NETIO. |
+| `final` | `.T.` apenas no bloco vazio de EOF. |
+| `encoding`, `compression` | `base64` e `none` |
+| `data` | Base64 padrão canônico, com preenchimento obrigatório e sem espaços. EOF usa uma string vazia. |
+
+O decodificador exige exatamente esses campos e verifica a correlação e os
+comprimentos antes de decodificar. Um conteúdo de `n` bytes ocupa
+`4 * Int((n + 2) / 3)` bytes codificados. O máximo é de 87.384 bytes
+codificados. O tamanho decodificado deve coincidir com `byteCount`, e a
+recodificação deve reproduzir o valor original de `data`.
+[RFC 4648, seções 3 e 4](https://www.rfc-editor.org/rfc/rfc4648.html#section-3) ·
+[Codec dos blocos](../src/hb/core/hbbridge.stream.wire.hb).
+
+O receptor informa a sequência esperada em cada bloco. Os identificadores
+associam os blocos a uma chamada e a um stream. Autenticação, titularidade
+entre chamadas, negociação de limites de transporte, controle de fluxo e
+limpeza exigem um ciclo de vida de serviço. O buffer de streams de dados do
+NETIO fixado pode truncar ou descartar bytes pendentes ao atingir seu limite.
+Os testes usam chamadas comuns a `Echo`, com um bloco por troca, pelo TCP
+com enquadramento Protheus, HTTP e NETIO. [Leitor NETIO fixado](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/contrib/hbnetio/netiocli.c) ·
+[Roadmap](../TODO.pt-BR.md).

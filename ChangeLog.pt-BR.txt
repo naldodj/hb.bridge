@@ -6,6 +6,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Adicionar cobertura de integridade para JSON UTF-8 e MSSQL)"
  */
 
+2026-12-31 10:21 UTC naldodj (Versionar blocos binários de streams no transporte)
+  + Codificar blocos em Base64 canônico e validar correlação, sequência,
+    EOF e comprimentos. Verificar ida e volta em TCP, HTTP e NETIO.
+
 2026-12-30 21:08 UTC naldodj (Consumir buffers binários em streams locais versionados)
   + Entregar buffers Harbour e arquivos VF em blocos com contagem em bytes,
     sequência, EOF explícito e parada após erro ou recusa do consumidor.

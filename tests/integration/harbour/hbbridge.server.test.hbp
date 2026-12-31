@@ -14,6 +14,8 @@ hbbridge.credential.transport.test.hb
 ../../unit/hbbridge.time.test.hb
 ../../unit/hbbridge.json.test.hb
 ../../unit/hbbridge.stream.test.hb
+../../unit/hbbridge.stream.wire.test.hb
+hbbridge.stream.wire.transport.test.hb
 ../../unit/hbbridge.json.fixture.c
 ../../unit/hbbridge.sql.pool.test.hb
 ../../contract/hbbridge.services.test.hb

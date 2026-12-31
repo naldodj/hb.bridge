@@ -2,30 +2,27 @@
 
 [Português](WIP.pt-BR.md) · [Roadmap](TODO.md) · [Acceptance](docs/acceptance.md)
 
-## Package 017 — Versioned byte streams
+## Package 018 — Stream blocks on the wire
 
-Consume binary Harbour buffers and open files in blocks with a sequence,
-byte count and an explicit final event.
+Define a v1 representation for binary blocks with a common shape across
+Protheus TCP, HTTP and NETIO.
 
-- [x] M01 — Define the v1 contract, buffer ownership and behavior on EOF,
-  consumer refusal and read failure.
-- [x] M02 — Implement synchronous consumption in Harbour for binary strings
-  and open VF files, with one block pending at a time.
-- [x] M03 — Test the native adapter, limits and failures on Windows and WSL2.
+- [x] N01 — Define the fields, correlation and byte limits.
+- [x] N02 — Implement the shared codec and test invalid input.
+- [x] N03 — Verify round trips through all three transports in the Windows
+  and WSL2 native suites.
 
-The contract serves calls within the Harbour process. The roadmap covers
-remote access, negotiation and ownership between calls.
+The native suites passed 1,339 checks on Windows and 1,343 on Ubuntu WSL2,
+with zero failures. Each run included 90 wire codec checks and three
+round trips through `Echo` over Protheus TCP framing, HTTP and NETIO. Each
+transport preserved 65,539 binary bytes in two ordered data blocks followed
+by an empty EOF block.
 
-The native suites passed 1,246 checks on Windows and 1,250 on Ubuntu WSL2,
-with zero failures. Each run included 35 stream checks covering binary data,
-limits, short reads, EOF, refusals and VF handle ownership. The isolated
-Health adapter passed nine checks per platform, including delivery of
-65,539 bytes in two data blocks followed by the empty final frame.
-
-[Byte stream contract](docs/byte-streams.md).
+[Wire block contract](docs/byte-streams.md#wire-blocks-v1).
 
 ## Previous packages
 
+- [017 — Versioned byte streams](docs/validation/package-017.md)
 - [016 — Native worker ownership](docs/validation/package-016.md)
 - [015 — Native byte buffers](docs/validation/package-015.md)
 - [014 — Static native linkage](docs/validation/package-014.md)
