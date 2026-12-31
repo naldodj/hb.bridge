@@ -54,6 +54,7 @@ PROCEDURE MTTests( cMode )
     HBBridgeJSONTests( @nFailures, @nChecks )
     HBBridgeStreamTests( @nFailures, @nChecks )
     HBBridgeStreamWireTests( @nFailures, @nChecks )
+    HBBridgeStreamReceiverTests( @nFailures, @nChecks )
     M3SQLTests( @nFailures, @nChecks )
     HBBridgeSQLPoolTests( @nFailures, @nChecks )
     HTTPTests( @nFailures, @nChecks, ;

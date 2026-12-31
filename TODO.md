@@ -653,8 +653,11 @@ and Oracle require their own evidence.
   Harbour process. [Byte streams](docs/byte-streams.md).
 - [x] Version the wire representation of blocks and validate correlation,
   limits and canonical Base64. [Wire blocks v1](docs/byte-streams.md#wire-blocks-v1).
-- [ ] Validate negotiated limits, ownership, flow control and cleanup for
-  remote streams across calls.
+- [x] Negotiate limits and validate local ownership, sequence, flow control,
+  cancellation and expiry in the block receiver.
+  [Receiver v1](docs/byte-streams.md#receiver-lifecycle-v1).
+- [ ] Integrate remote session admission with authenticated ownership,
+  complete-message budgets and cleanup on disconnect.
 - [ ] First useful C/Zig extension beyond Health with measured case and both
   clients. Select hbcurl HTTP/APIs, hbexpat XML, ZIP/file/data transformations.
 - [ ] Discovery advertises only enabled/accepted dependencies; explicit unavailable

@@ -892,8 +892,11 @@ novas extensões entram conforme a necessidade e os resultados medidos.
   dentro do processo Harbour. [Streams de bytes](docs/byte-streams.pt-BR.md).
 - [x] Versionar a representação dos blocos no transporte e validar
   correlação, limites e Base64 canônico. [Blocos v1](docs/byte-streams.pt-BR.md#blocos-v1-no-transporte).
-- [ ] Homologar negociação de limites, titularidade, controle de fluxo e
-  limpeza de streams remotos entre chamadas.
+- [x] Negociar limites e validar titularidade local, sequência, controle de
+  fluxo, cancelamento e expiração no receptor de blocos.
+  [Receptor v1](docs/byte-streams.pt-BR.md#ciclo-do-receptor-v1).
+- [ ] Integrar admissão de sessões remotas com titularidade autenticada,
+  limites das mensagens completas e limpeza na desconexão.
 - [ ] Integrar buffers VF IO ou `hb_file*` à ponte C/Zig quando necessário,
   com propriedade e ciclo de vida explícitos dos arquivos e resultados.
 - [ ] Homologar a primeira extensão C/Zig funcional além do diagnóstico `Health`,

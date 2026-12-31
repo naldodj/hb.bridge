@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-31 20:34 UTC naldodj (Negotiate limits and control the stream receiver lifecycle)
+  + Negotiate payload limits and verify local ownership, sequence and a
+    single in-flight block. Close on EOF, failure or expiry.
+
 2026-12-31 10:21 UTC naldodj (Version binary stream blocks on the wire)
   + Encode blocks as canonical Base64 and validate correlation, sequence,
     EOF and lengths. Verify round trips over TCP, HTTP and NETIO.

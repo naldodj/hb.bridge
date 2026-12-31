@@ -77,3 +77,51 @@ NETIO fixado pode truncar ou descartar bytes pendentes ao atingir seu limite.
 Os testes usam chamadas comuns a `Echo`, com um bloco por troca, pelo TCP
 com enquadramento Protheus, HTTP e NETIO. [Leitor NETIO fixado](https://github.com/harbour/core/blob/6deac9cf3ad977ae829e5bca543d553b92dd4b6d/contrib/hbnetio/netiocli.c) ·
 [Roadmap](../TODO.pt-BR.md).
+
+## Ciclo do receptor v1
+
+`HBBridgeStreamNegotiateV1(hProducer, hConsumer)` cruza duas ofertas e
+retorna um hash novo com os limites efetivos ou `NIL` se uma oferta for
+inválida. Cada oferta contém exatamente estes campos inteiros.
+
+| Campo | Oferta | Limite efetivo |
+| --- | --- | --- |
+| `blockBytes` | 1 a 65.536 bytes decodificados | Menor limite por bloco, limite total e capacidade do orçamento Base64 compartilhado. |
+| `wireBytes` | 4 a 4.294.967.295 bytes para o valor Base64 | `4 * Int((blockBytes + 2) / 3)` para o bloco efetivo. |
+| `totalBytes` | 1 a 9.007.199.254.740.991 bytes decodificados | Menor limite total. O bloco vazio de EOF consome zero bytes. |
+
+O orçamento Base64 comporta três bytes de dados a cada grupo completo de
+quatro caracteres. O chamador informa os limites após reservar espaço
+para envelopes, cabeçalhos e compressão do transporte. A admissão no
+transporte precisa limitar a mensagem completa antes de interpretá-la.
+
+Cria-se o receptor com
+`HBBridgeStreamReceiver():New(hOwner, cCallId, cStreamId, hLimits, nLifetimeMs, bSink)`.
+O chamador confiável fornece um hash Harbour privado como marcador do
+titular e usa o mesmo objeto nas próximas chamadas. Sua identidade
+independe do conteúdo e dos identificadores no transporte. O receptor
+guarda uma cópia dos limites e usa uma duração fixa de 1 a 4.294.967.295
+milissegundos no relógio monotônico.
+
+`Accept(hOwner, hWire)` confere os limites e a sequência e chama o
+consumidor com o bloco decodificado. O consumidor aceita com retorno `.T.`.
+A confirmação inclui `success`, `sequence`, `byteCount` e `final`. O
+receptor avança após a aceitação. Repetição ou bloco malformado preservam
+a sequência esperada. Uma chamada concorrente ou reentrante enquanto o
+consumidor está ativo recebe `STREAM_BUSY`. O consumidor roda fora do
+bloqueio do receptor. As contagens independem das alterações feitas no
+bloco pelo consumidor.
+
+EOF, recusa ou exceção do consumidor, `Close(hOwner)` e expiração liberam
+o consumidor retido. O titular pode chamar `Close()` repetidamente.
+O chamador confiável pode varrer receptores com `Expire()`, que retorna
+`.T.` na transição para expirado. Encerrar ou expirar durante a execução
+do consumidor invalida a confirmação daquele bloco. O consumidor já em
+execução pode terminar, e os efeitos aplicados ficam sob responsabilidade
+do chamador. Os recursos externos, incluindo handles, pertencem ao chamador.
+
+Os testes passam respostas reais de `Echo` em TCP, HTTP e NETIO para um
+receptor local. A admissão de sessões remotas exige vincular a titularidade
+à identidade autenticada, limitar mensagens e limpar o estado na desconexão.
+[Implementação do receptor](../src/hb/core/hbbridge.stream.receiver.hb) ·
+[Roadmap](../TODO.pt-BR.md).
