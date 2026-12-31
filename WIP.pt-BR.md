@@ -2,30 +2,33 @@
 
 [English](WIP.md) · [Roadmap](TODO.pt-BR.md) · [Homologação](docs/acceptance.pt-BR.md)
 
-## Pacote 016 — Propriedade dos recursos de workers nativos
+## Pacote 017 — Streams versionados de bytes
 
-Definir como uma chamada Harbour entrega trabalho a um worker nativo e em
-que momento o chamador pode publicar o resultado ou liberar seus recursos.
+Consumir buffers binários do Harbour e arquivos abertos em blocos com
+sequência, contagem em bytes e um evento final explícito.
 
-- [x] L01 — Documentar a entrada na VM, a propriedade de entrada e saída,
-  a sincronização e a limpeza após falhas de criação ou de join.
-- [x] L02 — Exercitar a ABI do Health em workers nativos com entrada binária
-  copiada e resultados independentes.
-- [x] L03 — Executar as suítes nativas no Windows e no WSL2.
+- [x] M01 — Definir o contrato v1, a propriedade do buffer e o comportamento
+  em EOF, recusa do consumidor e erro de leitura.
+- [x] M02 — Implementar o consumo síncrono em Harbour para strings binárias e
+  arquivos abertos via VF, com um bloco pendente por vez.
+- [x] M03 — Testar o adaptador nativo, os limites e os casos de falha no
+  Windows e no WSL2.
 
-A suíte nativa passou com 1.211 verificações no Windows e 1.215 no WSL2,
-sem falhas. Em cada execução, duas threads gerenciadas pelo Harbour enviaram
-entradas distintas de 65.539 bytes com NUL embutido a workers nativos. O
-teste verificou cada cópia, o resultado coletado após o join e os bytes
-originais das strings Harbour. A fixture isolada do adaptador Health passou
-nas sete verificações em cada plataforma.
+O contrato é para chamadas no processo Harbour. O roadmap trata o acesso
+remoto, a negociação e a titularidade entre chamadas.
 
-O pacote valida a fronteira do worker com a ABI existente. Streams de
-serviço têm contrato versionado próprio no roadmap.
-[Regras para workers nativos](docs/native-abi.pt-BR.md#entrada-na-vm-e-workers-nativos).
+As suítes nativas passaram em 1.246 verificações no Windows e 1.250 no
+Ubuntu WSL2, sem falhas. Cada execução incluiu 35 verificações de streams
+para bytes binários, limites, leituras parciais, EOF, recusas e propriedade
+do handle VF. O adaptador isolado do Health passou em nove verificações
+por plataforma, incluindo a entrega de 65.539 bytes em dois blocos de
+dados seguidos do bloco final vazio.
+
+[Contrato dos streams de bytes](docs/byte-streams.pt-BR.md).
 
 ## Pacotes anteriores
 
+- [016 — Propriedade dos recursos de workers nativos](docs/validation/package-016.pt-BR.md)
 - [015 — Buffers nativos em bytes](docs/validation/package-015.pt-BR.md)
 - [014 — Vinculação nativa estática](docs/validation/package-014.pt-BR.md)
 - [013 — ABI nativa versionada](docs/validation/package-013.pt-BR.md)

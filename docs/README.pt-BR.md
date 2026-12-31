@@ -45,6 +45,7 @@ sem manter outra cópia de cada guia.
 | [HTTP/REST e administração web](http.pt-BR.md) | Configurar hbhttpd, rotas, gzip, orçamento de envio e TLS opcional. |
 | [Transporte NETIO nativo](../src/hb/transports/netio/README.pt-BR.md) | Utilizar RPC/arquivos Harbour nativos e conferir limites do upstream. |
 | [Harbour VF IO e reutilização seletiva de TRPC](harbour-vfio-trpc.pt-BR.md) | Distinguir recursos nativos de arquivos das fachadas TLPP planejadas. |
+| [Streams de bytes no processo Harbour](byte-streams.pt-BR.md) | Consumir buffers nativos e arquivos VF em blocos com sequência e EOF. |
 | [Transportes, sessões e segurança](transports-sessions-security.pt-BR.md) | Analisar persistência/contexto, TLS/JWT e adaptadores opcionais futuros. |
 
 ## Desenvolver, depurar e medir

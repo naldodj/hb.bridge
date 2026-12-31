@@ -1,22 +1,41 @@
 /* Released to Public Domain. */
 PROCEDURE Main()
 
-    LOCAL cBinary := "A" + Chr( 0 ) + "B", cLarge := Replicate( "x", 65536 ) + cBinary
+    LOCAL cBinary := "A" + Chr( 0 ) + "B", cPrefix := Replicate( "x", 65536 ), cLarge := cPrefix + cBinary
     LOCAL cFallback := '{"success": false, "error": "Zig engine returned no response"}'
+    LOCAL cResponse
 
-    LOCAL nFailures := 0
+    LOCAL hResult
+
+    LOCAL lFrames := .T.
+
+    LOCAL nFailures := 0, nFrames := 0
 
     Check( ZigEngineDispatch() == "nil" .AND. ZigEngineDispatch( NIL ) == "nil", ;
         "missing and NIL arguments pass a null pointer and zero length", @nFailures )
     Check( ZigEngineDispatch( "" ) == "", "non-null zero-length response", @nFailures )
     Check( ZigEngineDispatch( cBinary ) == cBinary, "embedded NUL in request and response", @nFailures )
-    Check( ZigEngineDispatch( cLarge ) == cLarge, "binary response beyond 64 KiB", @nFailures )
+    cResponse := ZigEngineDispatch( cLarge )
+    Check( cResponse == cLarge, "binary response beyond 64 KiB", @nFailures )
+    hResult := HBBridgeStreamFromBytesV1( cResponse, "health", 65536, ;
+        {| hFrame | lFrames := ValidHealthFrame( hFrame, nFrames++, cPrefix, cBinary ) .AND. lFrames } )
+    Check( lFrames .AND. nFrames == 3, "two exact binary blocks and an empty final frame", @nFailures )
+    Check( hResult[ "success" ] .AND. hResult[ "byteCount" ] == 65539 .AND. ;
+        hResult[ "blockCount" ] == 2, "stream totals exclude the final frame", @nFailures )
     Check( ZigEngineDispatch( "N" ) == cFallback, "null response uses fallback", @nFailures )
     Check( ZigEngineDispatch( "E" ) == cFallback, "dispatch error uses fallback", @nFailures )
     Check( ZigEngineDispatch( "O" ) == cFallback, "oversized length rejected before copy", @nFailures )
     ErrorLevel( nFailures )
 
 RETURN
+
+STATIC FUNCTION ValidHealthFrame( hFrame, nSequence, cPrefix, cBinary )
+
+    LOCAL cExpected := iif( nSequence == 0, cPrefix, iif( nSequence == 1, cBinary, "" ) )
+
+RETURN hFrame[ "version" ] == 1 .AND. hFrame[ "streamId" ] == "health" .AND. ;
+    hFrame[ "sequence" ] == nSequence .AND. hFrame[ "final" ] == ( nSequence == 2 ) .AND. ;
+    hFrame[ "byteCount" ] == hb_BLen( cExpected ) .AND. hFrame[ "data" ] == cExpected
 
 STATIC PROCEDURE Check( lSuccess, cLabel, nFailures )
 

@@ -5,6 +5,10 @@
    (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd HH:mm")+" UTC naldodj (Organize bilingual documentation and prepare the Wiki portal)"
  */
 
+2026-12-30 21:08 UTC naldodj (Consume binary buffers in versioned local streams)
+  + Deliver Harbour buffers and VF files in blocks with byte counts,
+    sequence, explicit EOF and stops on read failure or consumer refusal.
+
 2026-12-30 10:34 UTC naldodj (Define native worker ownership)
   + Document the Harbour VM boundary, byte ownership and result collection
     after join. Exercise raw Health workers from Harbour-managed callers.

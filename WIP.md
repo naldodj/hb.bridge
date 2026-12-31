@@ -2,30 +2,31 @@
 
 [Português](WIP.pt-BR.md) · [Roadmap](TODO.md) · [Acceptance](docs/acceptance.md)
 
-## Package 016 — Native worker ownership
+## Package 017 — Versioned byte streams
 
-Define how work crosses from a Harbour-managed caller to a native worker
-and when the caller may publish the result or release its resources.
+Consume binary Harbour buffers and open files in blocks with a sequence,
+byte count and an explicit final event.
 
-- [x] L01 — Document VM entry, ownership of input and output, synchronization
-  and cleanup after launch or join failures.
-- [x] L02 — Exercise the Health ABI from raw native workers with copied
-  binary input and separate results.
-- [x] L03 — Run the native suites on Windows and WSL2.
+- [x] M01 — Define the v1 contract, buffer ownership and behavior on EOF,
+  consumer refusal and read failure.
+- [x] M02 — Implement synchronous consumption in Harbour for binary strings
+  and open VF files, with one block pending at a time.
+- [x] M03 — Test the native adapter, limits and failures on Windows and WSL2.
 
-The native suite passed 1,211 checks on Windows and 1,215 on WSL2, with
-zero failures. In each run, two Harbour-managed callers passed distinct
-65,539-byte inputs containing NUL to raw native workers. The test
-verified each private copy, the result collected after join and the
-original Harbour strings. The isolated Health adapter fixture passed
-all seven checks on each platform.
+The contract serves calls within the Harbour process. The roadmap covers
+remote access, negotiation and ownership between calls.
 
-The package validates the worker boundary with the existing ABI. Service
-streams have their own versioned contract on the roadmap.
-[Native worker rules](docs/native-abi.md#vm-entry-and-native-workers).
+The native suites passed 1,246 checks on Windows and 1,250 on Ubuntu WSL2,
+with zero failures. Each run included 35 stream checks covering binary data,
+limits, short reads, EOF, refusals and VF handle ownership. The isolated
+Health adapter passed nine checks per platform, including delivery of
+65,539 bytes in two data blocks followed by the empty final frame.
+
+[Byte stream contract](docs/byte-streams.md).
 
 ## Previous packages
 
+- [016 — Native worker ownership](docs/validation/package-016.md)
 - [015 — Native byte buffers](docs/validation/package-015.md)
 - [014 — Static native linkage](docs/validation/package-014.md)
 - [013 — Versioned native ABI](docs/validation/package-013.md)

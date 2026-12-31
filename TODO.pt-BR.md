@@ -888,7 +888,10 @@ novas extensões entram conforme a necessidade e os resultados medidos.
   nativos. Verificar a entrada em memória própria e a coleta do resultado
   após o join em threads Harbour.
   [Fronteira do worker](docs/native-abi.pt-BR.md#entrada-na-vm-e-workers-nativos).
-- [ ] Integrar buffers binários e grandes ao contrato versionado de streams.
+- [x] Consumir buffers binários e arquivos VF em blocos com contrato v1
+  dentro do processo Harbour. [Streams de bytes](docs/byte-streams.pt-BR.md).
+- [ ] Versionar a representação dos blocos no transporte e homologar
+  limites, titularidade, controle de fluxo e limpeza entre chamadas.
 - [ ] Integrar buffers VF IO ou `hb_file*` à ponte C/Zig quando necessário,
   com propriedade e ciclo de vida explícitos dos arquivos e resultados.
 - [ ] Homologar a primeira extensão C/Zig funcional além do diagnóstico `Health`,

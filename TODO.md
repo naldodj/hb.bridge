@@ -649,8 +649,10 @@ and Oracle require their own evidence.
 - [x] Define VM entry rules and synchronized resource ownership for native
   workers. Verify native-owned input and results collected after join from
   Harbour-managed callers. [Worker boundary](docs/native-abi.md#vm-entry-and-native-workers).
-- [ ] Integrate binary and large buffers with versioned streams and use
-  `hb_vf`/`hb_file` buffers where needed.
+- [x] Consume binary buffers and open VF files in v1 blocks within the
+  Harbour process. [Byte streams](docs/byte-streams.md).
+- [ ] Version the wire representation of blocks and validate limits,
+  ownership, flow control and cleanup between calls.
 - [ ] First useful C/Zig extension beyond Health with measured case and both
   clients. Select hbcurl HTTP/APIs, hbexpat XML, ZIP/file/data transformations.
 - [ ] Discovery advertises only enabled/accepted dependencies; explicit unavailable
